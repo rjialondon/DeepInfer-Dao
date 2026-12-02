@@ -474,6 +474,73 @@ def compare_weight_loaders(project, original, names_project=None):
     }
 
 
+def compare_names(project, original):
+    """Exercise the installed name mapper and a real shard with an alternate HF header key."""
+    from contextlib import nullcontext
+    from safetensors.torch import save_file
+    from . import loader
+
+    relative = Path("deepinfer/hugging_face/names.py")
+    results = []
+    with TemporaryDirectory(prefix="hf-names-") as tmp:
+        folder = Path(tmp)
+        tensor = torch.tensor([[2., 7.], [13., 19.]], dtype=torch.bfloat16)
+        save_file({"embed.weight": tensor}, folder / SHARDS[0])
+        index = {"model.embed.weight": SHARDS[0]}
+        (folder / INDEX).write_text(json.dumps({"weight_map": index}))
+        for selected in (original, project):
+            with loader.loaded(project, original, weights_project=project, names_project=selected) as api:
+                names = importlib.import_module("deepinfer.hugging_face.names")
+                loading = importlib.import_module("deepinfer.hugging_face.loading")
+                assert Path(names.__file__).resolve() == selected / relative
+                assert loading.resolve_hf_name is names.resolve_hf_name
+                tracing = patch.object(names, "_invoke", wraps=names._invoke) if selected == project else nullcontext()
+                with tracing as dispatch:
+                    values = {
+                        "vision": names._vision_to_model("vision.blocks.0.attn.wqkv.weight"),
+                        "mtp": names.hf_to_model("model.mtp.０.main_proj.weight", n_layer=4),
+                        "tied": names.hf_to_model("mtp.0.head.weight", n_layer=4),
+                        "layer": names.hf_layer_module_prefix("layers.١٢", n_layer=4),
+                        "wide_mtp": names.hf_layer_module_prefix("mtp.3", n_layer=1 << 100),
+                        "scale": names.scale_name("x\0.weight"),
+                        "encoded_text": names.scale_name("\ud800\ue000\ue800.weight") == "\ud800\ue000\ue800.scale",
+                        "unicode_version": names.hf_to_model("mtp.\U00010d40.q", n_layer=3),
+                        "resolved": names.resolve_hf_name("model.head.weight", {"head.weight"}),
+                    }
+                    for key, fn, args, kwargs in (
+                        ("bad_prefix", names.hf_layer_module_prefix, ("layers.2\n",), {"n_layer": 1}),
+                        ("missing", names.resolve_hf_name, ("a\0b", ()), {}),
+                    ):
+                        try:
+                            fn(*args, **kwargs)
+                        except (KeyError, ValueError) as exc:
+                            values[key] = [type(exc).__name__, list(exc.args)]
+                        else:
+                            raise AssertionError(f"Expected rejection for {key}")
+                    if dispatch is not None:
+                        direct = sorted({call.args[0] for call in dispatch.call_args_list})
+                        dispatch.reset_mock()
+                    coverage = loading.prepare_hf_coverage(config(api).gpt, hf_dir=folder)
+                    param_name = "module.module.0.emb.tok_emb.weight"
+                    loading.validate_hf_shapes({param_name: nn.Parameter(tensor.clone())}, coverage, hf_dir=folder)
+                    with loading._TensorReader(folder, index) as reader:
+                        actual = reader.read("model.embed.weight", torch.device("cpu"))
+                    assert torch.equal(tensor, actual)
+                    values["loaded"] = [coverage.tensors[param_name], actual.tolist()]
+                    if dispatch is not None:
+                        calls = [call.args[0] for call in dispatch.call_args_list]
+                        assert direct == ["_vision_to_model", "hf_layer_module_prefix", "hf_to_model", "resolve_hf_name", "scale_name"]
+                        assert calls == ["resolve_hf_name", "hf_to_model", "resolve_hf_name"], calls
+                assert values["encoded_text"]
+                results.append(values)
+    assert results[0] == results[1]
+    return {"matched": True, "observations": results[1], "direct_dao_entries": direct, "shard_dao_calls": calls,
+            "source_sha256": hashlib.sha256((original / relative).read_bytes()).hexdigest(),
+            "module_sha256": hashlib.sha256((project / relative.with_suffix(".dao")).read_bytes()).hexdigest(),
+            "facade_sha256": hashlib.sha256((project / relative).read_bytes()).hexdigest(),
+            "runtime_sha256": hashlib.sha256((project / relative.with_name("_weights_runtime.py")).read_bytes()).hexdigest()}
+
+
 if __name__ == "__main__":
     import argparse
 

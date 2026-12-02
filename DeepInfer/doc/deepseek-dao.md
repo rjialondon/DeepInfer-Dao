@@ -10,6 +10,10 @@ The model registry and ModelRunner load the existing `DeepseekModel` and `Deepse
 
 The Worker, ModelRunner and DFlash regressions retain fixed original DeepSeek methods for their isolated fixtures. The DeepSeek regression exercises the integrated model. Production kernels, full-weight model quality, accelerator graph capture and multi-device throughput need separate validation.
 
+The `hf_weights` and `hf_names` sections of the DeepSeek report exercise the installed Hugging Face entry points. The reference arm reads the original Python modules from the baseline. The installed arm reads the adjacent Dao modules from the checkout or relocated wheel. Among the checks are the observable result of changing one embedding row, missing and damaged shards, and resolving a prefixed index entry against its unprefixed BF16 tensor header. Decimal layer IDs follow the Unicode and integer-conversion rules of the active Python interpreter.
+
+The `yoco` section of the decoder report compares the original and installed prefill workflows. It checks which query rows are retained, the hidden states and residuals passed to the next layer, and the results in compact, masked and uncompressed modes. PyTorch continues to own the tensors and their storage.
+
 ## Reproduce the checkout and installation runs
 
 Use Bash from the repository root with the published Xianglu binary selected via `DEEPINFER_DAO_FURNACE`. The tests require Gloo-enabled CPU PyTorch, NumPy, safetensors, tokenizers, the Python development headers and a compatible C++20 compiler. The packaging step also needs setuptools and wheel. The workflow records the tested versions. [DeepSeek regression workflow](../../.github/workflows/deepseek-dao.yml)

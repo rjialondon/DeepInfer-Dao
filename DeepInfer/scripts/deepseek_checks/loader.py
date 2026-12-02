@@ -17,6 +17,7 @@ PRODUCT = ("deepseek.py", "deepseek.dao", "_deepseek_runtime.py", "_deepseek_dri
 SHARED = (Path("deepinfer/worker/_model_runner_runtime.py"), Path("deepinfer/worker/_worker_runtime.py"),
           REL/"mtp/_dflash_runtime.py", REL/"v4_modules/_attn_runtime.py")
 HF_WEIGHTS = Path("deepinfer/hugging_face/weights.py")
+HF_NAMES = HF_WEIGHTS.with_name("names.py")
 SUPPORT = (
     "deepinfer/model_executor/model_loader.py", str(REL/"__init__.py"), str(REL/"deepseek_vl.py"),
     "deepinfer/model_executor/parallel_utils/userbuffer.py", "deepinfer/model_executor/layers/tilelang_ops/common.py",
@@ -29,7 +30,7 @@ EXTERNAL = {"deep_ep", "deep_gemm", "tile_kernels", "deep_select"}
 
 @contextmanager
 def loaded(project, original, *, model_project=None, execution_project=None, sampling_project=None,
-           decoder_project=None, dflash_project=None, target_project=None, yoco_project=None, weights_project=None, native=None):
+           decoder_project=None, dflash_project=None, target_project=None, yoco_project=None, weights_project=None, names_project=None, native=None):
     import torch
 
     project, original = Path(project).resolve(), Path(original).resolve()
@@ -42,7 +43,7 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
     variants = {REL / "deepseek.py": model, draft_loader.REL / "dflash.py": draft_root,
                 sampling_loader.REL / "target_sampling.py": target_root,
                 REL / "decoder_layer.py": decoder_root, Path(draft_cache.YOCO): Path(yoco_project or original).resolve(),
-                HF_WEIGHTS: Path(weights_project or original).resolve()}
+                HF_WEIGHTS: Path(weights_project or original).resolve(), HF_NAMES: Path(names_project or original).resolve()}
     paths = sorted({*SUPPORT, *draft_loader.SUPPORT, *sampling_loader.SUPPORT})
     module_name = runner_loader.module_name
     names = {module_name(p) for p in [*paths, *variants]}
@@ -135,6 +136,7 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
                     package.__path__ = original_paths
 
             load_dependency(Path(draft_cache.YOCO))
+            load_dependency(HF_NAMES)
             load_dependency(HF_WEIGHTS)
             registry_module = namespace(registry)
             model_paths = registry_module.__path__
