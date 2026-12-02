@@ -1,0 +1,53 @@
+name: DeepInfer Linux CPU baseline
+on:
+  push:
+    branches: [ci/linux-cpu-baseline]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: DeepInfer
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Verify source tree and PPL reference file
+        run: |
+          test "$(git rev-parse HEAD:DeepInfer)" = 9cc72ab9ecfffa63dcca99353588cd35622d9776
+          echo 'd82cb87d61a353575a00138c471a81891782a7bfd961365839de4b0641c963e1  tests/models/offline_decode_ppl.json' | sha256sum --check
+          python3.12 - <<'PY'
+          import json
+          import math
+          from pathlib import Path
+          data = json.loads(Path("tests/models/offline_decode_ppl.json").read_bytes())
+          assert set(data) == {"nvidia", "ascend"}
+          for platform in data.values():
+              assert set(platform) == {"short", "long"}
+              for ranks in platform.values():
+                  assert {key: len(values) for key, values in ranks.items()} == {"0": 5, "1": 10}
+                  assert all(math.isfinite(x) and x > 0 for values in ranks.values() for x in values)
+          print("60 stored PPL references verified")
+          PY
+
+      - name: Import the Linux package and run CPU unit tests
+        run: |
+          python3.12 -m venv "$RUNNER_TEMP/verify"
+          source "$RUNNER_TEMP/verify/bin/activate"
+          python -m pip install --disable-pip-version-check 'pytest==8.4.2' 'psutil==7.2.2'
+          python -c 'import os, deepinfer; assert deepinfer.ALLOWED_CPUS == os.sched_getaffinity(0); print(deepinfer.__file__)'
+          python -m pytest -q tests/unit/test_topology_bind.py
+          PYTHONPATH=vendor/DeepGEMM/third-party/cutlass/python python vendor/DeepGEMM/third-party/cutlass/test/python/pycute/run_all_tests.py
+
+      - name: Exercise the HF loading API with two on-disk CPU shards
+        run: |
+          source "$RUNNER_TEMP/verify/bin/activate"
+          python -m pip install --disable-pip-version-check 'numpy==2.3.5' 'safetensors==0.8.0'
+          python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu 'torch==2.13.0+cpu'
+          PYTHONPATH="$PWD" python -m pytest -q ../.github/tests/test_cpu_weights.py
