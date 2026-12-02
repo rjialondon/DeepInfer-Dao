@@ -133,7 +133,7 @@ jobs:
                   raise SystemExit("Missing attention/index combinations or upstream decoder cases.")
               if len(report["decoder_examples"]) < 8 or report["groups"]["fp4"]["count"] < 4:
                   raise SystemExit("Missing decoder observations or FP4 cache scenarios.")
-          for field in ("api_sha256", "called_methods", "groups", "decoder_combinations", "decoder_examples",
+          for field in ("api_sha256", "called_methods", "groups", "boundary_cases", "decoder_combinations", "decoder_examples",
                         "packed_cache_examples", "partial_write", "page_tail", "source_sha256", "runtime_sha256"):
               if installed[field] != checkout[field]:
                   raise SystemExit(f"Relocating the installed package changed {field}.")

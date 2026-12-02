@@ -159,6 +159,7 @@ def run(original, previous, project, work):
     return {
         "verification_ok": True, "called_methods": sorted(baseline_api), "api_sha256": digest(baseline_api),
         "groups": groups, "decoder_combinations": combinations, "decoder_examples": examples,
+        "boundary_cases": expected["boundaries"],
         "partial_write": expected["numerics"]["second-chunk-error"], "page_tail": expected["page_tail"],
         "packed_cache_examples": expected["fp4"], "source_sha256": source_sha, "runtime_sha256": runtime_sha,
         "furnace_sha256": sha(Path(furnace).resolve()), "execution": execution,
