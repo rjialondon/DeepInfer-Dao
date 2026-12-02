@@ -27,6 +27,7 @@ ATTENTION_FILES = ("attn.py", "_attn_runtime.py", "_attn_driver.dao", "attn.dao"
 INDEX_FILES = ("index_attn.py", "_index_attn_runtime.py", "_index_attn_driver.dao", "index_attn.dao")
 MLP_FILES = ("mlp.py", "_mlp_runtime.py", "_mlp_driver.dao", "mlp.dao")
 MODEL_FILES = (*ATTENTION_FILES, *INDEX_FILES, *MLP_FILES)
+YOCO_FILES = ("yoco.py", "_yoco_runtime.py", "_yoco_driver.dao", "yoco.dao")
 LAYER_PACKAGE = "deepinfer.model_executor.layers"
 LAYER_DIR = Path(*LAYER_PACKAGE.split("."))
 SAMPLING_FILES = ("target_sampling.py", "_target_sampling_runtime.py", "_target_sampling_driver.dao", "target_sampling.dao")
@@ -43,7 +44,7 @@ DEEPSEEK_FILES = ("deepseek.py", "_deepseek_runtime.py", "_deepseek_driver.dao",
 DECODER_FILES = ("decoder_layer.py", "_decoder_layer_runtime.py", "_decoder_layer_driver.dao", "decoder_layer.dao")
 RESOURCE_PACKAGES = {
     DEEPSEEK_PACKAGE: (*DEEPSEEK_FILES, *DECODER_FILES),
-    ATTENTION_PACKAGE: MODEL_FILES, LAYER_PACKAGE: SAMPLING_FILES,
+    ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES), LAYER_PACKAGE: SAMPLING_FILES,
     DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES),
 }
 HEADERS = ("scheduler.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")

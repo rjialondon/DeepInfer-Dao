@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 from types import ModuleType
 
-from dflash_checks import loader as draft_loader
+from dflash_checks import cache as draft_cache, loader as draft_loader
 from model_runner_checks import loader as runner_loader
 from target_sampling_checks import loader as sampling_loader
 
@@ -28,7 +28,7 @@ EXTERNAL = {"deep_ep", "deep_gemm", "tile_kernels", "deep_select"}
 
 @contextmanager
 def loaded(project, original, *, model_project=None, execution_project=None, sampling_project=None,
-           decoder_project=None, dflash_project=None, target_project=None, native=None):
+           decoder_project=None, dflash_project=None, target_project=None, yoco_project=None, native=None):
     import torch
 
     project, original = Path(project).resolve(), Path(original).resolve()
@@ -40,7 +40,7 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
     decoder_root = Path(decoder_project or original).resolve()
     variants = {REL / "deepseek.py": model, draft_loader.REL / "dflash.py": draft_root,
                 sampling_loader.REL / "target_sampling.py": target_root,
-                REL / "decoder_layer.py": decoder_root}
+                REL / "decoder_layer.py": decoder_root, Path(draft_cache.YOCO): Path(yoco_project or original).resolve()}
     paths = sorted({*SUPPORT, *draft_loader.SUPPORT, *sampling_loader.SUPPORT})
     module_name = runner_loader.module_name
     names = {module_name(p) for p in [*paths, *variants]}
@@ -115,6 +115,15 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
             ver_src = sampling_loader.definition(original/sampling_loader.VERIFICATION,"VerificationResult")
             exec("from __future__ import annotations\nfrom dataclasses import dataclass\nimport torch\n"+ver_src, vars(ver))
             # Import the selected decoder and its relative runtime before either caller binds its classes.
+            # Isolated component checks keep the original YOCO dependency. Load it before
+            # either model imports its functions, without changing where sibling modules resolve.
+            yoco_name = module_name(draft_cache.YOCO)
+            yoco_path = variants[Path(draft_cache.YOCO)] / draft_cache.YOCO
+            yoco_spec = importlib.util.spec_from_file_location(yoco_name, yoco_path)
+            yoco = importlib.util.module_from_spec(yoco_spec)
+            sys.modules[yoco_name] = yoco
+            setattr(namespace(yoco.__package__), "yoco", yoco)
+            yoco_spec.loader.exec_module(yoco)
             registry_module = namespace(registry)
             model_paths = registry_module.__path__
             try:
@@ -163,7 +172,7 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
             assert api.DFlash is draft.DFlash and api.Sampler is sampler.Sampler and sampler.TargetSampling is target.TargetSampling
             yield api
         finally:
-            for name in (PACKAGE+"._deepseek_runtime", PACKAGE+"._decoder_layer_runtime", PACKAGE+".mtp._dflash_runtime",
+            for name in (PACKAGE+".v4_modules._yoco_runtime", PACKAGE+"._deepseek_runtime", PACKAGE+"._decoder_layer_runtime", PACKAGE+".mtp._dflash_runtime",
                          PACKAGE+".v4_modules._mlp_runtime", "deepinfer.model_executor.layers._target_sampling_runtime"):
                 rt = sys.modules.get(name)
                 if rt is not None:

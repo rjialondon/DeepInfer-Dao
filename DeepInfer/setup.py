@@ -310,7 +310,7 @@ setuptools.setup(
         "deepinfer.worker": ["worker.dao", "_worker_driver.dao", "model_runner.dao", "_model_runner_driver.dao"],
         "deepinfer.model_executor.models.v4_modules": [
             "attn.dao", "_attn_driver.dao", "index_attn.dao", "_index_attn_driver.dao",
-            "mlp.dao", "_mlp_driver.dao",
+            "mlp.dao", "_mlp_driver.dao", "yoco.dao", "_yoco_driver.dao",
         ],
     },
     exclude_package_data={"deepinfer._dao": ["*.hpp", "*.h", "*.cpp", "*.asc"]},

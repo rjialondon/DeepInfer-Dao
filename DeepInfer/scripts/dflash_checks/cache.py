@@ -15,7 +15,8 @@ META = "deepinfer/model_executor/input_metadata/"
 OPS = "deepinfer/model_executor/layers/tilelang_ops/"
 RUNNER = "deepinfer/worker/model_runner.py"
 MODEL = MODELS + "deepseek.py"
-FILES = [MODEL, MODELS+"decoder_layer.py", MODELS+"v4_modules/yoco.py",
+YOCO = MODELS + "v4_modules/yoco.py"
+FILES = [MODEL, MODELS+"decoder_layer.py", YOCO,
          MODELS+"v4_modules/cross_layer.py", META+"yoco.py", META+"dflash.py",
          OPS+"dflash.py", OPS+"get_kv_index.py", "deepinfer/model_executor/model_output.py", RUNNER]
 
@@ -40,7 +41,7 @@ def references(api):
     for path, name in ((FILES[3], "CrossLayerRuntime"), (FILES[8], "CausalLMForwardOutput"),
                        (FILES[2], "yoco_enabled"), (FILES[2], "yoco_boundary_compact"),
                        (FILES[4], "YocoMetadataMixin"), (FILES[5], "DFlashMetadataMixin")):
-        sealed_def(root, path, name, env)
+        sealed_def(api._sealed_root if path == YOCO else root, path, name, env)
     env["dflash_input_store"] = sealed_def(root, FILES[6], "dflash_input_store_ref", env)
     env["get_fused_dflash_get_input"] = sealed_def(root, FILES[7], "get_fused_dflash_get_input_ref", env)
     store = sealed_def(api._sealed_root, FILES[1], "_store_dflash_input", env, "DeepseekDecoderLayer")

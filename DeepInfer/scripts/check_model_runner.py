@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_attention import digest, launcher, sha, signatures
 from check_worker import (BASELINE, Calls as WorkerCalls, MODULES as WORKER_MODULES, compare,
                           count_starts, products as worker_products, read_starts, starts_report)
-from dflash_checks import loader as draft_loader, rounds as draft_rounds
+from dflash_checks import cache as draft_cache, loader as draft_loader, rounds as draft_rounds
 from model_runner_checks import construction, graph, host, ipc, loader, native, stack, v4
 from target_sampling_checks import loader as target_loader, rounds as target_rounds
 from worker_checks import feedback, loader as worker_loader
@@ -49,7 +49,7 @@ def check_inputs(project, original, native_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"Original source manifest differs from {BASELINE}")
-    replaced = {*map(str, MODULES.values()), feedback.CAUSAL, draft_loader.decoder_reference.PATH}
+    replaced = {*map(str, MODULES.values()), feedback.CAUSAL, draft_cache.YOCO, draft_loader.decoder_reference.PATH}
     for path, expected in sources.items():
         if path.startswith("csrc/"):
             if path in native.DELIVERED_FILES and sha(native_source / path) != expected:

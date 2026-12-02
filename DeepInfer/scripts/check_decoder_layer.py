@@ -53,7 +53,7 @@ def check_inputs(project, original, native_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"Reference files differ from {BASELINE}")
-    replaced = set(map(str, MODULES.values()))
+    replaced = {*map(str, MODULES.values()), previous.loader.draft_cache.YOCO}
     for name, expected in sources.items():
         if name in replaced or name in native.BASELINE_ABI or name.startswith("vendor/"):
             continue
@@ -233,6 +233,64 @@ def matrix(kind, project, original, furnace, work):
     return digests, traces
 
 
+def yoco_check(project, original):
+    """Compare YOCO at the original DeepSeek and decoder call sites, including its nested dispatches."""
+    rel = Path(previous.loader.draft_cache.YOCO)
+    methods = signatures(original / rel)
+    if sha(original / rel) != "84f271da8c02c0050d9a4a7f6652c5bdcf8f3918fa1024af1bb2f7dc8584965b":
+        raise ValueError("Unexpected original YOCO module")
+    if len(methods) != 6 or signatures(project / rel) != methods:
+        raise ValueError("The YOCO signatures differ from the original")
+    resources = ("yoco.py", "yoco.dao", "_yoco_runtime.py", "_yoco_driver.dao")
+    runtime_hashes = {name: sha(project / rel.parent / name) for name in resources}
+    trace = {}
+    torch.set_num_threads(1)
+    for label, callers, selected in (("source", original, original), ("previous", project, original), ("dao", project, project)):
+        with loader.loaded(callers, original, yoco_project=selected) as decoder:
+            deep = decoder._deepseek
+            yoco = sys.modules["deepinfer.model_executor.models.v4_modules.yoco"]
+            assert Path(yoco.__file__).resolve() == selected / rel
+            assert deep.yoco_enabled is decoder.yoco_enabled is yoco.yoco_enabled
+            assert decoder.compact_yoco_boundary is yoco.compact_yoco_boundary
+            hits, dispatches = Counter(), Counter()
+            invoke = getattr(yoco, "_dao_invoke", None)
+            assert (invoke is not None) == (label == "dao")
+            if invoke is not None:
+                host = sys.modules[yoco.__package__ + "._yoco_runtime"]
+                assert Path(host.__file__).resolve() == project / rel.parent / "_yoco_runtime.py"
+                assert host._host._DRIVER.resolve() == project / rel.parent / "_yoco_driver.dao"
+            def profile(frame, event, arg):
+                if event != "call":
+                    return
+                if frame.f_code.co_filename == yoco.__file__:
+                    hits[frame.f_code.co_qualname.replace(".<locals>.", ".")] += 1
+                if invoke is not None and frame.f_code is invoke.__code__ and frame.f_locals.get("namespace") is vars(yoco):
+                    dispatches[frame.f_locals["name"]] += 1
+            prior_profile = sys.getprofile()
+            try:
+                sys.setprofile(profile)
+                result = {
+                    "decoder": construction.run(decoder),
+                    "model": previous.backbone.dflash_cases(deep),
+                }
+            finally:
+                sys.setprofile(prior_profile)
+        if label == "source":
+            reference = result
+        else:
+            compare("YOCO/" + label, reference, result)
+        trace[label] = {"called": sorted(hits), "dispatches": dict(sorted(dispatches.items()))}
+    local = {"gather_hc_lazy._g", "yoco_shared_hidden_required.consumes_shared_hidden"}
+    required = set(methods) | local
+    assert required | {"yoco_shared_hidden_required.<genexpr>"} <= set(trace["source"]["called"])
+    assert required | {"yoco_shared_hidden_required._genexpr_48_14"} == set(trace["dao"]["dispatches"])
+    executable = shutil.which(os.environ["DEEPINFER_DAO_FURNACE"])
+    return {
+        "verification_ok": True, "source_sha256": sha(original / rel), "runtime_sha256": runtime_hashes,
+        "furnace_sha256": sha(Path(executable)), "trace": trace, "observations": reference,
+    }
+
+
 def run(project, original, native_source, work):
     sources, products = check_inputs(project, original, native_source)
     methods = signatures(original / DECODER)
@@ -269,6 +327,7 @@ def run(project, original, native_source, work):
         raise ValueError("Reference, product or furnace changed during verification")
     return {
         "verification_ok": True,
+        "yoco": yoco_check(project, original),
         "source_commit": BASELINE,
         "previous_commit": PREDECESSOR,
         "environment": {
@@ -313,6 +372,7 @@ def run(project, original, native_source, work):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--yoco-only", action="store_true", help="run the YOCO dependency comparison on its own")
     parser.add_argument("--list-sources", action="store_true", help="print paths needed from the e52cbdd baseline")
     parser.add_argument("--project", type=Path, help="checkout or installed wheel containing deepinfer/")
     parser.add_argument("--original", type=Path, help="reference files from baseline e52cbdd")
@@ -325,7 +385,7 @@ if __name__ == "__main__":
         if not all((args.project, args.original, args.report)) or not __debug__:
             parser.error("enable assertions and supply --project, --original and --report")
         with tempfile.TemporaryDirectory(prefix="deepinfer-decoder-") as temp:
-            result = run(
+            result = yoco_check(args.project.resolve(), args.original.resolve()) if args.yoco_only else run(
                 args.project.resolve(),
                 args.original.resolve(),
                 (args.native_source or args.project).resolve(),

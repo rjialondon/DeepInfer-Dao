@@ -14,13 +14,13 @@ SUPPORT = (str(REL / "decoder_layer.py"),)
 
 @contextmanager
 def loaded(project, original, *, decoder_project=None, model_project=None, execution_project=None,
-           sampling_project=None, dflash_project=None, target_project=None, native=None):
+           sampling_project=None, dflash_project=None, target_project=None, yoco_project=None, native=None):
     project = Path(project).resolve()
     original = Path(original).resolve()
     decoder = Path(decoder_project or project).resolve()
     with deepseek_loader.loaded(project, original, decoder_project=decoder, model_project=model_project,
                                 execution_project=execution_project, sampling_project=sampling_project,
-                                dflash_project=dflash_project, target_project=target_project, native=native) as deep:
+                                dflash_project=dflash_project, target_project=target_project, yoco_project=yoco_project, native=native) as deep:
         draft = deep._dflash
         api = draft._decoder
         assert api is sys.modules[PACKAGE + ".decoder_layer"]
