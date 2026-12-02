@@ -5,7 +5,6 @@ from functools import lru_cache
 import hashlib
 import runpy
 from types import SimpleNamespace as NS
-from typing import Any
 from unittest.mock import patch
 
 import torch
@@ -30,7 +29,11 @@ def must(value, message="上游数值参照校验失败"):
 def bind_function(root, path, name, ns):
     tree = ast.parse((root / path).read_bytes())
     fn = next(node for node in tree.body if getattr(node, "name", "") == name)
-    exec(compile(ast.Module(body=[fn], type_ignores=[]), path, "exec"), ns)
+    # Keep the source's annotation semantics, including eager evaluation in Python 3.12.
+    imports = [node for node in tree.body if isinstance(node, ast.ImportFrom)
+               and node.module in {"__future__", "typing"}]
+    extracted = ast.Module(body=[*imports, fn], type_ignores=[])
+    exec(compile(extracted, path, "exec", dont_inherit=True), ns)
 
 
 @lru_cache(maxsize=4)
@@ -39,7 +42,7 @@ def references(project, reference):
     def local_reduce(out, values, group):
         assert group.size() == 1
         out.copy_(values)
-    ns = dict(torch=torch, F=F, Any=Any, assert_check=must, NUM_TOPK=2,
+    ns = dict(torch=torch, F=F, assert_check=must, NUM_TOPK=2,
               ROUTED_SCALING_FACTOR=1.5, dist=NS(reduce_scatter_tensor=local_reduce, ProcessGroup=object))
     bind_function(reference, DIFF, "calc_diff", ns)
     bind_function(reference, GATE, "check_topk_weights", ns)
