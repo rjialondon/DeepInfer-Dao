@@ -1,0 +1,152 @@
+name: V4 sparse attention index CPU regression
+
+on:
+  push:
+    paths:
+      - '.github/workflows/index-attention-dao.yml'
+      - 'DeepInfer/deepinfer/**'
+      - 'DeepInfer/vendor/FlashMLA/tests/ref.py'
+      - 'DeepInfer/vendor/DeepGEMM/deep_gemm/utils/math.py'
+      - 'DeepInfer/vendor/DeepGEMM/tests/test_attention.py'
+      - 'DeepInfer/scripts/check_index_attention.py'
+      - 'DeepInfer/scripts/index_attention_checks/**'
+      - 'DeepInfer/scripts/check_attention.py'
+      - 'DeepInfer/scripts/attention_checks/**'
+      - 'DeepInfer/scripts/check_scheduler_package.py'
+      - 'DeepInfer/setup.py'
+      - 'DeepInfer/MANIFEST.in'
+      - 'DeepInfer/pyproject.toml'
+  pull_request:
+    paths:
+      - '.github/workflows/index-attention-dao.yml'
+      - 'DeepInfer/deepinfer/**'
+      - 'DeepInfer/vendor/FlashMLA/tests/ref.py'
+      - 'DeepInfer/vendor/DeepGEMM/deep_gemm/utils/math.py'
+      - 'DeepInfer/vendor/DeepGEMM/tests/test_attention.py'
+      - 'DeepInfer/scripts/check_index_attention.py'
+      - 'DeepInfer/scripts/index_attention_checks/**'
+      - 'DeepInfer/scripts/check_attention.py'
+      - 'DeepInfer/scripts/attention_checks/**'
+      - 'DeepInfer/scripts/check_scheduler_package.py'
+      - 'DeepInfer/setup.py'
+      - 'DeepInfer/MANIFEST.in'
+      - 'DeepInfer/pyproject.toml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PREVIOUS: 8595a19a3a068de717fc6bd69c360a8e80aa45a5
+      BASELINE: e52cbddcc2450e04804bb551eaa28ef675ab6871
+      FURNACE_SHA256: 23ccc115bdb45db8647e98979989a79f32f05b3441862304c63ee3390249d22f
+      OMP_NUM_THREADS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install CPU dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libedit2 libcurl4t64
+          python -m pip install --no-cache-dir 'numpy==2.5.5' 'psutil==7.2.2' 'setuptools==80.9.0' 'wheel==0.45.1'
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.13.0+cpu'
+
+      - name: Verify the published Linux x86-64 furnace
+        working-directory: ${{ runner.temp }}
+        run: |
+          url='https://raw.githubusercontent.com/rjialondon/WangTian/f83f37a162dd66be2204bdda3dcd28adb36ec177/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-x86_64.tgz'
+          curl --fail --location --silent --show-error --retry 3 "$url" -o furnace.tgz
+          echo '295334e6da701fd2cc2b3e4a2ec5a790b15869c7055b627b1cd042927c089a1d  furnace.tgz' | sha256sum --check
+          tar -xzf furnace.tgz
+          echo "$FURNACE_SHA256  香炉-linux-x86_64/香炉" | sha256sum --check
+          echo "DEEPINFER_DAO_FURNACE=$PWD/香炉-linux-x86_64/香炉" >> "$GITHUB_ENV"
+
+      - name: Extract original callers and kernels from both fixed public revisions
+        run: |
+          shared=(
+            DeepInfer/deepinfer/attrdict.py
+            DeepInfer/deepinfer/engine/engine_type.py
+            DeepInfer/deepinfer/model_executor/layers/attention_backend.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/cache_common.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/candidate_blocks.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/flash_mla_utils.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/fused_transform.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/kv_index_cat.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/load_paged_kv_cache.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/store_kv_cache.py
+            DeepInfer/deepinfer/model_executor/models/decoder_layer.py
+            DeepInfer/deepinfer/model_executor/models/v4_modules/compress.py
+            DeepInfer/deepinfer/model_executor/models/v4_modules/cross_layer.py
+            DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py
+            DeepInfer/deepinfer/model_executor/utils.py
+            DeepInfer/vendor/DeepGEMM/deep_gemm/utils/math.py
+            DeepInfer/vendor/DeepGEMM/tests/test_attention.py
+            DeepInfer/vendor/FlashMLA/tests/ref.py
+          )
+          v4=DeepInfer/deepinfer/model_executor/models/v4_modules
+          git diff --exit-code "$BASELINE" "$PREVIOUS" -- "${shared[@]}"
+          mkdir -p "$RUNNER_TEMP/original" "$RUNNER_TEMP/previous"
+          git archive "$BASELINE" "${shared[@]}" "$v4/attn.py" | tar -x -C "$RUNNER_TEMP/original"
+          git archive "$PREVIOUS" "${shared[@]}" "$v4/attn.py" "$v4/_attn_runtime.py" "$v4/_attn_driver.dao" "$v4/attn.dao" |
+            tar -x -C "$RUNNER_TEMP/previous"
+
+      - name: Compare the four attention and index combinations through the original Python decoder
+        run: |
+          python -I -B DeepInfer/scripts/check_index_attention.py --project DeepInfer \
+            --original "$RUNNER_TEMP/original/DeepInfer" --previous "$RUNNER_TEMP/previous/DeepInfer" \
+            --report "$RUNNER_TEMP/index.json"
+
+      - name: Build the wheel from sdist, relocate the installed package and repeat the comparison
+        run: |
+          python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
+            --index-original "$RUNNER_TEMP/original/DeepInfer" --index-previous "$RUNNER_TEMP/previous/DeepInfer" \
+            --report "$RUNNER_TEMP/packaging.json"
+
+      - name: Compare checkout and installed index decisions, slot contents and decoder outputs
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -I -B - <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+
+          checkout = json.loads(Path("index.json").read_bytes())
+          installed = json.loads(Path("packaging.json").read_bytes())["installed_index_attention"]
+          for report in (checkout, installed):
+              if not report["verification_ok"] or len(set(report["called_methods"])) != 14:
+                  raise SystemExit("The comparison must cover all 14 index entry points.")
+              if report["furnace_sha256"] != os.environ["FURNACE_SHA256"]:
+                  raise SystemExit("The index run used an unexpected furnace build.")
+              if len(report["decoder_combinations"]) != 4 or report["groups"]["decoder"]["count"] < 8:
+                  raise SystemExit("Missing attention/index combinations or upstream decoder cases.")
+              if len(report["decoder_examples"]) < 8 or report["groups"]["fp4"]["count"] < 4:
+                  raise SystemExit("Missing decoder observations or FP4 cache scenarios.")
+          for field in ("api_sha256", "called_methods", "groups", "decoder_combinations", "decoder_examples",
+                        "packed_cache_examples", "partial_write", "page_tail", "source_sha256", "runtime_sha256"):
+              if installed[field] != checkout[field]:
+                  raise SystemExit(f"Relocating the installed package changed {field}.")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("The checkout and installed wheel matched on all 14 sparse index entry points, "
+                    "FP4 KV storage and decoder outputs across four attention/index combinations.", file=summary)
+          PYTHON
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: index-attention-cpu-reports
+          path: |
+            ${{ runner.temp }}/index.json
+            ${{ runner.temp }}/packaging.json
+          if-no-files-found: error
+          retention-days: 14

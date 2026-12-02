@@ -4,3 +4,4 @@ include csrc/engine/scheduler.dao csrc/engine/_scheduler_native.dao csrc/engine/
 include csrc/engine/sequence.dao csrc/engine/_sequence_driver.dao
 include csrc/engine/_mtp_host.py csrc/engine/_mtp_driver.dao csrc/engine/mtp_varlen.dao
 include deepinfer/model_executor/models/v4_modules/attn.dao deepinfer/model_executor/models/v4_modules/_attn_driver.dao
+include deepinfer/model_executor/models/v4_modules/index_attn.dao deepinfer/model_executor/models/v4_modules/_index_attn_driver.dao

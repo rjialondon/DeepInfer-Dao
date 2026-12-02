@@ -2,7 +2,7 @@
 
 DeepInfer is the high-performance inference framework that powers DeepSeek's large-scale production services. This open-source release provides offline inference with the core features needed for serving at scale.
 
-This Dao edition uses Xianglu (香炉) for native scheduling, request sequences, dynamic draft lengths and V4 attention. Before running inference, install the published runtime for your platform and set `DEEPINFER_DAO_FURNACE`. [Runtime setup and scheduler checks](doc/scheduler-dao.md) · [V4 attention checks](doc/attention-dao.md)
+This Dao edition uses Xianglu (香炉) for native scheduling, request sequences, dynamic draft lengths, V4 attention and its sparse indexer. Before running inference, install the published runtime for your platform and set `DEEPINFER_DAO_FURNACE`. [Runtime setup and scheduler checks](doc/scheduler-dao.md) · [V4 attention and indexer checks](doc/attention-dao.md)
 
 Supported models:
 

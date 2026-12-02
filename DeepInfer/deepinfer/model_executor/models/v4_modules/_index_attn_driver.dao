@@ -1,0 +1,85 @@
+震 卷首 展
+家人 "index_attn" "index_attn.dao"
+离 "_align_mqa_weights" index_attn "_align_mqa_weights"
+离 "MQA____init__" index_attn "MQA____init__"
+离 "MQA__store_index_kv" index_attn "MQA__store_index_kv"
+离 "MQA___quantize_q" index_attn "MQA___quantize_q"
+离 "MQA___load_prefill_kv" index_attn "MQA___load_prefill_kv"
+离 "MQA___topk_candidate_block" index_attn "MQA___topk_candidate_block"
+离 "MQA___get_candidate_inputs" index_attn "MQA___get_candidate_inputs"
+离 "MQA___get_sparse_prefill_metadata" index_attn "MQA___get_sparse_prefill_metadata"
+离 "MQA___compute_prefill_p_sum" index_attn "MQA___compute_prefill_p_sum"
+离 "MQA___topk_prefill" index_attn "MQA___topk_prefill"
+离 "MQA___get_decode_metadata" index_attn "MQA___get_decode_metadata"
+离 "MQA___compute_decode_p_sum" index_attn "MQA___compute_decode_p_sum"
+离 "MQA___topk_decode" index_attn "MQA___topk_decode"
+离 "MQA__forward" index_attn "MQA__forward"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "_align_mqa_weights" {
+        召 _align_mqa_weights debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA.__init__" {
+        召 MQA____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA.store_index_kv" {
+        召 MQA__store_index_kv debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA._quantize_q" {
+        召 MQA___quantize_q debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA._load_prefill_kv" {
+        召 MQA___load_prefill_kv debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA._topk_candidate_block" {
+        召 MQA___topk_candidate_block debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA._get_candidate_inputs" {
+        召 MQA___get_candidate_inputs debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA._get_sparse_prefill_metadata" {
+        召 MQA___get_sparse_prefill_metadata debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA._compute_prefill_p_sum" {
+        召 MQA___compute_prefill_p_sum debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA._topk_prefill" {
+        召 MQA___topk_prefill debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA._get_decode_metadata" {
+        召 MQA___get_decode_metadata debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA._compute_decode_p_sum" {
+        召 MQA___compute_decode_p_sum debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA._topk_decode" {
+        召 MQA___topk_decode debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "MQA.forward" {
+        召 MQA__forward debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

@@ -24,3 +24,26 @@ python -I -B DeepInfer/scripts/check_scheduler_package.py \
 ```
 
 These tests cover CPU tensors and controlled inputs. Production FP8 cache packing, device streams, accelerator kernels, full-weight model accuracy and throughput require the target CUDA or Ascend environment.
+
+## Sparse index selection
+
+The original `MQA` Python methods in `v4_modules/index_attn.py` run their selection and cache logic through `index_attn.dao`. Attention and the indexer use separate Dao processes so that attention can call the indexer inside its own forward pass. The indexer supplies physical slots to the same attention backend. Its Python host loads the adjacent attention host and its own driver from the installed package.
+
+The index regression compares four combinations of original and Dao attention and indexer through `DeepseekDecoderLayer.forward`. It tests prefill and decode, packed FP4 cache bytes, candidate restrictions and recovery after a failed query chunk. The CPU fixtures use the DeepGEMM and FlashMLA numerical references from the public baseline. The original page-table reference tries to gather a negative padding index before masking it. The fixture uses a safe index for padding, restores the mask and tests the original reference separately. Sorting on accelerators, their page-table kernels and performance require a target device.
+
+From the repository root, use source trees for the original public release and the attention-only predecessor. The following commands create both under a temporary directory.
+
+```sh
+work=$(mktemp -d)
+mkdir -p "$work/original" "$work/previous"
+for pair in original:e52cbdd previous:8595a19; do
+    git archive "${pair#*:}" DeepInfer/deepinfer DeepInfer/vendor/FlashMLA/tests/ref.py \
+        DeepInfer/vendor/DeepGEMM/deep_gemm/utils/math.py DeepInfer/vendor/DeepGEMM/tests/test_attention.py |
+        tar -x -C "$work/${pair%:*}"
+done
+python -I -B DeepInfer/scripts/check_index_attention.py --project DeepInfer \
+    --original "$work/original/DeepInfer" --previous "$work/previous/DeepInfer" --report "$work/index.json"
+python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
+    --index-original "$work/original/DeepInfer" --index-previous "$work/previous/DeepInfer" \
+    --report "$work/index-packaging.json"
+```

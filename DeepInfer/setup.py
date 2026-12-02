@@ -302,7 +302,9 @@ setuptools.setup(
             "scheduler.dao", "_scheduler_native.dao", "_scheduler_driver.dao",
             "sequence.dao", "_sequence_driver.dao", "mtp_varlen.dao", "_mtp_driver.dao",
         ],
-        "deepinfer.model_executor.models.v4_modules": ["attn.dao", "_attn_driver.dao"],
+        "deepinfer.model_executor.models.v4_modules": [
+            "attn.dao", "_attn_driver.dao", "index_attn.dao", "_index_attn_driver.dao",
+        ],
     },
     exclude_package_data={"deepinfer._dao": ["*.hpp", "*.h", "*.cpp", "*.asc"]},
     install_requires=get_requirements(),
