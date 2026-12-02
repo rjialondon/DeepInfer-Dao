@@ -1,0 +1,176 @@
+{
+  "project": "DeepInfer",
+  "upstream": "https://github.com/deepseek-ai/DeepInfer",
+  "downloaded_at_utc": "2026-12-01T20:57:00.885146+00:00",
+  "commit": "700814822b63fd04b73146b7deb346380cd90351",
+  "scope": "current main checkout plus all recursively pinned Git submodules; shallow history, not all build/package dependencies",
+  "direct_submodules": 6,
+  "recursive_submodules": 16,
+  "repositories": [
+    {
+      "path": ".",
+      "commit": "700814822b63fd04b73146b7deb346380cd90351",
+      "origin": "https://github.com/deepseek-ai/DeepInfer.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 388,
+      "tracked_bytes": 5386266
+    },
+    {
+      "path": "vendor/DeepEP",
+      "commit": "091d508330867de3e77c00c2c1afda14bb6e1219",
+      "origin": "https://github.com/deepseek-ai/DeepEP.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 139,
+      "tracked_bytes": 2293491
+    },
+    {
+      "path": "vendor/DeepEP/third-party/deep_jit",
+      "commit": "18fe520b0473fc45d32d2f0e86923da707de19ab",
+      "origin": "https://github.com/deepseek-ai/DeepJIT.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 104,
+      "tracked_bytes": 439756
+    },
+    {
+      "path": "vendor/DeepEP-Ascend",
+      "commit": "f5ea3045ba7f5c181b10f804f1eabd572db7b431",
+      "origin": "https://github.com/deepseek-ai/DeepEP-Ascend.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 126,
+      "tracked_bytes": 919524
+    },
+    {
+      "path": "vendor/DeepEP-Ascend/third-party/clangd-ascend",
+      "commit": "f407eca30e07e647ce2e556f9b08e145b65362c7",
+      "origin": "https://github.com/deepseek-ai/clangd-ascend.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 29,
+      "tracked_bytes": 590641
+    },
+    {
+      "path": "vendor/DeepEP-Ascend/third-party/deep_jit",
+      "commit": "b1221a174422116944f8566287786b54e1ed32f6",
+      "origin": "https://github.com/deepseek-ai/DeepJIT.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 117,
+      "tracked_bytes": 563189
+    },
+    {
+      "path": "vendor/DeepGEMM",
+      "commit": "09e7d8e7edfb12b84042526bff814844b2c1dbbf",
+      "origin": "https://github.com/deepseek-ai/DeepGEMM.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 187,
+      "tracked_bytes": 2205828
+    },
+    {
+      "path": "vendor/DeepGEMM/third-party/cutlass",
+      "commit": "f3fde58372d33e9a5650ba7b80fc48b3b49d40c8",
+      "origin": "https://github.com/NVIDIA/cutlass.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 6617,
+      "tracked_bytes": 140192852
+    },
+    {
+      "path": "vendor/DeepGEMM/third-party/deep_jit",
+      "commit": "6e4bba88ee9e73a0986714f7f6bb45590ebeb04d",
+      "origin": "https://github.com/deepseek-ai/DeepJIT.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 117,
+      "tracked_bytes": 563195
+    },
+    {
+      "path": "vendor/DeepGEMM-Ascend",
+      "commit": "fd5d22d85e17d6b47bab5587a53cde4a7c3c7cf7",
+      "origin": "https://github.com/deepseek-ai/DeepGEMM-Ascend.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 121,
+      "tracked_bytes": 1564422
+    },
+    {
+      "path": "vendor/DeepGEMM-Ascend/third-party/clangd-ascend",
+      "commit": "f407eca30e07e647ce2e556f9b08e145b65362c7",
+      "origin": "https://github.com/deepseek-ai/clangd-ascend.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 29,
+      "tracked_bytes": 590641
+    },
+    {
+      "path": "vendor/DeepGEMM-Ascend/third-party/deep-jit",
+      "commit": "18fe520b0473fc45d32d2f0e86923da707de19ab",
+      "origin": "https://github.com/deepseek-ai/DeepJIT.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 104,
+      "tracked_bytes": 439756
+    },
+    {
+      "path": "vendor/DeepGEMM-Ascend/third-party/magic_enum",
+      "commit": "b233b96e49d371bad00300f59b5ba581100b8745",
+      "origin": "https://github.com/Neargye/magic_enum.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 69,
+      "tracked_bytes": 811373
+    },
+    {
+      "path": "vendor/DeepSelect",
+      "commit": "e90f113014a2b8ad49082ecc4829c4511b1e9c13",
+      "origin": "https://github.com/deepseek-ai/DeepSelect.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 149,
+      "tracked_bytes": 786187
+    },
+    {
+      "path": "vendor/DeepSelect/csrc/3rdparty/cutlass",
+      "commit": "ae6bccf341fb4410241f696ba06873023d5ce4ed",
+      "origin": "https://github.com/NVIDIA/cutlass.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 6916,
+      "tracked_bytes": 153758280
+    },
+    {
+      "path": "vendor/FlashMLA",
+      "commit": "bfba1fdfafc28fd9eb9b8e91319033976339940c",
+      "origin": "https://github.com/deepseek-ai/FlashMLA.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 176,
+      "tracked_bytes": 1489101
+    },
+    {
+      "path": "vendor/FlashMLA/csrc/3rdparty/cutlass",
+      "commit": "4faf1a1568cf1e4ad8ff71846a13e16f2a6a6f6b",
+      "origin": "https://github.com/NVIDIA/cutlass.git",
+      "shallow": true,
+      "working_tree_clean": true,
+      "tracked_files": 6711,
+      "tracked_bytes": 143250820
+    }
+  ],
+  "tracked_files": 22099,
+  "tracked_bytes": 455845322,
+  "allocated_kib": 668812,
+  "lfs_pointer_files": [],
+  "build_run": false,
+  "model_weights_downloaded": false,
+  "root_file_sha256": {
+    "README.md": "3108aa9f990376a6b75d6635851c8ee9c0b24756b4873c58de12daaba57b368a",
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    ".gitmodules": "abaec302b842bd11753e114cc02af43925c7216f9673983090b879e46b9fc157"
+  },
+  "dependency_note": "requirements and build scripts may reference additional packages or Git dependencies outside submodules. Those have not been installed or downloaded. Each submodule retains its upstream license; the full recursive tree does not have a single uniform license."
+}
