@@ -35,13 +35,17 @@ _so_dir = os.path.join(os.path.dirname(__file__), "_so", _so_platform_tag())
 if os.path.isdir(_so_dir):
     __path__.append(_so_dir)
 
-# Wheels carry the scheduler program in _dao. Editable/source installs keep it beside the C++ header.
-if not os.environ.get("DEEPINFER_DAO_SCHEDULER_DRIVER"):
-    _package_dir = os.path.dirname(os.path.abspath(__file__))
-    _scheduler_driver = os.path.join(_package_dir, "_dao", "_scheduler_driver.dao")
-    if not os.path.isfile(_scheduler_driver):
-        _scheduler_driver = os.path.abspath(os.path.join(_package_dir, "..", "csrc", "engine", "_scheduler_driver.dao"))
-    os.environ["DEEPINFER_DAO_SCHEDULER_DRIVER"] = _scheduler_driver
+# Wheel resources live in _dao. Source checkouts keep these programs beside their C++ headers.
+_package_dir = os.path.dirname(os.path.abspath(__file__))
+for _driver_env, _driver_name in (
+    ("DEEPINFER_DAO_SCHEDULER_DRIVER", "_scheduler_driver.dao"),
+    ("DEEPINFER_DAO_SEQUENCE_DRIVER", "_sequence_driver.dao"),
+):
+    if not os.environ.get(_driver_env):
+        _driver = os.path.join(_package_dir, "_dao", _driver_name)
+        if not os.path.isfile(_driver):
+            _driver = os.path.abspath(os.path.join(_package_dir, "..", "csrc", "engine", _driver_name))
+        os.environ[_driver_env] = _driver
 
 __version__ = "0.1.0"
 

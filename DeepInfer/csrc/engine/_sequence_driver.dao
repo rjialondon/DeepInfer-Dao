@@ -1,0 +1,196 @@
+震 卷首 展
+家人 "seq" "sequence.dao"
+离 "is_finished" seq "is_finished"
+离 "get_finished_reason" seq "get_finished_reason"
+离 "SequenceData__array_layout" seq "SequenceData__array_layout"
+离 "SequenceData__get_output_len" seq "SequenceData__get_output_len"
+离 "SamplingScalars__capture" seq "SamplingScalars__capture"
+离 "StoppingCriteria__capture" seq "StoppingCriteria__capture"
+离 "MtpState__reset_for_recompute" seq "MtpState__reset_for_recompute"
+离 "MtpState__clear_info_slot" seq "MtpState__clear_info_slot"
+离 "MtpState__take_draft_info_slot" seq "MtpState__take_draft_info_slot"
+离 "MtpState__next_golden_tokens" seq "MtpState__next_golden_tokens"
+离 "KvCacheState__set_num_tokens" seq "KvCacheState__set_num_tokens"
+离 "KvCacheState__advance_optimistically" seq "KvCacheState__advance_optimistically"
+离 "KvCacheState__commit_processed_tokens" seq "KvCacheState__commit_processed_tokens"
+离 "KvCacheState__reset_for_recompute" seq "KvCacheState__reset_for_recompute"
+离 "SequenceScheduleState__start_inflight_step" seq "SequenceScheduleState__start_inflight_step"
+离 "SequenceScheduleState__finish_inflight_step" seq "SequenceScheduleState__finish_inflight_step"
+离 "SequenceScheduleState__reset_for_recompute" seq "SequenceScheduleState__reset_for_recompute"
+离 "Sequence__reset_for_recompute" seq "Sequence__reset_for_recompute"
+离 "Sequence__last_output_token" seq "Sequence__last_output_token"
+离 "Sequence__reserve_output_tokens" seq "Sequence__reserve_output_tokens"
+离 "Sequence__get_num_blocks" seq "Sequence__get_num_blocks"
+离 "SequenceMetadata__is_placeholder" seq "SequenceMetadata__is_placeholder"
+离 "SequenceMetadata__is_last_prompt_chunk" seq "SequenceMetadata__is_last_prompt_chunk"
+离 "SequenceMetadata__swa_valid_start" seq "SequenceMetadata__swa_valid_start"
+离 "SequenceMetadata__last_output_token" seq "SequenceMetadata__last_output_token"
+离 "SequenceMetadata__refresh_for_sampling" seq "SequenceMetadata__refresh_for_sampling"
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "frame" 【山火贲卦】 反序列化 line
+    召 "op" 【巽为风卦】 项 frame 0
+    艮 op == "quit" { 破 }
+    召 "values" 【山火贲卦】 反序列化 "[]"
+    复 1 {
+        艮 op == "is_finished" {
+            召 "status" 【巽为风卦】 项 frame 1
+            召 is_finished status = "value"
+            小畜 "values" value
+            破
+        }
+        艮 op == "get_finished_reason" {
+            召 "status" 【巽为风卦】 项 frame 1
+            召 get_finished_reason status = "values"
+            破
+        }
+        艮 op == "SequenceData.array_layout" {
+            召 "num_tokens" 【巽为风卦】 项 frame 1
+            召 SequenceData__array_layout num_tokens = "values"
+            破
+        }
+        艮 op == "SequenceData.get_output_len" {
+            召 "length" 【巽为风卦】 项 frame 1
+            召 "prompt_len" 【巽为风卦】 项 frame 2
+            召 SequenceData__get_output_len length prompt_len = "value"
+            小畜 "values" value
+            破
+        }
+        艮 op == "SamplingScalars.capture" {
+            召 SamplingScalars__capture = "values"
+            破
+        }
+        艮 op == "StoppingCriteria.capture" {
+            召 StoppingCriteria__capture = "values"
+            破
+        }
+        艮 op == "MtpState.reset_for_recompute" {
+            召 MtpState__reset_for_recompute = "values"
+            破
+        }
+        艮 op == "MtpState.clear_info_slot" {
+            召 MtpState__clear_info_slot = "values"
+            破
+        }
+        艮 op == "MtpState.take_draft_info_slot" {
+            召 "has_draft_info" 【巽为风卦】 项 frame 1
+            召 "info_slot" 【巽为风卦】 项 frame 2
+            召 MtpState__take_draft_info_slot has_draft_info info_slot = "values"
+            破
+        }
+        艮 op == "MtpState.next_golden_tokens" {
+            召 "has_golden" 【巽为风卦】 项 frame 1
+            召 "length" 【巽为风卦】 项 frame 2
+            召 "output_len" 【巽为风卦】 项 frame 3
+            召 "nextn" 【巽为风卦】 项 frame 4
+            召 MtpState__next_golden_tokens has_golden length output_len nextn = "values"
+            破
+        }
+        艮 op == "KvCacheState.set_num_tokens" {
+            召 "value" 【巽为风卦】 项 frame 1
+            召 KvCacheState__set_num_tokens value = "values"
+            破
+        }
+        艮 op == "KvCacheState.advance_optimistically" {
+            召 "num_tokens" 【巽为风卦】 项 frame 1
+            召 "token_count" 【巽为风卦】 项 frame 2
+            召 KvCacheState__advance_optimistically num_tokens token_count = "values"
+            破
+        }
+        艮 op == "KvCacheState.commit_processed_tokens" {
+            召 "previous_num_tokens" 【巽为风卦】 项 frame 1
+            召 "token_count" 【巽为风卦】 项 frame 2
+            召 KvCacheState__commit_processed_tokens previous_num_tokens token_count = "value"
+            小畜 "values" value
+            破
+        }
+        艮 op == "KvCacheState.reset_for_recompute" {
+            召 KvCacheState__reset_for_recompute = "values"
+            破
+        }
+        艮 op == "SequenceScheduleState.start_inflight_step" {
+            召 "total_inflight_tokens" 【巽为风卦】 项 frame 1
+            召 "token_count" 【巽为风卦】 项 frame 2
+            召 SequenceScheduleState__start_inflight_step total_inflight_tokens token_count = "values"
+            破
+        }
+        艮 op == "SequenceScheduleState.finish_inflight_step" {
+            召 "total_inflight_tokens" 【巽为风卦】 项 frame 1
+            召 "last_inflight_tokens" 【巽为风卦】 项 frame 2
+            召 SequenceScheduleState__finish_inflight_step total_inflight_tokens last_inflight_tokens = "values"
+            破
+        }
+        艮 op == "SequenceScheduleState.reset_for_recompute" {
+            召 SequenceScheduleState__reset_for_recompute = "values"
+            破
+        }
+        艮 op == "Sequence.reset_for_recompute" {
+            召 Sequence__reset_for_recompute = "values"
+            破
+        }
+        艮 op == "Sequence.last_output_token" {
+            召 "length" 【巽为风卦】 项 frame 1
+            召 "back" 【巽为风卦】 项 frame 2
+            召 Sequence__last_output_token length back = "value"
+            小畜 "values" value
+            破
+        }
+        艮 op == "Sequence.reserve_output_tokens" {
+            召 "length" 【巽为风卦】 项 frame 1
+            召 "max_tokens" 【巽为风卦】 项 frame 2
+            召 Sequence__reserve_output_tokens length max_tokens = "value"
+            小畜 "values" value
+            破
+        }
+        艮 op == "Sequence.get_num_blocks" {
+            召 "length" 【巽为风卦】 项 frame 1
+            召 "num_tokens" 【巽为风卦】 项 frame 2
+            召 "inflight" 【巽为风卦】 项 frame 3
+            召 "nextn" 【巽为风卦】 项 frame 4
+            召 "block_size" 【巽为风卦】 项 frame 5
+            召 Sequence__get_num_blocks length num_tokens inflight nextn block_size = "value"
+            小畜 "values" value
+            破
+        }
+        艮 op == "SequenceMetadata.is_placeholder" {
+            召 SequenceMetadata__is_placeholder frame = "value"
+            小畜 "values" value
+            破
+        }
+        艮 op == "SequenceMetadata.is_last_prompt_chunk" {
+            召 "is_prompt" 【巽为风卦】 项 frame 1
+            召 "seqlen_k" 【巽为风卦】 项 frame 2
+            召 "length" 【巽为风卦】 项 frame 3
+            召 SequenceMetadata__is_last_prompt_chunk is_prompt seqlen_k length = "value"
+            小畜 "values" value
+            破
+        }
+        艮 op == "SequenceMetadata.swa_valid_start" {
+            召 "is_prompt" 【巽为风卦】 项 frame 1
+            召 "swa_valid_start" 【巽为风卦】 项 frame 2
+            召 SequenceMetadata__swa_valid_start is_prompt swa_valid_start = "value"
+            小畜 "values" value
+            破
+        }
+        艮 op == "SequenceMetadata.last_output_token" {
+            召 "is_prompt" 【巽为风卦】 项 frame 1
+            召 "seqlen_k" 【巽为风卦】 项 frame 2
+            召 "length" 【巽为风卦】 项 frame 3
+            召 "last_output_token" 【巽为风卦】 项 frame 4
+            召 SequenceMetadata__last_output_token is_prompt seqlen_k length last_output_token = "value"
+            小畜 "values" value
+            破
+        }
+        艮 op == "SequenceMetadata.refresh_for_sampling" {
+            召 "info_slot" 【巽为风卦】 项 frame 1
+            召 SequenceMetadata__refresh_for_sampling info_slot = "values"
+            破
+        }
+        讼 0 == 1
+    }
+    召 "wire" 【山火贲卦】 序列化 values
+    召 【水风井卦】 倾诉 wire "\n"
+}
+艮 卷终

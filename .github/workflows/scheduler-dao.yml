@@ -1,4 +1,4 @@
-name: Scheduler CPU regression
+name: Scheduler and sequence CPU regression
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - 'DeepInfer/pyproject.toml'
       - 'DeepInfer/MANIFEST.in'
       - 'DeepInfer/tests/engine/test_prefill_zos.py'
+      - 'DeepInfer/tests/engine/test_sequence.py'
   pull_request:
     paths:
       - '.github/workflows/scheduler-dao.yml'
@@ -21,6 +22,7 @@ on:
       - 'DeepInfer/pyproject.toml'
       - 'DeepInfer/MANIFEST.in'
       - 'DeepInfer/tests/engine/test_prefill_zos.py'
+      - 'DeepInfer/tests/engine/test_sequence.py'
   workflow_dispatch:
 
 permissions:
@@ -32,6 +34,7 @@ jobs:
     timeout-minutes: 30
     env:
       BASELINE: e52cbddcc2450e04804bb551eaa28ef675ab6871
+      SCHEDULER_ONLY: b951bc0cb5f21bae29c294faf774e1603d8b854a
       GLOO_SOCKET_IFNAME: lo
       CXX: clang++-18
       PYTHONDONTWRITEBYTECODE: '1'
@@ -73,49 +76,84 @@ jobs:
         run: |
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer --native
 
-      - name: Run the six scheduler regressions before replacement
+
+      - name: Prepare the original and scheduler-only trees
         run: |
-          mkdir -p "$RUNNER_TEMP/source"
-          git archive "$BASELINE" DeepInfer/csrc DeepInfer/deepinfer DeepInfer/tests DeepInfer/pyproject.toml |
-            tar -x -C "$RUNNER_TEMP/source"
-          cmp "$RUNNER_TEMP/source/DeepInfer/tests/engine/test_prefill_zos.py" DeepInfer/tests/engine/test_prefill_zos.py
-          python -I -B DeepInfer/scripts/check_scheduler.py --expect source \
+          for pair in "source:$BASELINE" "previous:$SCHEDULER_ONLY"; do
+            label=${pair%%:*}
+            commit=${pair#*:}
+            dest="$RUNNER_TEMP/$label"
+            mkdir -p "$dest"
+            git archive "$commit" DeepInfer/csrc DeepInfer/deepinfer DeepInfer/tests/engine DeepInfer/pyproject.toml |
+              tar -x -C "$dest"
+            for test in test_prefill_zos.py test_sequence.py; do
+              cmp "$dest/DeepInfer/tests/engine/$test" "DeepInfer/tests/engine/$test"
+            done
+          done
+          cmp "$RUNNER_TEMP/source/DeepInfer/csrc/engine/sequence.hpp" "$RUNNER_TEMP/previous/DeepInfer/csrc/engine/sequence.hpp"
+          for f in scheduler.hpp scheduler.dao _scheduler_driver.dao _scheduler_native.dao _scheduler_transport.hpp _sequence_transport.hpp; do
+            cmp "$RUNNER_TEMP/previous/DeepInfer/csrc/engine/$f" "DeepInfer/csrc/engine/$f"
+          done
+
+      - name: Run the original scheduler and sequence
+        run: |
+          python -I -B DeepInfer/scripts/check_scheduler.py --expect source --expect-sequence source \
             --project "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/source.json"
 
-      - name: Run the same regressions with the public Dao scheduler header
+      - name: Run the delivered scheduler with the original sequence
         run: |
-          python -I -B DeepInfer/scripts/check_scheduler.py --expect dao \
+          python -I -B DeepInfer/scripts/check_scheduler.py --expect dao --expect-sequence source \
+            --project "$RUNNER_TEMP/previous/DeepInfer" --report "$RUNNER_TEMP/previous.json"
+
+      - name: Run the delivered scheduler and sequence together
+        run: |
+          python -I -B DeepInfer/scripts/check_scheduler.py --expect dao --expect-sequence dao \
             --project "$GITHUB_WORKSPACE/DeepInfer" --report "$RUNNER_TEMP/dao.json"
 
-      - name: Compare the original test outcomes
+      - name: Compare per-request state and the drivers invoked
         working-directory: ${{ runner.temp }}
         run: |
-          python -I -B - <<'PY'
+          python -I -B - <<'PYTHON'
+          import hashlib
           import json
           import os
           from pathlib import Path
-          source = json.loads(Path('source.json').read_text())
-          dao = json.loads(Path('dao.json').read_text())
-          cases = source['cases']
-          if len(cases) != 6 or set(cases.values()) != {'passed'} or dao['cases'] != cases:
-              raise SystemExit(f'Scheduler regression mismatch, baseline={cases!r}, candidate={dao["cases"]!r}')
-          if source['trajectory'] != dao['trajectory']:
-              raise SystemExit('Scheduled requests, tokens, queue states or released block counts changed.')
-          if source['furnace_starts'] != 0 or dao['furnace_starts'] < 1:
-              raise SystemExit('Unexpected furnace activity for the source or Dao scheduler.')
-          if dao['furnace_sha256'] != '23ccc115bdb45db8647e98979989a79f32f05b3441862304c63ee3390249d22f':
-              raise SystemExit('The scheduler invoked a different furnace binary.')
-          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-              print('The two headers passed six upstream tests and produced the same request trajectory.', file=summary)
-              for name in sorted(cases):
-                  print(f'- `{name}`', file=summary)
-          PY
+
+          original = json.loads(Path("source.json").read_bytes())
+          previous = json.loads(Path("previous.json").read_bytes())
+          candidate = json.loads(Path("dao.json").read_bytes())
+          if len(original["cases"]) != 6 or len(original["sequence_cases"]) != 24:
+              raise SystemExit("The public scheduler or sequence test count changed.")
+          for field in ("cases", "sequence_cases"):
+              if set(original[field].values()) != {"passed"}:
+                  raise SystemExit(f"Original {field} did not pass.")
+          engine = Path(os.environ["GITHUB_WORKSPACE"]) / "DeepInfer/csrc/engine"
+          for name, report, expected in (("original", original, set()), ("previous", previous, {"scheduler"}),
+                                         ("candidate", candidate, {"scheduler", "sequence"})):
+              for field in ("cases", "sequence_cases", "trajectory", "sequence_trajectory"):
+                  if report[field] != original[field]:
+                      raise SystemExit(f"{name} diverged in {field}: {report[field]!r}")
+              if {key for key, count in report["driver_starts"].items() if count > 0} != expected:
+                  raise SystemExit(f"{name}: unexpected driver starts {report['driver_starts']}")
+              for key in ("scheduler", "sequence"):
+                  driver_sha = hashlib.sha256((engine / f"_{key}_driver.dao").read_bytes()).hexdigest()
+                  if report["driver_sha256"][key] != (driver_sha if key in expected else None):
+                      raise SystemExit(f"{name}: unexpected {key} driver fingerprint")
+              furnace_sha = "23ccc115bdb45db8647e98979989a79f32f05b3441862304c63ee3390249d22f"
+              if report["furnace_sha256"] != (furnace_sha if expected else None):
+                  raise SystemExit(f"{name}: unexpected scheduler runtime fingerprint")
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("All three trees passed six scheduler and 24 sequence tests. "
+                    "The request trajectories matched at every observed step.", file=summary)
+          PYTHON
 
       - uses: actions/upload-artifact@v4
         with:
           name: scheduler-cpu-reports
           path: |
             ${{ runner.temp }}/source.json
+            ${{ runner.temp }}/previous.json
             ${{ runner.temp }}/dao.json
           if-no-files-found: error
           retention-days: 14

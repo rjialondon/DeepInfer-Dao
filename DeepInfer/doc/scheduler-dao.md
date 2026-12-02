@@ -1,6 +1,6 @@
-# Running the Dao scheduler
+# Running the Dao scheduler and request sequences
 
-The native `Scheduler` binding runs its scheduling decisions through Xianglu (香炉). Existing Python callers continue to use `Scheduler.schedule()` and `process_outputs()`. The Python package supplies the Dao driver and modules. Set `DEEPINFER_DAO_FURNACE` to the absolute path of the Xianglu executable before starting Python or worker processes.
+The native `Scheduler` binding runs its scheduling decisions through Xianglu (香炉). Existing Python callers continue to use `Scheduler.schedule()` and `process_outputs()`. The same native requests now use Dao for sequence state, including cache accounting, in-flight lengths and sampling metadata. The Python package supplies both drivers and their modules. Set `DEEPINFER_DAO_FURNACE` to the absolute path of the Xianglu executable before starting Python or worker processes. An installation that keeps the programs elsewhere may override `DEEPINFER_DAO_SCHEDULER_DRIVER` and `DEEPINFER_DAO_SEQUENCE_DRIVER` independently.
 
 ## Get the runtime
 
@@ -29,10 +29,10 @@ printf '%s  %s\n' "$sha" "$archive" | shasum -a 256 -c - &&
 From the repository root, run the regression against the delivered tree. The script builds and exercises the native scheduler binding. Its report contains the observed results for comparison with the same inputs on the original code.
 
 ```sh
-python -I -B DeepInfer/scripts/check_scheduler.py --project DeepInfer --expect dao --report /tmp/scheduler-dao.json
+python -I -B DeepInfer/scripts/check_scheduler.py --project DeepInfer --expect dao --expect-sequence dao --report /tmp/scheduler-dao.json
 ```
 
-To reproduce the reference, run the same script with `--project` pointing at the `DeepInfer/` tree from public baseline `e52cbdd` and use `--expect source --report /tmp/scheduler-source.json`. Compare the `cases` and `trajectory` fields of the two reports. The latter records the next token, cache and resource state for two requests on the same scheduler. The CPU checks exercise request scheduling and output processing. Target-device streams, memory copies, full checkpoint inference and service throughput require the corresponding accelerator environment.
+To compare this replacement, point the same script at the `DeepInfer/` tree from `b951bc0` and use `--expect dao --expect-sequence source`. Both builds use the Dao scheduler. The full upstream baseline at `e52cbdd` uses `--expect source --expect-sequence source`. Compare the scheduler and sequence test results and the request trajectories in the reports. The CPU regression also checks that each selected driver actually runs. Target-device streams, full model inference and service throughput require the corresponding accelerator environment.
 
 ## Run with a model on Linux
 

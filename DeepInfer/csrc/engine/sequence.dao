@@ -1,0 +1,218 @@
+震 篇首 展
+
+# C++ holds STL storage, references and Python objects. Plans returned here
+# contain only scalar values, field selectors and spans into that storage.
+益 "is_finished" "status" {
+    乾 "果" 0
+    艮 status >= 3 { 乾 "果" 1 }
+}
+
+益 "get_finished_reason" "status" {
+    小畜 "reasons" "stop" "length" "abort" "prompt_length_exceeded" "insufficient_system_resource" "xgrammar runtime errors or timeout" "ve_error"
+    乾 "text" ""
+    艮 status >= 3 {
+        艮 status <= 9 {
+            乾 "i" status
+            震 "i" - 3
+            召 "text" 【巽为风卦】 项 reasons i
+        }
+    }
+    召 "果" 【水雷屯卦】 串转字节 text
+}
+
+# NumPy already checked dimensionality and the contiguous int32 element type.
+益 "SequenceData__array_layout" "num_tokens" {
+    乾 "capacity" num_tokens
+    震 "capacity" + 1
+    小畜 "果" capacity num_tokens
+}
+
+益 "SequenceData__get_output_len" "length" "prompt_len" {
+    乾 "果" length
+    震 "果" - prompt_len
+}
+
+# Encode each destination selector followed by the length and bytes of the
+# source attribute name. Python itself still owns descriptors and typed casts.
+益 "capture_fields" "names" {
+    小畜 "plan"
+    乾 "field" 0
+    巽 names "name" {
+        召 "bytes" 【水雷屯卦】 串转字节 name
+        召 "length" 【巽为风卦】 项数 bytes
+        小畜 "plan" field length
+        巽 bytes "byte" { 小畜 "plan" byte }
+        震 "field" + 1
+    }
+    乾 "果" plan
+}
+
+益 "SamplingScalars__capture" {
+    小畜 "names" "temperature" "top_p" "top_k" "seq_seed" "top_logprobs" "prompt_logprobs" "first_n_token_no_eos" "eos_id" "ignore_eos"
+    召 capture_fields names = "果"
+}
+
+益 "StoppingCriteria__capture" {
+    小畜 "names" "max_tokens" "ignore_eos"
+    召 capture_fields names = "果"
+}
+
+# New vector sizes followed by has_draft_info, process_cnt and schedule_cnt.
+# accepted_tokens, prev_confidence_raw and info_slot retain their old values.
+益 "MtpState__reset_for_recompute" {
+    小畜 "果" 0 0 0 0 0 0 0
+}
+
+益 "MtpState__clear_info_slot" {
+    小畜 "果" 0 0
+}
+
+益 "MtpState__take_draft_info_slot" "has_draft_info" "info_slot" {
+    乾 "read_slot" 0
+    艮 has_draft_info != 0 { 乾 "read_slot" info_slot }
+    小畜 "果" read_slot 0
+}
+
+# Return [present, reserve_count, offset, copy_count, padding_value]. The C++
+# vector owns the int64 payload and performs the original reserve before copying.
+益 "MtpState__next_golden_tokens" "has_golden" "length" "output_len" "nextn" {
+    艮 has_golden == 0 {
+        小畜 "果" 0
+    } 不然 {
+        艮 output_len >= length {
+            小畜 "果" 0
+        } 不然 {
+            乾 "count" nextn
+            震 "count" * 2
+            震 "count" + 1
+            乾 "available" length
+            震 "available" - output_len
+            艮 available > count { 乾 "available" count }
+            小畜 "果" 1 count output_len available -1
+        }
+    }
+}
+
+益 "KvCacheState__set_num_tokens" "value" {
+    小畜 "果" value value
+}
+
+益 "KvCacheState__advance_optimistically" "num_tokens" "token_count" {
+    乾 "advanced" num_tokens
+    震 "advanced" + token_count
+    小畜 "果" num_tokens advanced
+}
+
+益 "KvCacheState__commit_processed_tokens" "previous_num_tokens" "token_count" {
+    乾 "果" previous_num_tokens
+    震 "果" + token_count
+}
+
+益 "KvCacheState__reset_for_recompute" {
+    小畜 "果" 0 0 0
+}
+
+益 "SequenceScheduleState__start_inflight_step" "total_inflight_tokens" "token_count" {
+    乾 "total" total_inflight_tokens
+    震 "total" + token_count
+    小畜 "果" total token_count
+}
+
+益 "SequenceScheduleState__finish_inflight_step" "total_inflight_tokens" "last_inflight_tokens" {
+    艮 total_inflight_tokens == last_inflight_tokens {
+        小畜 "果" 0 0
+    } 不然 {
+        小畜 "果" last_inflight_tokens
+    }
+}
+
+益 "SequenceScheduleState__reset_for_recompute" {
+    小畜 "果" 0 0
+}
+
+# Native receiver selectors: cache, schedule, then MTP state.
+益 "Sequence__reset_for_recompute" {
+    小畜 "果" 0 1 2
+}
+
+益 "Sequence__last_output_token" "length" "back" {
+    乾 "果" -1
+    艮 length != 0 { 乾 "果" back }
+}
+
+益 "Sequence__reserve_output_tokens" "length" "max_tokens" {
+    乾 "果" length
+    震 "果" + max_tokens
+}
+
+益 "Sequence__get_num_blocks" "length" "num_tokens" "inflight" "nextn" "block_size" {
+    乾 "base" num_tokens
+    震 "base" + 1
+    震 "base" + inflight
+    艮 length > base { 乾 "base" length }
+    震 "base" + nextn
+    震 "base" + block_size
+    震 "base" - 1
+    # C++ integer division truncates toward zero for signed operands.
+    乾 "sign" 1
+    艮 base < 0 {
+        震 "base" * -1
+        震 "sign" * -1
+    }
+    艮 block_size < 0 {
+        震 "block_size" * -1
+        震 "sign" * -1
+    }
+    base 除 block_size = "果" "remainder"
+    震 "果" * sign
+}
+
+# The first two items are the operation tag and the length of the native
+# request ID. Only the first eleven bytes can be needed for this comparison.
+益 "SequenceMetadata__is_placeholder" "frame" {
+    召 "expected" 【水雷屯卦】 串转字节 "placeholder"
+    召 "length" 【巽为风卦】 项 frame 1
+    乾 "果" 0
+    艮 length == 11 {
+        乾 "果" 1
+        乾 "i" 2
+        巽 expected "byte" {
+            召 "actual" 【巽为风卦】 项 frame i
+            艮 actual != byte {
+                乾 "果" 0
+                破
+            }
+            震 "i" + 1
+        }
+    }
+}
+
+益 "SequenceMetadata__is_last_prompt_chunk" "is_prompt" "seqlen_k" "length" {
+    乾 "果" 0
+    艮 is_prompt != 0 {
+        艮 seqlen_k >= length { 乾 "果" 1 }
+    }
+}
+
+益 "SequenceMetadata__swa_valid_start" "is_prompt" "swa_valid_start" {
+    乾 "果" 0
+    艮 is_prompt != 0 { 乾 "果" swa_valid_start }
+}
+
+益 "SequenceMetadata__last_output_token" "is_prompt" "seqlen_k" "length" "last_output_token" {
+    乾 "果" last_output_token
+    艮 is_prompt != 0 {
+        召 SequenceMetadata__is_last_prompt_chunk is_prompt seqlen_k length = "last"
+        艮 last == 0 { 乾 "果" -1 }
+    }
+}
+
+益 "SequenceMetadata__refresh_for_sampling" "info_slot" {
+    # Refresh last output, consume draft info, conditionally replace the write
+    # slot, then copy status and matcher before requesting the golden window.
+    小畜 "果" 0 1
+    艮 info_slot != 0 { 小畜 "果" 2 }
+    小畜 "果" 3 4 5
+}
+
+艮 篇终
