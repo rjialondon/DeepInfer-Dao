@@ -1,0 +1,60 @@
+震 卷首 展
+家人 "loading" "loading.dao"
+离 "prepare_hf_coverage" loading "prepare_hf_coverage"
+离 "cover_tied_parameters" loading "cover_tied_parameters"
+离 "validate_hf_shapes" loading "validate_hf_shapes"
+离 "prepare_hf_coverage___genexpr_36_27" loading "prepare_hf_coverage___genexpr_36_27"
+离 "prepare_hf_coverage___genexpr_40_22" loading "prepare_hf_coverage___genexpr_40_22"
+离 "validate_hf_shapes___genexpr_107_18" loading "validate_hf_shapes___genexpr_107_18"
+离 "validate_hf_shapes___genexpr_109_24" loading "validate_hf_shapes___genexpr_109_24"
+离 "validate_hf_shapes___genexpr_114_52" loading "validate_hf_shapes___genexpr_114_52"
+离 "validate_hf_shapes___genexpr_117_14" loading "validate_hf_shapes___genexpr_117_14"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "prepare_hf_coverage" {
+        召 prepare_hf_coverage debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "cover_tied_parameters" {
+        召 cover_tied_parameters debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "validate_hf_shapes" {
+        召 validate_hf_shapes debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "prepare_hf_coverage._genexpr_36_27" {
+        召 prepare_hf_coverage___genexpr_36_27 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "prepare_hf_coverage._genexpr_40_22" {
+        召 prepare_hf_coverage___genexpr_40_22 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "validate_hf_shapes._genexpr_107_18" {
+        召 validate_hf_shapes___genexpr_107_18 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "validate_hf_shapes._genexpr_109_24" {
+        召 validate_hf_shapes___genexpr_109_24 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "validate_hf_shapes._genexpr_114_52" {
+        召 validate_hf_shapes___genexpr_114_52 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "validate_hf_shapes._genexpr_117_14" {
+        召 validate_hf_shapes___genexpr_117_14 debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

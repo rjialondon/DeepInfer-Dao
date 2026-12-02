@@ -302,7 +302,7 @@ setuptools.setup(
             "scheduler.dao", "_scheduler_native.dao", "_scheduler_driver.dao",
             "sequence.dao", "_sequence_driver.dao", "mtp_varlen.dao", "_mtp_driver.dao",
         ],
-        "deepinfer.hugging_face": ["weights.dao", "names.dao"],
+        "deepinfer.hugging_face": ["weights.dao", "names.dao", "loading.dao", "_loading_driver.dao"],
         "deepinfer.model_executor.layers": ["target_sampling.dao", "_target_sampling_driver.dao"],
         "deepinfer.model_executor.models": [
             "deepseek.dao", "_deepseek_driver.dao", "decoder_layer.dao", "_decoder_layer_driver.dao",

@@ -12,6 +12,8 @@ The Worker, ModelRunner and DFlash regressions retain fixed original DeepSeek me
 
 The `hf_weights` and `hf_names` sections of the DeepSeek report exercise the installed Hugging Face entry points. The reference arm reads the original Python modules from the baseline. The installed arm reads the adjacent Dao modules from the checkout or relocated wheel. Among the checks are the observable result of changing one embedding row, missing and damaged shards, and resolving a prefixed index entry against its unprefixed BF16 tensor header. Decimal layer IDs follow the Unicode and integer-conversion rules of the active Python interpreter.
 
+The `hf_loading` comparison uses the same installed name mapper and weight reader on both sides. It switches the checkpoint validator between the sealed Python implementation and the installed Dao module. The model fixture compares shard checks, tied storage, shape and dtype failures, and loading a repaired checkpoint. To run this comparison alone, use `python -I -B DeepInfer/scripts/deepseek_checks/weights.py --loading --project DeepInfer --original "$work/DeepInfer" --report "$work/loading.json"` after extracting the reference files as shown below.
+
 The `yoco` section of the decoder report compares the original and installed prefill workflows. It checks which query rows are retained, the hidden states and residuals passed to the next layer, and the results in compact, masked and uncompressed modes. PyTorch continues to own the tensors and their storage.
 
 ## Reproduce the checkout and installation runs

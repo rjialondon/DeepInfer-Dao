@@ -474,6 +474,71 @@ def compare_weight_loaders(project, original, names_project=None):
     }
 
 
+def compare_loading(project, original, weight_reference=None):
+    """Switch only loading.py in the public model and compare checkpoint results and errors."""
+    from collections import Counter
+    import os
+    import shutil
+
+    from check_attention import digest, sha
+    from deepseek_checks import loader
+
+    relative = loader.HF_LOADING
+    baseline_hash = "d65964296fcf69e6b80e958e45bf5d99ac6b8e6f0c667ffef1ed5788757cf414"
+    if sha(original / relative) != baseline_hash:
+        raise ValueError("The reference loading.py differs from the sealed checkpoint loader")
+
+    components = {"weights_project": project, "names_project": project}
+    if weight_reference is None:
+        with loader.loaded(project, original, **components) as api:
+            reference = run(api)
+    else:
+        # These two standalone weight-library groups are outside the model fixture.
+        reference = {k: v for k, v in weight_reference.items() if k not in {"hf_decimal_coverage", "hf_text_transport"}}
+
+    entries = ("prepare_hf_coverage", "cover_tied_parameters", "validate_hf_shapes")
+    calls = Counter()
+    with loader.loaded(project, original, loading_project=project, **components) as api:
+        hf = importlib.import_module("deepinfer.hugging_face")
+        validation = hf.loading
+        runtime = importlib.import_module("deepinfer.hugging_face._loading_runtime")
+        assert Path(validation.__file__).resolve() == project / relative
+        assert Path(runtime.__file__).resolve() == project / relative.with_name("_loading_runtime.py")
+        assert all(getattr(hf, name) is getattr(validation, name) for name in entries)
+        assert validation.build_coverage is hf.weights.build_coverage and validation.resolve_hf_name is hf.names.resolve_hf_name
+        assert validation._dao_invoke is runtime.invoke
+        invoke = runtime.invoke
+
+        def observe(namespace, name, arguments):
+            assert namespace is vars(validation)
+            if name in entries:
+                calls[name] += 1
+            return invoke(namespace, name, arguments)
+
+        with patch.object(validation, "_dao_invoke", observe):
+            observed = run(api)
+        assert calls.keys() == set(entries), calls
+        driver = project / relative.with_name("_loading_driver.dao")
+        furnace = Path(shutil.which(os.environ["DEEPINFER_DAO_FURNACE"])).resolve()
+        processes = [session.proc for session in runtime._host._SESSIONS if not session.closed]
+        assert processes and all(p.args == [str(furnace), str(driver)] for p in processes)
+
+    assert observed == reference
+    files = ("loading.py", "loading.dao", "_loading_runtime.py", "_loading_driver.dao")
+    return {
+        "matched": True,
+        "reference_sha256": baseline_hash,
+        "runtime_sha256": {str(relative.with_name(name)): sha(project / relative.with_name(name)) for name in files},
+        "driver": str(driver.relative_to(project)),
+        "furnace_sha256": sha(furnace),
+        "dao_calls": dict(sorted(calls.items())),
+        "group_digests": {name: digest(value) for name, value in sorted(observed.items())},
+        "loaded_dot": [observed[case]["dot_loaded_head"][0] for case in ("vl_runner", "changed_one_row", "retry")],
+        "tied_storage": observed["text"]["tied_storage"],
+        "failures": observed["failures"],
+    }
+
+
 def compare_names(project, original):
     """Exercise the installed name mapper and a real shard with an alternate HF header key."""
     from contextlib import nullcontext
@@ -549,9 +614,13 @@ if __name__ == "__main__":
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--original", type=Path, required=True)
     parser.add_argument("--names-project", type=Path)
+    parser.add_argument("--loading", action="store_true", help="compare the checkpoint validation entry points")
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
     torch.set_num_threads(1)
-    report = compare_weight_loaders(args.project.resolve(), args.original.resolve(),
-                                    args.names_project.resolve() if args.names_project else None)
+    if args.loading:
+        report = compare_loading(args.project.resolve(), args.original.resolve())
+    else:
+        report = compare_weight_loaders(args.project.resolve(), args.original.resolve(),
+                                        args.names_project.resolve() if args.names_project else None)
     args.report.write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n")

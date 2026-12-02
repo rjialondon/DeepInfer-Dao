@@ -53,7 +53,8 @@ def check_inputs(project, original, native_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"Reference files differ from {BASELINE}")
-    replaced = {*map(str, MODULES.values()), previous.loader.draft_cache.YOCO, str(previous.loader.HF_WEIGHTS), str(previous.loader.HF_NAMES)}
+    replaced = {*map(str, MODULES.values()), previous.loader.draft_cache.YOCO,
+                str(previous.loader.HF_WEIGHTS), str(previous.loader.HF_NAMES), str(previous.loader.HF_LOADING)}
     for name, expected in sources.items():
         if name in replaced or name in native.BASELINE_ABI or name.startswith("vendor/"):
             continue

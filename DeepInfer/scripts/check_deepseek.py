@@ -60,7 +60,8 @@ def check_inputs(project, original, native_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"The reference manifest differs from {BASELINE}")
-    replaced = {*map(str, MODULES.values()), draft_loader.decoder_reference.PATH, loader.draft_cache.YOCO, str(loader.HF_WEIGHTS), str(loader.HF_NAMES)}
+    replaced = {*map(str, MODULES.values()), draft_loader.decoder_reference.PATH, loader.draft_cache.YOCO,
+                str(loader.HF_WEIGHTS), str(loader.HF_NAMES), str(loader.HF_LOADING)}
     for path, expected in sources.items():
         if path.startswith("vendor/") or path in native.BASELINE_ABI or path in replaced:
             continue
@@ -201,6 +202,7 @@ def run(project, original, native_source, work):
         cross[label] = digest(results["stack"])
     if (sources, runtime) != check_inputs(project, original, native_source) or sha(furnace) != stamp:
         raise ValueError("A reference, product or furnace changed during the comparison")
+    hf_weights = weights.compare_weight_loaders(project, original, names_project=project)
     return {
         "verification_ok": True, "source_commit": BASELINE, "previous_commit": PREDECESSOR,
         "environment": {"python": platform.python_version(), "platform": platform.platform(), "torch": str(torch.__version__),
@@ -211,7 +213,8 @@ def run(project, original, native_source, work):
         "source_sha256": sources, "runtime_sha256": runtime, "furnace_sha256": stamp,
         "groups": {name: {"count": len(group), "digest": digest(group)} for name, group in reference.items()},
         "case_digests": {name: {case: digest(value) for case, value in group.items()} for name, group in reference.items()},
-        "hf_weights": weights.compare_weight_loaders(project, original, names_project=project),
+        "hf_weights": hf_weights,
+        "hf_loading": weights.compare_loading(project, original, hf_weights["source_observations"]),
         "hf_names": weights.compare_names(project, original),
         "source_observations": reference, "cross_stack": cross, "gloo": gloo, "execution": executions,
         "native": {"baseline_abi": sorted(native.BASELINE_ABI), "delivered_files": sorted(native.DELIVERED_FILES),
