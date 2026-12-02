@@ -40,8 +40,9 @@ RUNNER_FILES = ("model_runner.py", "_model_runner_runtime.py", "_model_runner_dr
 DEEPSEEK_PACKAGE = "deepinfer.model_executor.models"
 DEEPSEEK_DIR = Path(*DEEPSEEK_PACKAGE.split("."))
 DEEPSEEK_FILES = ("deepseek.py", "_deepseek_runtime.py", "_deepseek_driver.dao", "deepseek.dao")
+DECODER_FILES = ("decoder_layer.py", "_decoder_layer_runtime.py", "_decoder_layer_driver.dao", "decoder_layer.dao")
 RESOURCE_PACKAGES = {
-    DEEPSEEK_PACKAGE: DEEPSEEK_FILES,
+    DEEPSEEK_PACKAGE: (*DEEPSEEK_FILES, *DECODER_FILES),
     ATTENTION_PACKAGE: MODEL_FILES, LAYER_PACKAGE: SAMPLING_FILES,
     DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES),
 }
@@ -125,8 +126,35 @@ def verify_worker_components(evidence, label, relocated, resource_hashes, *, ext
     assert evidence["runtime_sha256"] == {path.as_posix(): resource_hashes[path] for path in paths}
 
 
+def compare_decoder_checkout(checkout, installed, root, relocated):
+    assert checkout.keys() == installed.keys()
+    for key in checkout.keys() - {"execution", "native"}:
+        assert checkout[key] == installed[key], f"Relocation changed {key}"
+    assert checkout["native"]["native_source"] == str(root)
+    assert checkout["native"] | {"native_source": installed["native"]["native_source"]} == installed["native"]
+
+    def normalize(value, project, field=None):
+        if isinstance(value, str) and value.startswith(str(project) + os.sep):
+            return Path(value).relative_to(project).as_posix()
+        if isinstance(value, dict):
+            return {name: normalize(item, project, name) for name, item in value.items()}
+        if isinstance(value, list):
+            items = [normalize(item, project) for item in value]
+            if field in ("driver_starts", "mirror_driver_starts"):
+                # Arrival order of launcher records varies between Gloo ranks.
+                return sorted(items, key=lambda row: (row["argv"], str(row["rank"])))
+            return items
+        return value
+
+    assert checkout["execution"].keys() == installed["execution"].keys()
+    for label, expected in checkout["execution"].items():
+        actual = installed["execution"][label]
+        assert normalize(expected, root) == normalize(actual, relocated), f"Relocation changed calls in {label}"
+
+
 def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None,
-          sampling_original=None, dflash_original=None, worker_original=None, runner_original=None, deepseek_original=None):
+          sampling_original=None, dflash_original=None, worker_original=None, runner_original=None, deepseek_original=None,
+          decoder_layer_original=None, decoder_layer_checkout=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -245,11 +273,12 @@ int main() {
         "dflash_files_sha256": {name: resource_hashes[DFLASH_DIR / name] for name in DFLASH_FILES},
         "worker_files_sha256": {name: resource_hashes[WORKER_DIR / name] for name in WORKER_FILES},
         "deepseek_files_sha256": {name: resource_hashes[DEEPSEEK_DIR / name] for name in DEEPSEEK_FILES},
+        "decoder_layer_files_sha256": {name: resource_hashes[DEEPSEEK_DIR / name] for name in DECODER_FILES},
         "model_runner_files_sha256": {name: resource_hashes[WORKER_DIR / name] for name in RUNNER_FILES},
     }
     attention_dir = relocated / ATTENTION_DIR
     if any((attention_original, index_original, mlp_original, sampling_original,
-            dflash_original, worker_original, runner_original, deepseek_original)):
+            dflash_original, worker_original, runner_original, deepseek_original, decoder_layer_original)):
         run(*python, this, "probe-attention", relocated, cwd=tmp, env=env)
     if attention_original:
         report = tmp / "installed-attention.json"
@@ -387,6 +416,25 @@ int main() {
         assert Path(evidence["native"]["original"]).resolve() == deepseek_original
         assert evidence["verification_ok"]
         result["installed_deepseek"] = evidence
+    if decoder_layer_original:
+        report = tmp / "installed-decoder-layer.json"
+        run(*python, root / "scripts/check_decoder_layer.py", "--project", relocated, "--original", decoder_layer_original,
+            "--native-source", tmp / "retired-sdist", "--report", report, cwd=tmp, env=env)
+        evidence = json.loads(report.read_bytes())
+        verify_worker_components(evidence, "full=dao", relocated, resource_hashes,
+                                 extra_components=(("model_runner", WORKER_DIR, RUNNER_FILES),
+                                                   ("deepseek", DEEPSEEK_DIR, DEEPSEEK_FILES),
+                                                   ("decoder", DEEPSEEK_DIR, DECODER_FILES),
+                                                   ("attn", ATTENTION_DIR, ATTENTION_FILES),
+                                                   ("index", ATTENTION_DIR, INDEX_FILES),
+                                                   ("mlp", ATTENTION_DIR, MLP_FILES)))
+        assert Path(evidence["native"]["native_source"]).resolve() == tmp / "retired-sdist"
+        assert Path(evidence["native"]["original"]).resolve() == decoder_layer_original
+        assert evidence["verification_ok"]
+        if decoder_layer_checkout:
+            compare_decoder_checkout(json.loads(decoder_layer_checkout.read_bytes()), evidence, root, relocated)
+            result["decoder_layer_checkout_equals_wheel"] = True
+        result["installed_decoder_layer"] = evidence
     return result
 
 
@@ -410,6 +458,8 @@ if __name__ == "__main__":
         parser.add_argument("--dflash-original", type=Path, help="run the relocated DFlash draft model against the original DeepInfer tree")
         parser.add_argument("--worker-original", type=Path, help="run the relocated Worker against the original DeepInfer tree")
         parser.add_argument("--deepseek-original", type=Path, help="run the relocated DeepSeek model against the original DeepInfer tree")
+        parser.add_argument("--decoder-layer-original", type=Path, help="run the relocated DeepSeek and DFlash decoder layers against the original DeepInfer tree")
+        parser.add_argument("--decoder-layer-checkout", type=Path, help="also compare all decoder observations and driver calls with this checkout report")
         parser.add_argument("--runner-original", type=Path, help="run the relocated ModelRunner against the original DeepInfer tree")
         parser.add_argument("--report", type=Path, help="write the packaging observations to a JSON file")
         args = parser.parse_args()
@@ -417,6 +467,8 @@ if __name__ == "__main__":
             parser.error("supply --index-original and --index-previous together")
         if bool(args.mlp_original) != bool(args.mlp_previous):
             parser.error("supply --mlp-original and --mlp-previous together")
+        if args.decoder_layer_checkout and not args.decoder_layer_original:
+            parser.error("--decoder-layer-checkout requires --decoder-layer-original")
         with tempfile.TemporaryDirectory(prefix="deepinfer-scheduler-wheel-", dir=os.environ.get("RUNNER_TEMP", "/tmp")) as path:
             result = check(args.root.resolve(), Path(path).resolve(), args.native,
                            args.attention_original.resolve() if args.attention_original else None,
@@ -428,7 +480,9 @@ if __name__ == "__main__":
                            args.dflash_original.resolve() if args.dflash_original else None,
                            args.worker_original.resolve() if args.worker_original else None,
                            args.runner_original.resolve() if args.runner_original else None,
-                           args.deepseek_original.resolve() if args.deepseek_original else None)
+                           args.deepseek_original.resolve() if args.deepseek_original else None,
+                           args.decoder_layer_original.resolve() if args.decoder_layer_original else None,
+                           args.decoder_layer_checkout)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))

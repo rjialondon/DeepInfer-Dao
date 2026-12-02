@@ -37,7 +37,7 @@ def check_inputs(original, previous, project):
     source = {name: sha(original / name) for name in sorted(support)}
     for root in (previous, project):
         for name, expected in source.items():
-            path = root / name
+            path = (original if root == project and name == attention_loader.decoder_reference.PATH else root) / name
             if name.startswith("vendor/") and not path.exists():
                 continue  # Installed wheels take the test references from the original checkout.
             if sha(path) != expected:
@@ -110,7 +110,7 @@ def observe(tree, directories, enabled, original, furnace, work, primary):
     with patch.dict(os.environ, settings):
         with loader.loaded(tree, directories["mlp"], original) as api:
             mlp = check_module("mlp", api, directories["mlp"], enabled["mlp"], execution)
-            if Path(api._fixture_decoder_layer.__file__).resolve() != tree / DECODER:
+            if Path(api._fixture_decoder_layer.__file__).resolve() != original / DECODER:
                 raise AssertionError("The original decoder caller loaded from another tree")
             mlp_path = execution["module_paths"]["mlp"]
             def profile(frame, event, arg):
@@ -130,8 +130,8 @@ def observe(tree, directories, enabled, original, furnace, work, primary):
                     interpreters = [getattr(rt, "_host", rt) for rt in (attn, index, mlp) if rt]
                     if len(set(interpreters)) != len(interpreters):
                         raise AssertionError("Decoder components shared a live Dao interpreter")
-                    if sha(Path(idx._attention._fixture_decoder_layer.__file__)) != sha(tree / DECODER):
-                        raise AssertionError("Decoder fixture differs from the selected project's source")
+                    if sha(Path(idx._attention._fixture_decoder_layer.__file__)) != sha(original / DECODER):
+                        raise AssertionError("Decoder fixture differs from the fixed reference")
                     observations["decoder"] = chain.run(api, idx)
             finally:
                 sys.setprofile(prior)

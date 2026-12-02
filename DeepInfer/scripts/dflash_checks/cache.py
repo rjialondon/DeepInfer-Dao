@@ -43,7 +43,7 @@ def references(api):
         sealed_def(root, path, name, env)
     env["dflash_input_store"] = sealed_def(root, FILES[6], "dflash_input_store_ref", env)
     env["get_fused_dflash_get_input"] = sealed_def(root, FILES[7], "get_fused_dflash_get_input_ref", env)
-    store = sealed_def(root, FILES[1], "_store_dflash_input", env, "DeepseekDecoderLayer")
+    store = sealed_def(api._sealed_root, FILES[1], "_store_dflash_input", env, "DeepseekDecoderLayer")
     env["init_yoco"] = sealed_def(api._sealed_root, MODEL, "_init_yoco", env, "DeepseekModel")
     env["main_forward"] = sealed_def(api._sealed_root, MODEL, "forward", env, "DeepseekModel")
     return NS(**env), store

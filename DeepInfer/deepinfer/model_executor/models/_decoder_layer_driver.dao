@@ -1,0 +1,55 @@
+震 卷首 展
+家人 "decoder_layer" "decoder_layer.dao"
+离 "_build_mlp_and_layernorms" decoder_layer "_build_mlp_and_layernorms"
+离 "DeepseekDecoderLayer____init__" decoder_layer "DeepseekDecoderLayer____init__"
+离 "DeepseekDecoderLayer___store_dflash_input" decoder_layer "DeepseekDecoderLayer___store_dflash_input"
+离 "DeepseekDecoderLayer__forward" decoder_layer "DeepseekDecoderLayer__forward"
+离 "DFlashDecoderLayer____init__" decoder_layer "DFlashDecoderLayer____init__"
+离 "DFlashDecoderLayer__update_main_cache" decoder_layer "DFlashDecoderLayer__update_main_cache"
+离 "DFlashDecoderLayer__forward_drafts" decoder_layer "DFlashDecoderLayer__forward_drafts"
+离 "DeepseekDecoderLayer__forward___lambda_114_82" decoder_layer "DeepseekDecoderLayer__forward___lambda_114_82"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "_build_mlp_and_layernorms" {
+        召 _build_mlp_and_layernorms debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekDecoderLayer.__init__" {
+        召 DeepseekDecoderLayer____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekDecoderLayer._store_dflash_input" {
+        召 DeepseekDecoderLayer___store_dflash_input debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekDecoderLayer.forward" {
+        召 DeepseekDecoderLayer__forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlashDecoderLayer.__init__" {
+        召 DFlashDecoderLayer____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlashDecoderLayer.update_main_cache" {
+        召 DFlashDecoderLayer__update_main_cache debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlashDecoderLayer.forward_drafts" {
+        召 DFlashDecoderLayer__forward_drafts debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekDecoderLayer.forward._lambda_114_82" {
+        召 DeepseekDecoderLayer__forward___lambda_114_82 debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

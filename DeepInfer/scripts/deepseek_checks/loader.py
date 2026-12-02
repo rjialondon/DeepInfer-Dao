@@ -27,22 +27,27 @@ EXTERNAL = {"deep_ep", "deep_gemm", "tile_kernels", "deep_select"}
 
 
 @contextmanager
-def loaded(project, original, *, model_project=None, execution_project=None, sampling_project=None, native=None):
+def loaded(project, original, *, model_project=None, execution_project=None, sampling_project=None,
+           decoder_project=None, dflash_project=None, target_project=None, native=None):
     import torch
 
     project, original = Path(project).resolve(), Path(original).resolve()
     model = Path(model_project or project).resolve()
     execution = Path(execution_project or project).resolve()
     sampling = Path(sampling_project or project).resolve()
-    variants = {REL / "deepseek.py": model, draft_loader.REL / "dflash.py": sampling,
-                sampling_loader.REL / "target_sampling.py": sampling}
+    draft_root = Path(dflash_project or sampling).resolve()
+    target_root = Path(target_project or sampling).resolve()
+    decoder_root = Path(decoder_project or original).resolve()
+    variants = {REL / "deepseek.py": model, draft_loader.REL / "dflash.py": draft_root,
+                sampling_loader.REL / "target_sampling.py": target_root,
+                REL / "decoder_layer.py": decoder_root}
     paths = sorted({*SUPPORT, *draft_loader.SUPPORT, *sampling_loader.SUPPORT})
     module_name = runner_loader.module_name
     names = {module_name(p) for p in [*paths, *variants]}
-    package_roots = {PACKAGE: model, draft_loader.PACKAGE: sampling, sampling_loader.PACKAGE: sampling}
+    package_roots = {PACKAGE: model, draft_loader.PACKAGE: draft_root, sampling_loader.PACKAGE: target_root}
     saved = {k:v for k,v in sys.modules.copy().items() if k.partition(".")[0] in EXTERNAL}
     with runner_loader.loaded(project, original, runner_project=execution, worker_project=execution,
-                              sampling_project=sampling, native=native) as runner:
+                              sampling_project=target_root, native=native) as runner:
         def package_path(name):
             return str(package_roots.get(name, project).joinpath(*name.split(".")))
 
@@ -109,6 +114,14 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
             ver = namespace("deepinfer.model_executor.layers.tilelang_ops.sampler")
             ver_src = sampling_loader.definition(original/sampling_loader.VERIFICATION,"VerificationResult")
             exec("from __future__ import annotations\nfrom dataclasses import dataclass\nimport torch\n"+ver_src, vars(ver))
+            # Import the selected decoder and its relative runtime before either caller binds its classes.
+            registry_module = namespace(registry)
+            model_paths = registry_module.__path__
+            try:
+                registry_module.__path__ = [str(decoder_root / REL)]
+                importlib.import_module(PACKAGE + ".decoder_layer")
+            finally:
+                registry_module.__path__ = model_paths
             api = importlib.import_module(PACKAGE+".deepseek")
             draft = importlib.import_module(PACKAGE+".mtp.dflash")
             target = importlib.import_module("deepinfer.model_executor.layers.target_sampling")
@@ -121,7 +134,7 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
                 mod._sealed_root,mod._cpu_storage,mod._sampling_inputs = original,runner._cpu_storage,runner._sampling_inputs
             api._project_root, api._impl_dir, api._bound_native = project, model / REL, native
             api._model_root, api._execution_root, api._sampling_root = model, execution, sampling
-            draft._project_root, draft._dflash_root, target._project_root = sampling, sampling, sampling
+            draft._project_root, draft._dflash_root, target._project_root = draft_root, draft_root, target_root
             for rel, selected_root in variants.items():
                 actual = sys.modules[module_name(rel)]
                 if Path(actual.__file__).resolve() != selected_root / rel:
@@ -150,7 +163,7 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
             assert api.DFlash is draft.DFlash and api.Sampler is sampler.Sampler and sampler.TargetSampling is target.TargetSampling
             yield api
         finally:
-            for name in (PACKAGE+"._deepseek_runtime", PACKAGE+".mtp._dflash_runtime",
+            for name in (PACKAGE+"._deepseek_runtime", PACKAGE+"._decoder_layer_runtime", PACKAGE+".mtp._dflash_runtime",
                          PACKAGE+".v4_modules._mlp_runtime", "deepinfer.model_executor.layers._target_sampling_runtime"):
                 rt = sys.modules.get(name)
                 if rt is not None:

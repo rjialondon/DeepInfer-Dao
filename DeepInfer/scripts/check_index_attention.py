@@ -30,7 +30,7 @@ def check_inputs(original, previous, project):
     source = {name: sha(original / name) for name in sorted(support)}
     for root in (previous, project):
         for name, expected in source.items():
-            path = root / name
+            path = (original if root == project and name == attention_loader.decoder_reference.PATH else root) / name
             if name.startswith("vendor/") and not path.exists():
                 continue
             if sha(path) != expected:

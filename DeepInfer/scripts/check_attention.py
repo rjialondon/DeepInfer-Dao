@@ -15,6 +15,7 @@ from unittest.mock import patch
 import torch
 
 # This script runs with -I and may live outside both project roots.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "attention_checks"))
 import cross_layer
 import decoder
@@ -56,13 +57,13 @@ def signatures(path):
     return methods
 
 
-def observe(project, impl_dir):
+def observe(project, impl_dir, original):
     hits = Counter()
     calls = Counter()
     path = impl_dir / "attn.py"
     host = impl_dir / "_attn_runtime.py"
     host_file = None
-    with loader.loaded(project, impl_dir) as api:
+    with loader.loaded(project, impl_dir, original) as api:
         if Path(api.__file__).resolve() != path:
             raise RuntimeError(f"Unexpected loaded attention module: {api.__file__}")
         runtime = sys.modules.get(loader.PACKAGE + "._attn_runtime")
@@ -111,7 +112,7 @@ def run(project, original, impl_dir, work):
         raise ValueError(f"Expected the public original attention implementation at {source}")
     support = [*loader.SUPPORT, loader.KINDEX, loader.BACKEND.replace(".", "/") + ".py"]
     source_sha = {name: sha(original / name) for name in support}
-    if any(sha(project / name) != sign for name, sign in source_sha.items()):
+    if any(sha(project / name) != sign for name, sign in source_sha.items() if name != loader.decoder_reference.PATH):
         raise ValueError("The attention caller, backend or CPU reference changed between the two checkouts")
     source_sha[str(loader.REL / "attn.py")] = sha(source)
     reference_path = original / loader.VENDOR
@@ -134,12 +135,12 @@ def run(project, original, impl_dir, work):
     required = set(api_signatures)
     with patch.dict(os.environ, {"DEEPINFER_DAO_FURNACE": str(wrapper),
                                  "DEEPINFER_TEST_FLASHMLA_REFERENCE": str(reference_path)}):
-        expected, original_hits, original_calls, original_host = observe(original, original_dir)
-        original_distributed = gloo.run(original, original_dir)
+        expected, original_hits, original_calls, original_host = observe(original, original_dir, original)
+        original_distributed = gloo.run(original, original_dir, original)
         if log.exists() or original_calls or original_host is not None:
             raise AssertionError("The original reference invoked a Dao runtime")
-        actual, actual_hits, calls, host = observe(project, impl_dir)
-        distributed = gloo.run(project, impl_dir)
+        actual, actual_hits, calls, host = observe(project, impl_dir, original)
+        distributed = gloo.run(project, impl_dir, original)
 
     if len(required) != 29 or required - original_hits.keys() or required - actual_hits.keys() or set(calls) != required:
         raise AssertionError(f"Coverage mismatch, missing original/candidate/Dao: "

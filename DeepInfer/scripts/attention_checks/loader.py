@@ -11,12 +11,13 @@ from types import ModuleType, SimpleNamespace
 
 import torch
 
+from attention_checks import decoder_reference
+
 REL = Path("deepinfer/model_executor/models/v4_modules")
 PACKAGE = ".".join(REL.parts)
 BACKEND = "deepinfer.model_executor.layers.attention_backend"
 VENDOR = "vendor/FlashMLA/tests/ref.py"
 KINDEX = "deepinfer/model_executor/layers/tilelang_ops/kv_index_cat.py"
-DECODER = "deepinfer.model_executor.models.decoder_layer"
 SUPPORT = ["deepinfer/attrdict.py", "deepinfer/engine/engine_type.py",
            str(REL/"cross_layer.py"), "deepinfer/model_executor/utils.py",
            "deepinfer/model_executor/layers/tilelang_ops/fused_transform.py",
@@ -30,13 +31,14 @@ def missing(symbol):
 
 
 @contextmanager
-def loaded(project, impl_dir):
+def loaded(project, impl_dir, original=None):
     source, impl_dir = Path(project).resolve(), Path(impl_dir).resolve()
+    original = Path(original or source).resolve()
     prefixes = ("deepinfer", "flash_mla", "tile_kernels", "deep_gemm")
     def external(name):
         return name.split(".", 1)[0] in prefixes
-    original = {k:v for k,v in sys.modules.copy().items() if external(k)}
-    for k in original:
+    saved = {k:v for k,v in sys.modules.copy().items() if external(k)}
+    for k in saved:
         del sys.modules[k]
     with tempfile.TemporaryDirectory(prefix="diyong-attn-import-",dir="/tmp") as tmp:
         work = Path(tmp)
@@ -84,7 +86,7 @@ def loaded(project, impl_dir):
 
         try:
             # 仅为两份正常模块的显式依赖建包，未实现的算子若被调用立即报错。
-            for path in (source/REL/"attn.py",source/SUPPORT[-1]):
+            for path in (source/REL/"attn.py",original/decoder_reference.PATH):
                 for stmt in ast.parse(path.read_text()).body:
                     if isinstance(stmt,ast.Import):
                         for item in stmt.names:
@@ -140,7 +142,7 @@ def loaded(project, impl_dir):
             api._fixture_backend = backend
             api._fixture_reference = flash_ref
             api._fixture_index_cat = cat.kv_index_cat_ref
-            api._fixture_decoder_layer = load(DECODER,disk(SUPPORT[-1]))
+            api._fixture_decoder_layer = decoder_reference.load(original)
             yield api
         finally:
             runtime = sys.modules.get(PACKAGE+"._attn_runtime")
@@ -149,4 +151,4 @@ def loaded(project, impl_dir):
             for k in tuple(sys.modules):
                 if external(k):
                     del sys.modules[k]
-            sys.modules.update(original)
+            sys.modules.update(saved)

@@ -60,7 +60,7 @@ def check_inputs(project, original, native_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"The reference manifest differs from {BASELINE}")
-    replaced = set(map(str, MODULES.values()))
+    replaced = {*map(str, MODULES.values()), draft_loader.decoder_reference.PATH}
     for path, expected in sources.items():
         if path.startswith("vendor/") or path in native.BASELINE_ABI or path in replaced:
             continue

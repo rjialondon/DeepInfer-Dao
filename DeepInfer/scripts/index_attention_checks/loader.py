@@ -45,7 +45,7 @@ def definitions(src,names):
 def loaded(project, index_dir, attention_dir, reference):
     project = Path(project).resolve()
     index_dir, attention_dir = Path(index_dir).resolve(), Path(attention_dir).resolve()
-    with attention_loader.loaded(project, attention_dir) as attn, ExitStack() as stack:
+    with attention_loader.loaded(project, attention_dir, reference) as attn, ExitStack() as stack:
         directory = Path(stack.enter_context(TemporaryDirectory(prefix="deepinfer-index-layout-")))
         # Allow the two source files to resolve their own adjacent runtimes even in mixed combinations.
         namespace_path = list(sys.modules[PACKAGE].__path__)

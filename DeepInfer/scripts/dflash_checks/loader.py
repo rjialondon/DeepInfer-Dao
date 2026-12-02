@@ -8,6 +8,8 @@ from types import ModuleType, SimpleNamespace
 
 import torch
 
+from attention_checks import decoder_reference
+
 from target_sampling_checks import loader as sampling_loader
 
 
@@ -63,8 +65,9 @@ def loaded(project, original, *, dflash_project=None, target_project=None, nativ
                 parent = key.rpartition(".")[0]
                 parent_root = dflash_project if parent == PACKAGE else project
                 namespace(parent).__path__ = [str(parent_root.joinpath(*parent.split(".")))]
+            selected = {decoder_reference.PATH: original, str(REL / "dflash.py"): dflash_project}
             for path in (*SUPPORT, str(REL / "dflash.py")):
-                root = dflash_project if path == str(REL / "dflash.py") else project
+                root = selected.get(path, project)
                 for stmt in ast.parse((root/path).read_bytes()).body:
                     if isinstance(stmt,ast.Import):
                         for alias in stmt.names:
@@ -91,6 +94,7 @@ def loaded(project, original, *, dflash_project=None, target_project=None, nativ
             base.envs.DEEPINFER_DFLASH_CONFIDENCE_HEAD_TEMPERATURE = 1.0
             base.envs.DEEPINFER_DFLASH_CUDAGRAPH_BATCH_SIZE_INTERVAL = 8
             namespace("deepinfer.model_executor.eplb").preserve_statistics = sampling_loader.quiet
+            decoder = decoder_reference.load(original)
             api = importlib.import_module(name)
             graph = importlib.import_module(module_name(GRAPH))
             api._target = target
@@ -99,12 +103,14 @@ def loaded(project, original, *, dflash_project=None, target_project=None, nativ
             api._project_root, api._dflash_root = project, dflash_project
             api._sampling_inputs = target._sampling_inputs
             api._graph = api._dflash_graph = graph
-            api._decoder = importlib.import_module("deepinfer.model_executor.models.decoder_layer")
+            api._decoder = decoder
+            assert api.DFlashDecoderLayer is decoder.DFlashDecoderLayer
             # Check every production dependency actually imported by this fixture.
             for path in SUPPORT:
                 module = sys.modules.get(module_name(path))
-                if module is not None and Path(module.__file__).resolve() != project / path:
-                    raise AssertionError(f"Loaded {module_name(path)} from {module.__file__}, expected {project / path}")
+                expected = selected.get(path, project) / path
+                if module is not None and Path(module.__file__).resolve() != expected:
+                    raise AssertionError(f"Loaded {module_name(path)} from {module.__file__}, expected {expected}")
             if Path(api.__file__).resolve() != dflash_project / REL / "dflash.py":
                 raise AssertionError("Loaded DFlash from outside the selected installation")
             host = sys.modules.get(PACKAGE+"._dflash_runtime")

@@ -25,3 +25,26 @@ python -I -B DeepInfer/scripts/check_deepseek.py --project DeepInfer \
 python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
     --deepseek-original "$work/DeepInfer" --report "$work/packaging.json"
 ```
+
+## Main and DFlash decoder layers
+
+The DeepSeek backbone and DFlash both import their decoder classes from `deepinfer.model_executor.models.decoder_layer`. Dao controls attention and expert calls, residual updates, Engram callbacks and the order of main-cache writes and draft reads. PyTorch owns the modules, tensors and cached state.
+
+The CPU regression runs eight main-model combinations and eight draft-model combinations. Each selects a caller, decoder and lower components independently from the original checkout or the Dao delivery. Two Gloo processes exercise mirrored BF16 prefill and check residuals and gather order on each rank. Earlier component regressions still use the fixed original decoder as their caller.
+
+A separate two-request Worker test follows one cache write through to the next target sample. After the main model writes tokens 3 and 9 to physical slots 18 and 33, the test changes slot 18 to carry token 4. The first request’s draft changes from `[5,7]` to `[6,8]`. When the requests exchange rows, its accepted draft count falls from one to zero and its output changes from 6 to 5. The other request still produces 12. The test covers immediate and deferred result delivery. The attention and expert kernels in this Worker fixture use small CPU operations. The component matrices exercise the separate V4 attention and expert paths. Full-weight inference and accelerator kernels require separate validation.
+
+Use the same CPU dependencies and Xianglu setup as above. Run from the repository root in Bash. The packaging command builds a wheel from the source distribution and repeats the comparison after moving the installation. [Decoder regression workflow](../../.github/workflows/decoder-layer-dao.yml)
+
+```bash
+work=$(mktemp -d)
+python -I -B DeepInfer/scripts/check_decoder_layer.py --list-sources > "$work/references"
+refs=()
+while IFS= read -r path; do refs+=("DeepInfer/$path"); done < "$work/references"
+git archive e52cbddcc2450e04804bb551eaa28ef675ab6871 "${refs[@]}" | tar -x -C "$work"
+python -I -B DeepInfer/scripts/check_decoder_layer.py --project DeepInfer \
+    --original "$work/DeepInfer" --report "$work/decoder-layer.json"
+python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
+    --decoder-layer-original "$work/DeepInfer" --decoder-layer-checkout "$work/decoder-layer.json" \
+    --report "$work/packaging.json"
+```

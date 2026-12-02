@@ -11,3 +11,4 @@ include deepinfer/model_executor/models/mtp/dflash.dao deepinfer/model_executor/
 include deepinfer/worker/worker.dao deepinfer/worker/_worker_driver.dao
 include deepinfer/worker/model_runner.dao deepinfer/worker/_model_runner_driver.dao
 include deepinfer/model_executor/models/deepseek.dao deepinfer/model_executor/models/_deepseek_driver.dao
+include deepinfer/model_executor/models/decoder_layer.dao deepinfer/model_executor/models/_decoder_layer_driver.dao

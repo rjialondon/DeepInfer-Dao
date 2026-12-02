@@ -9,6 +9,8 @@ from types import ModuleType, SimpleNamespace
 
 import torch
 
+from attention_checks import decoder_reference
+
 
 REL = Path("deepinfer/model_executor/models/v4_modules")
 PACKAGE = ".".join(REL.parts)
@@ -49,7 +51,8 @@ def loaded(project, impl_dir, original):
         modules = {name[:-3].replace("/", ".") for name in SUPPORT} | {PACKAGE + ".mlp"}
         for name in modules:
             namespace(name.rpartition(".")[0])
-        for filename in [project / name for name in SUPPORT] + [impl_dir / "mlp.py"]:
+        dependencies = [(original if name == decoder_reference.PATH else project) / name for name in SUPPORT]
+        for filename in [*dependencies, impl_dir / "mlp.py"]:
             for stmt in ast.parse(filename.read_bytes()).body:
                 if isinstance(stmt, ast.Import):
                     for item in stmt.names:
@@ -78,7 +81,7 @@ def loaded(project, impl_dir, original):
         if Path(api.__file__).resolve() != impl_dir / "mlp.py":
             raise AssertionError(f"Unexpected expert module: {api.__file__}")
 
-        decoder = importlib.import_module(DECODER)
+        decoder = decoder_reference.load(original)
         if decoder.DeepseekMoE is not api.DeepseekMoE:
             raise ValueError("解码层未装入本次专家类")
         api._sealed_root = project

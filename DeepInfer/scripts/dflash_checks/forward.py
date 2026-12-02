@@ -291,8 +291,8 @@ def oracle_norm(ref, layer, x, lazy, sub):
 
 
 @contextmanager
-def setup(api,mode="plain"):
-    project, original = api._project_root, api._sealed_root
+def setup(api,mode="plain", *, components_project=None):
+    project, original = Path(components_project or api._project_root).resolve(), api._sealed_root
     components = project / V4
     ref = references(original)
     class Small(ExpertFixture):
@@ -300,7 +300,7 @@ def setup(api,mode="plain"):
         intermediate = 16
     with ExitStack() as s:
         s.enter_context(patch.dict(os.environ, {"DEEPINFER_TEST_FLASHMLA_REFERENCE": str(original / FLASH)}))
-        a = s.enter_context(attention_loader.loaded(project, components))
+        a = s.enter_context(attention_loader.loaded(project, components, original))
         m = s.enter_context(mlp_loader.loaded(project, components, original))
         assert Path(a.__file__).resolve() == components / "attn.py"
         assert Path(m.__file__).resolve() == components / "mlp.py"
