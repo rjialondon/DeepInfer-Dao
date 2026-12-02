@@ -1,0 +1,158 @@
+name: Target sampling CPU regression
+
+on:
+  push:
+    paths:
+      - '.github/workflows/target-sampling-dao.yml'
+      - 'DeepInfer/csrc/**'
+      - 'DeepInfer/deepinfer/**'
+      - 'DeepInfer/scripts/check_attention.py'
+      - 'DeepInfer/scripts/attention_checks/**'
+      - 'DeepInfer/scripts/check_target_sampling.py'
+      - 'DeepInfer/scripts/target_sampling_checks/**'
+      - 'DeepInfer/scripts/check_scheduler_package.py'
+      - 'DeepInfer/MANIFEST.in'
+      - 'DeepInfer/setup.py'
+      - 'DeepInfer/pyproject.toml'
+  pull_request:
+    paths:
+      - '.github/workflows/target-sampling-dao.yml'
+      - 'DeepInfer/csrc/**'
+      - 'DeepInfer/deepinfer/**'
+      - 'DeepInfer/scripts/check_attention.py'
+      - 'DeepInfer/scripts/attention_checks/**'
+      - 'DeepInfer/scripts/check_target_sampling.py'
+      - 'DeepInfer/scripts/target_sampling_checks/**'
+      - 'DeepInfer/scripts/check_scheduler_package.py'
+      - 'DeepInfer/MANIFEST.in'
+      - 'DeepInfer/setup.py'
+      - 'DeepInfer/pyproject.toml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BASELINE: e52cbddcc2450e04804bb551eaa28ef675ab6871
+      FURNACE_SHA256: 23ccc115bdb45db8647e98979989a79f32f05b3441862304c63ee3390249d22f
+      GLOO_SOCKET_IFNAME: lo
+      CXX: clang++-18
+      OMP_NUM_THREADS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install CPU dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 libstdc++-14-dev libedit2 libcurl4t64
+          python -m pip install --no-cache-dir 'numpy==2.5.5' 'psutil==7.2.2' 'setuptools==80.9.0' 'wheel==0.45.1'
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.13.0+cpu'
+
+      - name: Verify the published Linux x86-64 furnace
+        working-directory: ${{ runner.temp }}
+        run: |
+          url='https://raw.githubusercontent.com/rjialondon/WangTian/f83f37a162dd66be2204bdda3dcd28adb36ec177/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-x86_64.tgz'
+          curl --fail --location --silent --show-error --retry 3 "$url" -o furnace.tgz
+          echo '295334e6da701fd2cc2b3e4a2ec5a790b15869c7055b627b1cd042927c089a1d  furnace.tgz' | sha256sum --check
+          tar -xzf furnace.tgz
+          echo "$FURNACE_SHA256  香炉-linux-x86_64/香炉" | sha256sum --check
+          echo "DEEPINFER_DAO_FURNACE=$PWD/香炉-linux-x86_64/香炉" >> "$GITHUB_ENV"
+
+      - name: Extract original sampling, callers and native input sources
+        run: |
+          sources=(
+            DeepInfer/csrc/engine/flops_estimator.hpp
+            DeepInfer/csrc/engine/input_metadata/prepare_tensor_input.hpp
+            DeepInfer/csrc/engine/prepare_sample.cpp
+            DeepInfer/csrc/engine/prepare_sample.hpp
+            DeepInfer/csrc/engine/process_output.hpp
+            DeepInfer/csrc/engine/pybind_output.cpp
+            DeepInfer/csrc/engine/sequence.hpp
+            DeepInfer/csrc/utils/object_pool.hpp
+            DeepInfer/deepinfer/model_executor/layers/layernorm.py
+            DeepInfer/deepinfer/model_executor/layers/mtp_info_pool.py
+            DeepInfer/deepinfer/model_executor/layers/sampler.py
+            DeepInfer/deepinfer/model_executor/layers/sampler_utils.py
+            DeepInfer/deepinfer/model_executor/layers/target_sampling.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/common.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/cuda/fused_sample.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/cuda/random_sampling.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/cuda/sampler.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/fused_sample.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/gather.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/prepare_verification_input.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/random_sampling.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/sampler.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/store_mtp_info.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/structure_output.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/sum_smaller_probs.py
+            DeepInfer/deepinfer/model_executor/models/mtp/dflash.py
+            DeepInfer/deepinfer/model_executor/parallel_utils/communication_op.py
+            DeepInfer/deepinfer/model_executor/sampling_inputs.py
+            DeepInfer/deepinfer/model_executor/utils.py
+            DeepInfer/deepinfer/sequence.py
+            DeepInfer/deepinfer/structure_output/mask.py
+            DeepInfer/deepinfer/worker/cuda_graph_runner.py
+            DeepInfer/deepinfer/worker/model_runner.py
+            DeepInfer/deepinfer/worker/target_sampling_cuda_graph_runner.py
+          )
+          mkdir -p "$RUNNER_TEMP/original"
+          git archive "$BASELINE" "${sources[@]}" | tar -x -C "$RUNNER_TEMP/original"
+
+      - name: Compare the original and Dao target through the sampler and two Gloo ranks
+        run: |
+          python -I -B DeepInfer/scripts/check_target_sampling.py --project DeepInfer \
+            --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/sampling.json"
+
+      - name: Build from the sdist and run the relocated wheel with its native input producer
+        run: |
+          python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
+            --sampling-original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/packaging.json"
+
+      - name: Compare checkout and installed sampling results
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -I -B - <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+
+          checkout = json.loads(Path("sampling.json").read_bytes())
+          installed = json.loads(Path("packaging.json").read_bytes())["installed_target_sampling"]
+          for report in (checkout, installed):
+              assert report["verification_ok"]
+              assert len(set(report["called_methods"])) == 14
+              assert len(set(report["source_callbacks"])) == len(set(report["dao_callbacks"])) == 2
+              assert len(set(report["dao_invocations"])) == 16
+              assert len(report["native_combinations"]) == 4
+              assert set(report["native_combinations"].values()) == {report["groups"]["native"]["digest"]}
+              assert report["gloo"]["world_size"] == 2
+              assert report["furnace_sha256"] == os.environ["FURNACE_SHA256"]
+          assert checkout.keys() == installed.keys()
+          for key in checkout.keys() - {"execution", "environment"}:
+              assert installed[key] == checkout[key], f"Relocation changed {key}"
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("The checkout and relocated wheel matched the original sampler at 14 entry points "
+                    "and two callbacks, across repeated speculative rounds and two Gloo ranks.", file=summary)
+          PYTHON
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: target-sampling-cpu-reports
+          path: |
+            ${{ runner.temp }}/sampling.json
+            ${{ runner.temp }}/packaging.json
+          if-no-files-found: error
+          retention-days: 14

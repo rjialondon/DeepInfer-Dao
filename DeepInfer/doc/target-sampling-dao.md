@@ -1,0 +1,23 @@
+# Target sampling on Xianglu
+
+The original `Sampler.forward` calls `TargetSampling` at its existing Python import path. The Dao module controls prefill and decode, buffer reuse, speculative verification and the two callbacks that finish processing results on the host. Logits, token tensors and their storage stay in PyTorch. Sampling kernels and collectives still use the configured backend. The Python package includes the target sampling module, driver and host, and the adjacent V4 transport they use. Set `DEEPINFER_DAO_FURNACE` to the published runtime for your platform. [Runtime setup](scheduler-dao.md#get-the-runtime)
+
+## Reproduce the CPU comparison
+
+From the repository root, use an environment with CPU PyTorch, NumPy, Gloo, setuptools, wheel, a C++20 compiler and Python development headers. Extract the original source and its references into a temporary directory. The two commands below exercise the checkout and a relocated installation built from the source distribution.
+
+```sh
+work=$(mktemp -d)
+git archive e52cbddcc2450e04804bb551eaa28ef675ab6871 DeepInfer/csrc DeepInfer/deepinfer |
+    tar -x -C "$work"
+python -I -B DeepInfer/scripts/check_target_sampling.py --project DeepInfer \
+    --original "$work/DeepInfer" --report "$work/sampling.json"
+python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
+    --sampling-original "$work/DeepInfer" --report "$work/packaging.json"
+```
+
+The test feeds two requests through three decode rounds and checks the sampled tokens, accepted draft offsets and values read back from the draft pool. Changing one request's golden token changes its draft in the next round, even after the two requests switch rows. A separate check compares the tokens and offsets received by a second Gloo process. Prefill cases exercise structured masks, EOS suppression and deferred processing of prompt log probabilities across the 8,192-row chunk boundary.
+
+Native fixtures compile the original C++ input preparation against each version of the sequence header. They pass its read-only Python bindings to both versions of target sampling. The four combinations compare ordinary and compact prefill, two-request decode and rejected inputs. For the relocated wheel, the check builds native inputs from the corresponding source distribution and uses the installed sequence and sampling drivers. [Regression workflow](../../.github/workflows/target-sampling-dao.yml)
+
+For a fixed-seed, token-by-token comparison, both implementations must use the same draw rule. With equal probabilities on tokens 0 and 1, seed 6 and position 0, the upstream distribution reference draws token 1. The CPU replay of the CUDA fixed-point draw selects token 0. The report records both. Hardware RNG, device-side sampling kernels, CUDA graph capture and end-to-end model quality require validation on the target system.

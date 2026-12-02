@@ -27,6 +27,10 @@ ATTENTION_FILES = ("attn.py", "_attn_runtime.py", "_attn_driver.dao", "attn.dao"
 INDEX_FILES = ("index_attn.py", "_index_attn_runtime.py", "_index_attn_driver.dao", "index_attn.dao")
 MLP_FILES = ("mlp.py", "_mlp_runtime.py", "_mlp_driver.dao", "mlp.dao")
 MODEL_FILES = (*ATTENTION_FILES, *INDEX_FILES, *MLP_FILES)
+LAYER_PACKAGE = "deepinfer.model_executor.layers"
+LAYER_DIR = Path(*LAYER_PACKAGE.split("."))
+SAMPLING_FILES = ("target_sampling.py", "_target_sampling_runtime.py", "_target_sampling_driver.dao", "target_sampling.dao")
+RESOURCE_PACKAGES = {ATTENTION_PACKAGE: MODEL_FILES, LAYER_PACKAGE: SAMPLING_FILES}
 HEADERS = ("scheduler.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
 
 
@@ -80,17 +84,18 @@ def probe_attention_install(installed):
     if sys.platform == "darwin" and not hasattr(os, "sched_getaffinity"):
         os.sched_getaffinity = lambda pid: {0}
     sys.path.insert(0, str(installed))
-    directory = installed / ATTENTION_DIR
-    for module in (Path(name).stem for name in MODEL_FILES if name.endswith(".py")):
-        spec = importlib.util.find_spec(f"{ATTENTION_PACKAGE}.{module}")
-        assert spec is not None and Path(spec.origin).resolve() == directory / f"{module}.py"
-    package = files(ATTENTION_PACKAGE)
-    for filename in MODEL_FILES:
-        resource = Path(package.joinpath(filename))
-        assert resource.is_file() and resource.resolve() == directory / filename
+    for package_name, names in RESOURCE_PACKAGES.items():
+        directory = installed.joinpath(*package_name.split("."))
+        package = files(package_name)
+        for name in names:
+            resource = Path(package.joinpath(name))
+            assert resource.is_file() and resource.resolve() == directory / name
+            if name.endswith(".py"):
+                spec = importlib.util.find_spec(f"{package_name}.{Path(name).stem}")
+                assert spec is not None and Path(spec.origin).resolve() == resource.resolve()
 
 
-def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None):
+def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None, sampling_original=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -108,19 +113,22 @@ def check(root, tmp, native, attention_original, index_original, index_previous,
     unpacked, = extract.iterdir()
     for name in (*PROGRAMS, *HEADERS):
         assert (unpacked / "csrc/engine" / name).read_bytes() == (root / "csrc/engine" / name).read_bytes()
-    model_hashes = {}
-    for name in MODEL_FILES:
-        source_bytes = (root / ATTENTION_DIR / name).read_bytes()
-        assert (unpacked / ATTENTION_DIR / name).read_bytes() == source_bytes
-        model_hashes[name] = hashlib.sha256(source_bytes).hexdigest()
+    resource_hashes = {}
+    for package_name, names in RESOURCE_PACKAGES.items():
+        for name in names:
+            path = Path(*package_name.split("."), name)
+            source_bytes = (root / path).read_bytes()
+            assert (unpacked / path).read_bytes() == source_bytes
+            resource_hashes[path] = hashlib.sha256(source_bytes).hexdigest()
+    model_hashes = {name: resource_hashes[ATTENTION_DIR / name] for name in MODEL_FILES}
     run(*python, this, "build", unpacked, "bdist_wheel", dist, cwd=tmp)
     wheel, = dist.glob("*.whl")
     with zipfile.ZipFile(wheel) as archive:
         assert {n for n in archive.namelist() if n.startswith("deepinfer/_dao/")} == {"deepinfer/_dao/" + n for n in PROGRAMS}
         for name in PROGRAMS:
             assert archive.read("deepinfer/_dao/" + name) == (root / "csrc/engine" / name).read_bytes()
-        for name, expected in model_hashes.items():
-            assert hashlib.sha256(archive.read((ATTENTION_DIR / name).as_posix())).hexdigest() == expected
+        for path, expected in resource_hashes.items():
+            assert hashlib.sha256(archive.read(path.as_posix())).hexdigest() == expected
     installed = tmp / "installed"
     run(*python, "-m", "pip", "--disable-pip-version-check", "install", "--no-deps", "--no-index", "--no-compile", "--target", installed, wheel, cwd=tmp)
     relocated = tmp / "relocated"
@@ -202,9 +210,10 @@ int main() {
         "attention_files_sha256": {name: model_hashes[name] for name in ATTENTION_FILES},
         "index_attention_files_sha256": {name: model_hashes[name] for name in INDEX_FILES},
         "mlp_files_sha256": {name: model_hashes[name] for name in MLP_FILES},
+        "target_sampling_files_sha256": {name: resource_hashes[LAYER_DIR / name] for name in SAMPLING_FILES},
     }
     attention_dir = relocated / ATTENTION_DIR
-    if attention_original or index_original or mlp_original:
+    if attention_original or index_original or mlp_original or sampling_original:
         run(*python, this, "probe-attention", relocated, cwd=tmp, env=env)
     if attention_original:
         report = tmp / "installed-attention.json"
@@ -256,6 +265,34 @@ int main() {
             assert execution["driver_starts"][role] > 0
             assert execution["driver_sha256"][role] == model_hashes[driver]
         result["installed_mlp"] = evidence
+    if sampling_original:
+        report = tmp / "installed-target-sampling.json"
+        run(*python, root / "scripts/check_target_sampling.py", "--project", relocated, "--original", sampling_original,
+            "--native-source", tmp / "retired-sdist", "--report", report, cwd=tmp, env=env)
+        evidence = json.loads(report.read_bytes())
+        execution = evidence["execution"]["dao"]
+        paths = {
+            "module_path": LAYER_DIR / "target_sampling.py",
+            "host_path": LAYER_DIR / "_target_sampling_runtime.py",
+            "driver_path": LAYER_DIR / "_target_sampling_driver.dao",
+            "shared_host_path": ATTENTION_DIR / "_attn_runtime.py",
+            "caller_path": LAYER_DIR / "sampler.py",
+            "graph_path": Path("deepinfer/worker/target_sampling_cuda_graph_runner.py"),
+            "sequence_driver_path": Path("deepinfer/_dao/_sequence_driver.dao"),
+        }
+        for field, path in paths.items():
+            assert Path(execution[field]).resolve() == relocated / path, (field, execution[field])
+        expected_resources = {path.as_posix(): resource_hashes[path]
+                              for path in [*(LAYER_DIR / n for n in SAMPLING_FILES), paths["shared_host_path"]]}
+        assert evidence["runtime_sha256"] == expected_resources
+        for label, cell in evidence["execution"]["native_matrix"].items():
+            sequence, sampler = label.split("/")
+            for component, field in ((sequence, "sequence_driver"), (sampler, "driver")):
+                expected_path = str(relocated / paths[field + "_path"]) if component.endswith("=dao") else None
+                assert cell[field + "_path"] == expected_path, (label, field)
+                assert (cell[field + "_starts"] > 0) == (expected_path is not None)
+        assert execution["driver_starts"] > 0 and execution["sequence_driver_starts"] > 0
+        result["installed_target_sampling"] = evidence
     return result
 
 
@@ -275,6 +312,7 @@ if __name__ == "__main__":
         parser.add_argument("--index-previous", type=Path, help="previous DeepInfer delivery with Dao attention and the original indexer")
         parser.add_argument("--mlp-original", type=Path, help="original DeepInfer tree for the installed expert-layer regression")
         parser.add_argument("--mlp-previous", type=Path, help="previous delivery with Dao attention and indexer and the original expert layer")
+        parser.add_argument("--sampling-original", type=Path, help="run target sampling from the relocated wheel against the original DeepInfer tree")
         parser.add_argument("--report", type=Path, help="write the packaging observations to a JSON file")
         args = parser.parse_args()
         if bool(args.index_original) != bool(args.index_previous):
@@ -287,7 +325,8 @@ if __name__ == "__main__":
                            args.index_original.resolve() if args.index_original else None,
                            args.index_previous.resolve() if args.index_previous else None,
                            args.mlp_original.resolve() if args.mlp_original else None,
-                           args.mlp_previous.resolve() if args.mlp_previous else None)
+                           args.mlp_previous.resolve() if args.mlp_previous else None,
+                           args.sampling_original.resolve() if args.sampling_original else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))

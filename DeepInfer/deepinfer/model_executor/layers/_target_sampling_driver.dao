@@ -1,0 +1,95 @@
+震 卷首 展
+家人 "target_sampling" "target_sampling.dao"
+离 "_host_tensor" target_sampling "_host_tensor"
+离 "TargetSamplingOutput__allocate" target_sampling "TargetSamplingOutput__allocate"
+离 "TargetSamplingOutput__narrow" target_sampling "TargetSamplingOutput__narrow"
+离 "TargetSamplingOutput__as_result" target_sampling "TargetSamplingOutput__as_result"
+离 "TargetSampling____init__" target_sampling "TargetSampling____init__"
+离 "TargetSampling__forward" target_sampling "TargetSampling__forward"
+离 "TargetSampling___prefill" target_sampling "TargetSampling___prefill"
+离 "TargetSampling___decode" target_sampling "TargetSampling___decode"
+离 "TargetSampling__forward_logits" target_sampling "TargetSampling__forward_logits"
+离 "TargetSampling__decode_forward" target_sampling "TargetSampling__decode_forward"
+离 "TargetSampling__run_sampling" target_sampling "TargetSampling__run_sampling"
+离 "TargetSampling__allocate_output" target_sampling "TargetSampling__allocate_output"
+离 "TargetSampling__allocate_decode_buffers" target_sampling "TargetSampling__allocate_decode_buffers"
+离 "TargetSampling__sample" target_sampling "TargetSampling__sample"
+离 "TargetSampling___prefill___prefill_post_func" target_sampling "TargetSampling___prefill___prefill_post_func"
+离 "TargetSampling___decode___decode_post_func" target_sampling "TargetSampling___decode___decode_post_func"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "_host_tensor" {
+        召 _host_tensor debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSamplingOutput.allocate" {
+        召 TargetSamplingOutput__allocate debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSamplingOutput.narrow" {
+        召 TargetSamplingOutput__narrow debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSamplingOutput.as_result" {
+        召 TargetSamplingOutput__as_result debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSampling.__init__" {
+        召 TargetSampling____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSampling.forward" {
+        召 TargetSampling__forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSampling._prefill" {
+        召 TargetSampling___prefill debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSampling._decode" {
+        召 TargetSampling___decode debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSampling.forward_logits" {
+        召 TargetSampling__forward_logits debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSampling.decode_forward" {
+        召 TargetSampling__decode_forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSampling.run_sampling" {
+        召 TargetSampling__run_sampling debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSampling.allocate_output" {
+        召 TargetSampling__allocate_output debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSampling.allocate_decode_buffers" {
+        召 TargetSampling__allocate_decode_buffers debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSampling.sample" {
+        召 TargetSampling__sample debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSampling._prefill._prefill_post_func" {
+        召 TargetSampling___prefill___prefill_post_func debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "TargetSampling._decode._decode_post_func" {
+        召 TargetSampling___decode___decode_post_func debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终
