@@ -1,0 +1,1078 @@
+震 篇首 展
+家人 "hf_names" "names.dao"
+离 "resolve_hf_name" hf_names "resolve_hf_name"
+
+离 "scale_name" hf_names "scale_name"
+
+益 "_shard_of" "index" "name" {
+    召 resolve_hf_name name index = "key"
+    召 "果" 【巽为风卦】 名取 index key
+}
+
+益 "_group_by_shard" "index" "names" {
+    召 _group_shards index names 0 = "果"
+}
+
+益 "_api_group_by_shard" "index" "names" {
+    召 _group_shards index names 1 = "果"
+}
+
+益 "_api_shard_of" "index" "name" {
+    蹇 {
+        召 _shard_of index name = "果"
+    } 化 "error" {
+        召 _h1 "missing_name" name
+    }
+}
+
+益 "_group_shards" "index" "names" "host_errors" {
+    # 分片按首次出现的次序入籍，每组保留原始请求名与重复项。
+    坎籍 "grouped"
+    小畜 "empty"
+    巽 names "name" {
+        艮 host_errors == 1 {
+            召 _api_shard_of index name = "shard"
+        } 不然 {
+            召 _shard_of index name = "shard"
+        }
+        召 "members" 【巽为风卦】 名取 grouped shard 备 empty
+        小畜 "members" name
+        坎籍 "grouped" shard members
+    }
+    乾 "果" grouped
+}
+
+# 籍的键先作为列元素发送，以保留引号、换行和 NUL。虚位单独编码。
+益 "_weights_pack" "value" {
+    召 "kind" 【风地观卦】 型 value
+    小畜 "null_slot" "null"
+    艮 kind == "列" {
+        小畜 "out" "array"
+        召 "n" 【巽为风卦】 项数 value
+        乾 "i" 0
+        复 n {
+            召 "exists" 【巽为风卦】 有实 value i
+            艮 exists == 1 {
+                召 "element" 【巽为风卦】 项 value i
+                召 _weights_pack element = "item"
+                小畜 "out" item
+            } 不然 {
+                小畜 "out" null_slot
+            }
+            震 "i" + 1
+        }
+        乾 "果" out
+    } 不然 {
+        艮 kind == "籍" {
+            小畜 "out" "map"
+            召 "keys" 【巽为风卦】 诸名 value
+            巽 keys "key" {
+                小畜 "out" key
+                召 "exists" 【巽为风卦】 有实 value key
+                艮 exists == 1 {
+                    召 "element" 【巽为风卦】 名取 value key
+                    召 _weights_pack element = "item"
+                    小畜 "out" item
+                } 不然 {
+                    小畜 "out" null_slot
+                }
+            }
+            乾 "果" out
+        } 不然 {
+            乾 "果" value
+        }
+    }
+}
+
+# 宿主原语按次请求。stdio 中的一行是一帧，数据中的换行由序列化转义。
+益 "_host" "op" "args" {
+    召 _weights_pack args = "packed"
+    小畜 "request" "host" op packed
+    召 "wire" 【山火贲卦】 序列化 request
+    召 【水风井卦】 倾诉 wire "\n"
+    召 "reply" 【水风井卦】 汲水
+    召 "果" 【山火贲卦】 反序列化 reply
+}
+
+益 "_h0" "op" {
+    小畜 "args"
+    召 _host op args = "果"
+}
+
+益 "_h1" "op" "a" {
+    小畜 "args" a
+    召 _host op args = "果"
+}
+
+益 "_h2" "op" "a" "b" {
+    小畜 "args" a b
+    召 _host op args = "果"
+}
+
+益 "_h3" "op" "a" "b" "c" {
+    小畜 "args" a b c
+    召 _host op args = "果"
+}
+
+益 "_h4" "op" "a" "b" "c" "d" {
+    小畜 "args" a b c d
+    召 _host op args = "果"
+}
+
+益 "_h5" "op" "a" "b" "c" "d" "e" {
+    小畜 "args" a b c d e
+    召 _host op args = "果"
+}
+
+# HFCoverage 的五个字段与源同名。名集使用去重后的键列。
+益 "HFCoverage" "weight_map" "tensors" "expert_tensors" "engram_tables" "aliases" {
+    坎籍 "果" "weight_map" weight_map
+    坎籍 "果" "tensors" tensors
+    坎籍 "果" "expert_tensors" expert_tensors
+    坎籍 "果" "engram_tables" engram_tables
+    坎籍 "果" "aliases" aliases
+}
+
+益 "model_names" "self" {
+    小畜 "果"
+    小畜 "fields" "tensors" "expert_tensors" "engram_tables" "aliases"
+    巽 fields "field" {
+        召 "table" 【巽为风卦】 名取 self field
+        召 "keys" 【巽为风卦】 诸名 table
+        召 "果" 【风雷益卦】 并 果 keys
+    }
+}
+
+益 "_weights_endswith" "text" "suffix" {
+    召 "start" 【离为火卦】 字元数 text
+    召 "size" 【离为火卦】 字元数 suffix
+    震 "start" - size
+    乾 "果" 0
+    艮 start >= 0 {
+        召 "tail" 【离为火卦】 截 text start
+        艮 tail == suffix {
+            乾 "果" 1
+        }
+    }
+}
+
+益 "_is_expert" "name" {
+    召 "果" 【地天泰卦】 含 name ".experts."
+    艮 果 == 1 {
+        召 "shared" 【地天泰卦】 含 name "shared_experts"
+        艮 shared == 1 {
+            乾 "果" 0
+        }
+    }
+}
+
+益 "_is_engram_table" "name" {
+    益 "_py2dao_suffix_cut" "text" "affix" {
+        乾 "果" -1
+        召 "length" 【离为火卦】 字元数 affix
+        召 "start" 【离为火卦】 字元数 text
+        震 "start" - length
+        艮 start >= 0 {
+            召 "tail" 【离为火卦】 截 text start
+            艮 tail == affix {
+                乾 "果" start
+            }
+        }
+    }
+    召 _py2dao_suffix_cut name "engram.embed.weight" = "_py2dao_0"
+    乾 "果" 0
+    艮 _py2dao_0 >= 0 {
+        乾 "果" 1
+    }
+}
+
+益 "_weights_sorted_keys" "mapping" {
+    小畜 "none"
+    召 "keys" 【巽为风卦】 诸名 mapping
+    召 "果" 【风雷益卦】 并 keys none
+}
+
+益 "_weights_keyset" "names" {
+    坎籍 "果"
+    巽 names "name" {
+        坎籍 "果" name 1
+    }
+}
+
+益 "_weights_expert_match" "name" {
+    小畜 "果"
+    复 1 {
+        召 "prefix" 【离为火卦】 截 name 0 6
+        艮 prefix == "model." {
+            召 "name" 【离为火卦】 截 name 6
+        }
+        召 "parts" 【地天泰卦】 劈 name "."
+        召 "count" 【巽为风卦】 项数 parts
+        艮 count != 7 {
+            破
+        }
+        召 "kind" 【巽为风卦】 项 parts 0
+        艮 kind != "layers" {
+            艮 kind != "mtp" {
+                破
+            }
+        }
+        召 "ffn" 【巽为风卦】 项 parts 2
+        艮 ffn != "ffn" {
+            破
+        }
+        召 "experts" 【巽为风卦】 项 parts 3
+        艮 experts != "experts" {
+            破
+        }
+        召 "end" 【巽为风卦】 项 parts 6
+        艮 end != "weight" {
+            艮 end != "weight\n" {
+                破
+            }
+        }
+        召 "which" 【巽为风卦】 项 parts 5
+        小畜 "choices" "w1" "w2" "w3"
+        召 "known" 【风雷益卦】 含 choices which
+        艮 known == 0 {
+            破
+        }
+        召 "layer" 【巽为风卦】 项 parts 1
+        召 _h1 "isdecimal" layer = "ok"
+        艮 ok == 0 {
+            破
+        }
+        召 "expert" 【巽为风卦】 项 parts 4
+        召 _h1 "isdecimal" expert = "ok"
+        艮 ok == 0 {
+            破
+        }
+        召 "prefix" 【离为火卦】 拼 kind "." layer
+        小畜 "果" prefix expert which
+    }
+}
+
+益 "_scan_expert_coverage" "available" "gpt_cfg" {
+    坎籍 "layers"
+    坎籍 "empty"
+    小畜 "no_names"
+    召 "ordered" 【风雷益卦】 并 available no_names
+    召 _weights_keyset ordered = "known"
+    巽 ordered "name" {
+        复 1 {
+            召 _weights_expert_match name = "match"
+            召 "size" 【巽为风卦】 项数 match
+            艮 size == 0 {
+                破
+            }
+            召 scale_name name = "scale"
+            召 "present" 【巽为风卦】 有名 known scale
+            艮 present == 0 {
+                破
+            }
+            召 "prefix" 【巽为风卦】 项 match 0
+            召 "expert" 【巽为风卦】 项 match 1
+            召 _h1 "expert_id" expert = "expert_id"
+            召 "which" 【巽为风卦】 项 match 2
+            召 "experts" 【巽为风卦】 名取 layers prefix 备 empty
+            召 "per" 【巽为风卦】 名取 experts expert_id 备 empty
+            坎籍 "per" which name
+            坎籍 "experts" expert_id per
+            坎籍 "layers" prefix experts
+        }
+    }
+
+    坎籍 "果"
+    召 "prefixes" 【巽为风卦】 诸名 layers
+    巽 prefixes "prefix" {
+        复 1 {
+            召 "experts" 【巽为风卦】 名取 layers prefix
+            召 "count" 【巽为风卦】 项数 experts
+            乾 "linear1" no_names
+            乾 "linear2" no_names
+            乾 "id" 0
+            乾 "complete" 1
+            乾 "contiguous" 1
+            复 count {
+                召 "key" 【山雷颐卦】 整转串 id
+                召 "present" 【巽为风卦】 有名 experts key
+                艮 present == 0 {
+                    乾 "contiguous" 0
+                    破
+                }
+                召 "per" 【巽为风卦】 名取 experts key
+                召 "size" 【巽为风卦】 项数 per
+                艮 size != 3 {
+                    乾 "complete" 0
+                } 不然 {
+                    召 "w1" 【巽为风卦】 名取 per "w1"
+                    召 "w2" 【巽为风卦】 名取 per "w2"
+                    召 "w3" 【巽为风卦】 名取 per "w3"
+                    乾 "pair" no_names
+                    小畜 "pair" w1 w3
+                    乾 "single" no_names
+                    小畜 "single" w2
+                    小畜 "linear1" pair
+                    小畜 "linear2" single
+                }
+                震 "id" + 1
+            }
+            艮 contiguous == 0 {
+                召 "message" 【离为火卦】 拼 prefix ": expert indices are not contiguous (" count "), so HF cannot fully cover this layer"
+                召 _weights_warning message
+                破
+            }
+            艮 complete == 0 {
+                破
+            }
+            召 _h1 "config.experts" gpt_cfg = "expected"
+            召 "kind" 【离为火卦】 截 prefix 0 4
+            艮 kind == "mtp." {
+                召 _h2 "config.mtp_experts" gpt_cfg expected = "expected"
+            }
+            召 _h2 "count_matches" count expected = "same_count"
+            艮 same_count == 0 {
+                破
+            }
+            召 _h1 "config.layers" gpt_cfg = "n_layer"
+            召 _h2 "hf_layer_module_prefix" prefix n_layer = "base"
+            召 "cm1" 【离为火卦】 拼 base "experts.linear1.weight"
+            召 "cm2" 【离为火卦】 拼 base "experts.linear2.weight"
+            坎籍 "果" cm1 linear1
+            坎籍 "果" cm2 linear2
+        }
+    }
+}
+
+益 "_scan_engram_tables" "available" "n_layer" {
+    坎籍 "果"
+    小畜 "none"
+    召 "ordered" 【风雷益卦】 并 available none
+    召 _weights_keyset ordered = "known"
+    巽 ordered "name" {
+        复 1 {
+            召 _is_engram_table name = "table"
+            艮 table == 0 {
+                破
+            }
+            召 scale_name name = "scale"
+            召 "present" 【巽为风卦】 有名 known scale
+            艮 present == 0 {
+                破
+            }
+            召 _h2 "hf_to_model" name n_layer = "cm"
+            召 "type" 【风地观卦】 型 cm
+            艮 type == "串" {
+                坎籍 "果" cm name
+            }
+        }
+    }
+}
+
+益 "build_coverage" "weight_map" "gpt_cfg" {
+    召 _h1 "config.layers" gpt_cfg = "n_layer"
+    召 "available" 【巽为风卦】 诸名 weight_map
+    小畜 "none"
+    召 _weights_sorted_keys weight_map = "ordered"
+    坎籍 "groups"
+    巽 ordered "name" {
+        复 1 {
+            召 _weights_endswith name ".scale" = "skip"
+            艮 skip == 1 {
+                破
+            }
+            召 _is_expert name = "skip"
+            艮 skip == 1 {
+                破
+            }
+            召 _is_engram_table name = "skip"
+            艮 skip == 1 {
+                破
+            }
+            召 _h2 "hf_to_model" name n_layer = "cm"
+            召 "type" 【风地观卦】 型 cm
+            艮 type == "串" {
+                召 "group" 【巽为风卦】 名取 groups cm 备 none
+                小畜 "group" name
+                坎籍 "groups" cm group
+            }
+        }
+    }
+    坎籍 "tensors"
+    召 "keys" 【巽为风卦】 诸名 groups
+    巽 keys "cm" {
+        召 "group" 【巽为风卦】 名取 groups cm
+        召 _weights_endswith cm "experts.shared_experts.0.linear1.weight" = "merged"
+        召 "count" 【巽为风卦】 项数 group
+        艮 count == 2 {
+            乾 "merged" 0
+        }
+        艮 merged == 0 {
+            坎籍 "tensors" cm group
+        }
+    }
+    召 _scan_expert_coverage available gpt_cfg = "expert_tensors"
+    召 _scan_engram_tables available n_layer = "engram_tables"
+    坎籍 "aliases"
+    召 HFCoverage weight_map tensors expert_tensors engram_tables aliases = "果"
+}
+
+# 缓冲区、文件描述符和张量留在宿主，读取范围、字节数与张量拼接由本篇决定。
+益 "_reader_open" "hf_dir" "index" {
+    召 _h1 "reader.new" hf_dir = "cache"
+    坎籍 "果" "cache" cache
+    坎籍 "果" "index" index
+}
+
+益 "_reader_close" "reader" {
+    召 "cache" 【巽为风卦】 名取 reader "cache"
+    召 _h1 "reader.close" cache = "果"
+}
+
+益 "_reader_header" "cache" "shard" {
+    召 _h2 "reader.open" cache shard = "size"
+    召 _h2 "reader.prefix" cache shard = "prefix"
+    召 "length" 【巽为风卦】 项数 prefix
+    乾 "header_size" 0
+    艮 length == 8 {
+        乾 "at" 8
+        复 8 {
+            震 "at" - 1
+            召 "octet" 【巽为风卦】 项 prefix at
+            震 "header_size" * 256
+            震 "header_size" + octet
+            艮 header_size > 100000000 {
+                破
+            }
+        }
+    }
+    乾 "max_size" size
+    震 "max_size" - 8
+    乾 "valid" 1
+    艮 header_size <= 0 {
+        乾 "valid" 0
+    }
+    艮 header_size > 100000000 {
+        乾 "valid" 0
+    }
+    艮 header_size > max_size {
+        乾 "valid" 0
+    }
+    艮 valid == 0 {
+        召 _h2 "reader.discard" cache shard
+        召 "message" 【离为火卦】 拼 "Invalid safetensors header size: " shard
+        召 _fail "ValueError" message
+    }
+    乾 "data_start" header_size
+    震 "data_start" + 8
+    召 _h5 "reader.json" cache shard header_size data_start size = "果"
+}
+
+益 "_reader_dtype" "code" {
+    坎籍 "types" "F32" "float32"
+    坎籍 "types" "BF16" "bfloat16"
+    坎籍 "types" "F16" "float16"
+    坎籍 "types" "F8_E4M3" "float8_e4m3fn"
+    坎籍 "types" "F8_E8M0" "float8_e8m0fnu"
+    坎籍 "types" "I8" "int8"
+    坎籍 "types" "U8" "uint8"
+    坎籍 "types" "I16" "int16"
+    坎籍 "types" "I32" "int32"
+    坎籍 "types" "I64" "int64"
+    坎籍 "types" "BOOL" "bool"
+    召 "found" 【巽为风卦】 有名 types code
+    艮 found == 0 {
+        召 _fail "KeyError" code
+    }
+    召 "果" 【巽为风卦】 名取 types code
+}
+
+益 "_reader_missing" "name" {
+    召 _h1 "reader.repr" name = "quoted"
+    召 "message" 【离为火卦】 拼 "HF tensor " quoted " is missing (with or without model. prefix)"
+    召 _fail "KeyError" message
+}
+
+益 "_reader_field" "entry" "field" {
+    召 "found" 【巽为风卦】 有名 entry field
+    艮 found == 0 {
+        召 _fail "KeyError" field
+    }
+    召 "果" 【巽为风卦】 名取 entry field
+}
+
+益 "_reader_read" "reader" "name" "device" {
+    召 "index" 【巽为风卦】 名取 reader "index"
+    召 "cache" 【巽为风卦】 名取 reader "cache"
+    # 仅此二键可能命中，将大型分片头留在缓存里。
+    召 "prefix" 【离为火卦】 截 name 0 6
+    艮 prefix == "model." {
+        召 "alternate" 【离为火卦】 截 name 6
+    } 不然 {
+        召 "alternate" 【离为火卦】 拼 "model." name
+    }
+    召 "has_name" 【巽为风卦】 有名 index name
+    艮 has_name == 0 {
+        召 "has_alt" 【巽为风卦】 有名 index alternate
+        艮 has_alt == 0 {
+            召 _reader_missing name
+        }
+    }
+    召 _shard_of index name = "shard"
+    召 _h2 "reader.cached" cache shard = "cached"
+    艮 cached == 0 {
+        召 _reader_header cache shard
+    }
+    小畜 "candidates" name alternate
+    召 _h3 "reader.select" cache shard candidates = "keys"
+    召 "key_count" 【巽为风卦】 项数 keys
+    艮 key_count == 0 {
+        召 _reader_missing name
+    }
+    召 resolve_hf_name name keys = "key"
+    召 _h3 "reader.entry" cache shard key = "entry"
+    召 _reader_field entry "dtype" = "code"
+    召 _reader_dtype code = "dtype"
+    召 _reader_field entry "shape" = "shape"
+    召 _reader_field entry "data_offsets" = "offsets"
+    召 "arity" 【巽为风卦】 项数 offsets
+    艮 arity != 2 {
+        召 _h1 "reader.unpack_pair" offsets
+    }
+    召 "wide_offsets" 【巽为风卦】 名取 entry "wide_offsets"
+    艮 wide_offsets == 1 {
+        # 任一偏移超出有符号 64 位时，不可能落在实际文件可读区间内。
+        召 "message" 【离为火卦】 拼 "Invalid HF tensor byte range: " shard ":" name
+        召 _fail "ValueError" message
+    }
+    召 "start" 【巽为风卦】 项 offsets 0
+    召 "end" 【巽为风卦】 项 offsets 1
+    召 _h2 "reader.bounds" cache shard = "bounds"
+    召 "data_start" 【巽为风卦】 项 bounds 0
+    召 "size" 【巽为风卦】 项 bounds 1
+    乾 "available" size
+    震 "available" - data_start
+    乾 "valid" 1
+    艮 start < 0 {
+        乾 "valid" 0
+    }
+    艮 end < start {
+        乾 "valid" 0
+    }
+    艮 end > available {
+        乾 "valid" 0
+    }
+    乾 "length" end
+    震 "length" - start
+    艮 valid == 1 {
+        召 _h1 "reader.width" dtype = "width"
+        召 "want" 【山雷颐卦】 整转串 length
+        召 _h2 "reader.prod_bytes" shape width = "actual"
+        艮 want != actual {
+            乾 "valid" 0
+        }
+    }
+    艮 valid == 0 {
+        召 "message" 【离为火卦】 拼 "Invalid HF tensor byte range: " shard ":" name
+        召 _fail "ValueError" message
+    }
+    艮 length == 0 {
+        召 _h3 "reader.empty" shape dtype device = "果"
+    } 不然 {
+        乾 "position" data_start
+        震 "position" + start
+        召 _h3 "reader.seek" cache shard position
+        召 _h2 "reader.allocate" cache length
+        乾 "filled" 0
+        复 {
+            艮 filled >= length {
+                破
+            }
+            召 _h3 "reader.readinto" cache shard filled = "count"
+            艮 count == 0 {
+                召 _h1 "reader.clear" cache
+                召 "message" 【离为火卦】 拼 "Short HF tensor read: " shard ":" name
+                召 _fail "EOFError" message
+            }
+            震 "filled" + count
+        }
+        召 _h2 "reader.frombuffer" cache dtype = "flat"
+        召 _h2 "reader.reshape" flat shape = "tensor"
+        召 _h1 "reader.drop" flat
+        召 _h2 "reader.to_device" tensor device = "果"
+        召 _h1 "reader.drop" tensor
+    }
+}
+
+益 "_reader_concat" "reader" "names" "device" {
+    小畜 "parts"
+    巽 names "name" {
+        召 _reader_read reader name device = "part"
+        小畜 "parts" part
+    }
+    召 _concat_parts parts = "果"
+}
+
+益 "_concat_parts" "parts" {
+    召 "count" 【巽为风卦】 项数 parts
+    艮 count == 1 {
+        召 "果" 【巽为风卦】 项 parts 0
+    } 不然 {
+        召 _h2 "reader.cat" parts 0 = "果"
+        巽 parts "part" {
+            召 _h1 "reader.drop" part
+        }
+    }
+}
+
+益 "_ue8m0_to_fp32" "scale" {
+    召 _h1 "reader.dtype" scale = "dtype"
+    艮 dtype != "torch.float8_e8m0fnu" {
+        召 "message" 【离为火卦】 拼 "expected F8_E8M0, got " dtype
+        召 _fail "AssertionError" message
+    }
+    召 _h2 "reader.view" scale "uint8" = "bytes"
+    召 _h2 "reader.to_dtype" bytes "int32" = "integers"
+    召 _h1 "reader.drop" bytes
+    召 _h2 "reader.sub" integers 127 = "exponents"
+    召 _h1 "reader.drop" integers
+    召 _h2 "reader.ones_like" exponents "float32" = "ones"
+    召 _h2 "reader.ldexp" ones exponents = "果"
+    召 _h1 "reader.drop" ones
+    召 _h1 "reader.drop" exponents
+}
+
+益 "_local_expert_ids" "model" "params" {
+    坎籍 "cm_of_param"
+    召 "param_names" 【巽为风卦】 诸名 params
+    巽 param_names "cm" {
+        召 "param" 【巽为风卦】 名取 params cm
+        召 _h1 "expert.identity" param = "identity"
+        坎籍 "cm_of_param" identity cm
+    }
+    召 _h0 "expert.rank" = "ep_rank"
+    召 _h1 "expert.modules" model = "children"
+    小畜 "by_layer"
+    小畜 "pair"
+    巽 children "module" {
+        召 _h1 "expert.is_fused" module = "fused"
+        艮 fused == 1 {
+            召 _h2 "expert.integer_attr" module "layer_id" = "layer_id"
+            清空 "pair"
+            小畜 "pair" layer_id module
+            小畜 "by_layer" pair
+        }
+    }
+    召 _h1 "expert.sorted_layers" by_layer = "modules"
+    坎籍 "果"
+    小畜 "attrs" "linear1" "linear2"
+    巽 modules "module" {
+        召 _h2 "expert.integer_attr" module "n_logical_routed_experts" = "num_routed"
+        召 _h2 "expert.integer_attr" module "n_routed_experts" = "extra"
+        震 "extra" - num_routed
+        召 _h2 "expert.initial_map" num_routed extra = "physical_to_logical"
+        召 _h2 "expert.integer_attr" module "n_local_routed_experts" = "n_local"
+        乾 "start" n_local
+        震 "start" * ep_rank
+        乾 "stop" start
+        震 "stop" + n_local
+        召 _h3 "expert.slice" physical_to_logical start stop = "local_ids"
+        巽 attrs "attr" {
+            召 _h2 "expert.weight_identity" module attr = "identity"
+            召 "found" 【巽为风卦】 有名 cm_of_param identity
+            艮 found == 1 {
+                召 "cm" 【巽为风卦】 名取 cm_of_param identity
+                坎籍 "果" cm local_ids
+            }
+        }
+    }
+}
+
+# 两片共享的 linear1 与单片 linear2 都通过同一读取器拼接。
+益 "_expert_load_rows" "reader" "model_name" "param" "sf" "ids" "per_expert" {
+    召 _h1 "expert.device" param = "device"
+    乾 "local" 0
+    小畜 "scales"
+    巽 ids "expert" {
+        召 _h0 "mark" = "mark"
+        召 "names" 【巽为风卦】 项 per_expert expert
+        召 _reader_concat reader names device = "weight"
+        清空 "scales"
+        巽 names "name" {
+            召 scale_name name = "scale_key"
+            小畜 "scales" scale_key
+        }
+        召 _reader_concat reader scales device = "scale"
+        召 _h2 "expert.data_row" param local = "target"
+        召 _h1 "expert.shape" target = "want"
+        召 _h1 "expert.shape" weight = "actual"
+        召 "want_wire" 【山火贲卦】 序列化 want
+        召 "actual_wire" 【山火贲卦】 序列化 actual
+        艮 actual_wire != want_wire {
+            召 _h1 "expert.tuple_repr" actual = "a"
+            召 _h1 "expert.tuple_repr" want = "b"
+            召 "msg" 【离为火卦】 拼 model_name "[" local "]: HF weight " a " != runtime " b
+            召 _fail "AssertionError" msg = "err"
+        }
+        召 _h1 "expert.dtype" scale = "dtype"
+        艮 dtype != "torch.float8_e8m0fnu" {
+            召 "msg" 【离为火卦】 拼 model_name ": expected UE8M0 scale, got " dtype
+            召 _fail "AssertionError" msg = "err"
+        }
+        召 _h2 "expert.view_as_dtype" scale sf = "packed_sf"
+        召 _h2 "expert.row" sf local = "scale_target"
+        召 _h1 "expert.shape" scale_target = "want_sf"
+        召 _h1 "expert.shape" packed_sf = "actual_sf"
+        召 "want_wire" 【山火贲卦】 序列化 want_sf
+        召 "actual_wire" 【山火贲卦】 序列化 actual_sf
+        艮 actual_wire != want_wire {
+            召 "msg" 【离为火卦】 拼 model_name "[" local "]: incompatible HF scale"
+            召 _fail "AssertionError" msg = "err"
+        }
+        召 _h2 "expert.copy" target weight = "copied"
+        召 _h2 "expert.copy" scale_target packed_sf = "copied"
+        召 _h1 "release_since" mark = "released"
+        震 "local" + 1
+    }
+    乾 "果" local
+}
+
+益 "_load_expert_params" "model" "params" "coverage" "hf_dir" {
+    召 "expert_tensors" 【巽为风卦】 名取 coverage "expert_tensors"
+    召 "keys" 【巽为风卦】 诸名 expert_tensors
+    召 "nkeys" 【巽为风卦】 项数 keys
+    乾 "params_loaded" 0
+    乾 "experts_loaded" 0
+    乾 "skipped" 0
+    艮 nkeys > 0 {
+        召 "index" 【巽为风卦】 名取 coverage "weight_map"
+        召 _local_expert_ids model params = "ids_by_cm"
+        小畜 "empty"
+        召 "keys" 【风雷益卦】 并 keys empty
+        巽 keys "model_name" {
+            召 "param_found" 【巽为风卦】 有名 params model_name
+            艮 param_found == 0 {
+                震 "skipped" + 1
+            } 不然 {
+                召 "param" 【巽为风卦】 名取 params model_name
+                召 "ids_found" 【巽为风卦】 有名 ids_by_cm model_name
+                艮 ids_found == 0 {
+                    召 "msg" 【离为火卦】 拼 "HF expert parameter has no local expert layout: " model_name
+                    召 _fail "RuntimeError" msg = "err"
+                }
+                召 "ids" 【巽为风卦】 名取 ids_by_cm model_name
+                召 "per_expert" 【巽为风卦】 名取 expert_tensors model_name
+                召 _h1 "expert.shape" param = "shape"
+                召 "dim" 【巽为风卦】 项数 shape
+                召 _h1 "expert.dtype" param = "dtype"
+                乾 "valid" 0
+                艮 dim == 3 {
+                    艮 dtype == "torch.int8" {
+                        乾 "valid" 1
+                    }
+                }
+                艮 valid == 0 {
+                    召 _h1 "expert.shape_repr" param = "shape_repr"
+                    召 "msg" 【离为火卦】 拼 model_name ": expected native FP4 3D int8, got " shape_repr " " dtype
+                    召 _fail "AssertionError" msg = "err"
+                }
+                召 _h1 "expert.sf" param = "sf"
+                召 _h1 "expert.dtype" sf = "sf_dtype"
+                艮 sf_dtype != "torch.int16" {
+                    艮 sf_dtype != "torch.int32" {
+                        召 "msg" 【离为火卦】 拼 model_name ": unsupported packed scale dtype " sf_dtype
+                        召 _fail "AssertionError" msg = "err"
+                    }
+                }
+                召 "n_local" 【巽为风卦】 项 shape 0
+                召 "count" 【巽为风卦】 项数 ids
+                艮 n_local != count {
+                    召 "msg" 【离为火卦】 拼 model_name ": local expert count " n_local " does not match the derived " count
+                    召 _fail "AssertionError" msg = "err"
+                }
+                乾 "maximum" -1
+                巽 ids "expert" {
+                    艮 expert > maximum {
+                        乾 "maximum" expert
+                    }
+                }
+                召 "available" 【巽为风卦】 项数 per_expert
+                艮 maximum >= available {
+                    召 "msg" 【离为火卦】 拼 model_name ": HF has only " available " experts, yet needs index " maximum
+                    召 _fail "AssertionError" msg = "err"
+                }
+                召 _reader_open hf_dir index = "reader"
+                召 _expert_load_rows reader model_name param sf ids per_expert = "loaded"
+                召 _reader_close reader = "closed"
+                震 "experts_loaded" + loaded
+                召 _h1 "expert.mark_mxfp4" param = "marked"
+                震 "params_loaded" + 1
+            }
+        }
+    }
+    坎籍 "果"
+    坎籍 "果" "expert_params" params_loaded
+    坎籍 "果" "experts" experts_loaded
+    坎籍 "果" "expert_skipped" skipped
+}
+
+益 "_engram_resolve" "name" "keys" {
+    蹇 {
+        召 resolve_hf_name name keys = "果"
+    } 化 "error" {
+        召 _h1 "missing_name" name
+    }
+}
+
+# 原件只切当前 rank 的本地行。每块先写权重，再把紧凑的 scale 搬到目标设备解码。
+益 "_engram_rows" "param" "model_name" "weight_name" "index" "hf_dir" {
+    召 _h1 "engram.flag" param = "ok"
+    艮 ok == 1 {
+        召 _h1 "engram.element_size" param = "size"
+        艮 size != 1 {
+            乾 "ok" 0
+        }
+    }
+    艮 ok == 0 {
+        召 "message" 【离为火卦】 拼 model_name ": not an fp8 Engram table"
+        召 _fail "AssertionError" message
+    }
+    召 scale_name weight_name = "scale_hf_name"
+    召 _api_shard_of index weight_name = "shard"
+    召 _api_shard_of index scale_hf_name = "scale_shard"
+    艮 scale_shard != shard {
+        召 "message" 【离为火卦】 拼 model_name ": weight and scale are not in the same shard"
+        召 _fail "AssertionError" message
+    }
+
+    召 _h1 "engram.row_start" param = "row_start"
+    召 _h0 "mark" = "table_mark"
+    召 _h2 "engram.open" hf_dir shard = "handle"
+    召 _h1 "engram.keys" handle = "keys"
+    召 _engram_resolve weight_name keys = "weight_key"
+    召 _engram_resolve scale_hf_name keys = "scale_key"
+    召 _h2 "engram.view" handle weight_key = "weight_view"
+    召 _h2 "engram.view" handle scale_key = "scale_view"
+    召 _h1 "engram.view_shape" weight_view = "table_shape"
+    召 _h1 "engram.view_shape" scale_view = "scale_shape"
+    召 "rank" 【巽为风卦】 项数 table_shape
+    艮 rank < 2 {
+        召 _fail "IndexError" "list index out of range"
+    }
+    召 "width" 【巽为风卦】 项 table_shape 1
+    召 _h2 "engram.param_dim" param 1 = "target_width"
+    艮 width != target_width {
+        召 "message" 【离为火卦】 拼 model_name ": HF table width " width " != runtime " target_width
+        召 _fail "AssertionError" message
+    }
+    召 "rank" 【巽为风卦】 项数 scale_shape
+    艮 rank == 0 {
+        召 _fail "IndexError" "list index out of range"
+    }
+    召 "table_rows" 【巽为风卦】 项 table_shape 0
+    召 "scale_rows" 【巽为风卦】 项 scale_shape 0
+    艮 scale_rows != table_rows {
+        召 "message" 【离为火卦】 拼 model_name ": HF scale rows " scale_rows " != table rows " table_rows
+        召 _fail "AssertionError" message
+    }
+    召 _h2 "engram.param_dim" param 0 = "target_rows"
+    乾 "valid_rows" table_rows
+    震 "valid_rows" - row_start
+    艮 valid_rows > target_rows {
+        乾 "valid_rows" target_rows
+    }
+    艮 valid_rows <= 0 {
+        召 "message" 【离为火卦】 拼 model_name ": row_start " row_start " exceeds the " table_rows " rows of the HF table"
+        召 _fail "AssertionError" message
+    }
+    艮 width == 0 {
+        召 _fail "ZeroDivisionError" "division by zero"
+    }
+    乾 "row_chunk_bytes" 268435456
+    row_chunk_bytes 除 width = "rows_per_chunk" "unused"
+    艮 rows_per_chunk < 1 {
+        乾 "rows_per_chunk" 1
+    }
+    乾 "start" 0
+    复 {
+        艮 start >= valid_rows {
+            破
+        }
+        乾 "stop" start
+        震 "stop" + rows_per_chunk
+        艮 stop > valid_rows {
+            乾 "stop" valid_rows
+        }
+        乾 "source" row_start
+        震 "source" + start
+        乾 "source_stop" row_start
+        震 "source_stop" + stop
+        召 _h0 "mark" = "chunk_mark"
+        召 _h3 "engram.slice" weight_view source source_stop = "weight"
+        召 _h4 "engram.copy_weight" param start stop weight
+        召 _h3 "engram.slice" scale_view source source_stop = "scale"
+        召 _h2 "engram.scale_on_device" scale param = "compact"
+        召 _ue8m0_to_fp32 compact = "sf"
+        召 _h4 "engram.copy_sf" param start stop sf
+        召 _h1 "release_since" chunk_mark
+        乾 "start" stop
+    }
+    艮 valid_rows < target_rows {
+        召 _h2 "engram.zero_tail" param valid_rows
+        召 _h2 "engram.unit_tail" param valid_rows
+    }
+    召 _h1 "engram.close" handle
+    召 _h1 "release_since" table_mark
+    乾 "果" valid_rows
+}
+
+益 "_load_engram_tables" "params" "coverage" "hf_dir" {
+    召 _h0 "engram.require_safetensors"
+    召 "index" 【巽为风卦】 名取 coverage "weight_map"
+    召 "engram_tables" 【巽为风卦】 名取 coverage "engram_tables"
+    召 "keys" 【巽为风卦】 诸名 engram_tables
+    召 "keys" 【风雷益卦】 排序 keys
+    乾 "tables_loaded" 0
+    乾 "rows_loaded" 0
+    巽 keys "model_name" {
+        召 "found" 【巽为风卦】 有名 params model_name
+        艮 found == 1 {
+            召 "param" 【巽为风卦】 名取 params model_name
+            召 _h1 "engram.present" param = "found"
+        }
+        艮 found == 0 {
+            召 "message" 【离为火卦】 拼 "HF Engram table has no counterpart in the model: " model_name
+            召 _weights_warning message
+        } 不然 {
+            召 "weight_name" 【巽为风卦】 名取 engram_tables model_name
+            召 _engram_rows param model_name weight_name index hf_dir = "valid_rows"
+            震 "rows_loaded" + valid_rows
+            震 "tables_loaded" + 1
+        }
+    }
+    坎籍 "果" "engram_tables" tables_loaded
+    坎籍 "果" "engram_rows" rows_loaded
+}
+
+# 时钟取样和张量引用由宿主保存，道码决定同步、加载顺序与统计。
+益 "_weights_warning" "message" {
+    召 _h1 "log.warning" message
+}
+益 "_fail" "kind" "message" {
+    召 _h2 "fail" kind message
+}
+益 "log_load_phase" "phase" "started" {
+    乾 "memory" ""
+    召 _h0 "cuda.initialized" = "initialized"
+    艮 initialized == 1 {
+        召 _h0 "cuda.synchronize"
+        召 _h1 "cuda.gib" "allocated" = "allocated"
+        召 _h1 "cuda.gib" "peak" = "peak"
+        召 _h1 "cuda.gib" "reserved" = "reserved"
+        召 "memory" 【离为火卦】 拼 ", allocated=" allocated " GiB, peak=" peak " GiB, reserved=" reserved " GiB"
+    }
+    召 _h0 "clock" = "now"
+    召 _h2 "elapsed" now started = "elapsed"
+    召 "line" 【离为火卦】 拼 "HF load phase " phase ": " elapsed "s" memory
+    召 _h1 "log.info" line
+    乾 "果" now
+}
+
+益 "_load_ordinary_param" "reader" "model_name" "names" "param" {
+    召 _h0 "mark" = "mark"
+    召 _h1 "data" param = "data"
+    召 _h1 "element_size" data = "size"
+    小畜 "sizes" 1 2 4
+    召 "allowed" 【风雷益卦】 含 sizes size
+    艮 allowed == 0 {
+        召 _h1 "dtype" data = "dtype"
+        召 "msg" 【离为火卦】 拼 model_name ": unsupported dtype " dtype
+        召 _fail "AssertionError" msg
+    }
+    召 _h2 "flag" param "is_engram" = "other"
+    艮 other == 0 {
+        召 _h2 "flag" param "mxfp4" = "other"
+    }
+    艮 other != 0 {
+        召 "msg" 【离为火卦】 拼 model_name ": the ordinary loading path does not support Engram or MXFP4 expert parameters"
+        召 _fail "AssertionError" msg
+    }
+    召 _h1 "device" param = "device"
+    召 _reader_concat reader names device = "weight"
+    召 _h1 "shape_text" weight = "got"
+    召 _h1 "shape_text" data = "want"
+    艮 got != want {
+        召 "msg" 【离为火卦】 拼 model_name ": HF shape " got " != model shape " want
+        召 _fail "ValueError" msg
+    }
+    召 _h2 "copy" data weight
+    艮 size == 1 {
+        小畜 "scales"
+        清空 "scales"
+        巽 names "name" {
+            召 scale_name name = "key"
+            小畜 "scales" key
+        }
+        召 _reader_concat reader scales device = "sf"
+        召 _ue8m0_to_fp32 sf = "decoded"
+        召 _h2 "set_contiguous_sf" param decoded
+    }
+    召 _h1 "release_since" mark
+    乾 "果" 0
+    艮 size == 1 {
+        乾 "果" 1
+    }
+}
+
+益 "load_covered_params" "model" "coverage" "hf_dir" {
+    召 _h0 "clock" = "started"
+    召 _h1 "model.params" model = "params"
+    召 "tensors" 【巽为风卦】 名取 coverage "tensors"
+    召 "index" 【巽为风卦】 名取 coverage "weight_map"
+    召 _weights_sorted_keys tensors = "ordered"
+    小畜 "fp8_params"
+    乾 "loaded" 0
+    召 _reader_open hf_dir index = "reader"
+    巽 ordered "model_name" {
+        召 "present" 【巽为风卦】 有名 params model_name
+        艮 present == 1 {
+            召 "param" 【巽为风卦】 名取 params model_name
+            召 "names" 【巽为风卦】 名取 tensors model_name
+            召 _load_ordinary_param reader model_name names param = "fp8"
+            艮 fp8 == 1 {
+                小畜 "fp8_params" param
+            }
+            震 "loaded" + 1
+        }
+    }
+    召 _reader_close reader
+    召 "n_fp8" 【巽为风卦】 项数 fp8_params
+    艮 n_fp8 > 0 {
+        召 _h1 "native.pack_scales" fp8_params
+    }
+    召 log_load_phase "ordinary" started = "started"
+    召 "aliases" 【巽为风卦】 名取 coverage "aliases"
+    召 "alias_keys" 【巽为风卦】 诸名 aliases
+    召 "n_alias" 【巽为风卦】 项数 alias_keys
+    坎籍 "stats" "params" loaded
+    坎籍 "stats" "aliases" n_alias
+    坎籍 "stats" "fp8" n_fp8
+    召 _load_expert_params model params coverage hf_dir = "experts"
+    召 log_load_phase "experts" started = "started"
+    召 _load_engram_tables params coverage hf_dir = "tables"
+    召 log_load_phase "engram" started
+    小畜 "sections" experts tables
+    巽 sections "section" {
+        召 "stat_keys" 【巽为风卦】 诸名 section
+        巽 stat_keys "key" {
+            召 "value" 【巽为风卦】 名取 section key
+            坎籍 "stats" key value
+        }
+    }
+    召 _h1 "dict_repr" stats = "summary"
+    召 "line" 【离为火卦】 拼 "HF weights loaded: " summary
+    召 _h1 "log.info" line
+    乾 "果" stats
+}
+
+艮 篇终

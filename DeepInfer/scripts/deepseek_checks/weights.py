@@ -347,3 +347,144 @@ def run(api):
             gc.collect()
             assert api.eplb.current() is None
     return out
+
+
+def text_coverage(module):
+    suffixes = ["\ue001", "\udfff", "\ud800\ue000", "\ue000\ud800", "\ud7ff", "\ud800", "\ue000", "\U0010ffff"]
+    keys = ["layers.0." + suffix for suffix in suffixes]
+    index = dict(zip(keys, reversed(suffixes)))
+    cov = module.build_coverage(index, gpt_cfg=NS(num_hidden_layers=2))
+    assert cov.weight_map is index
+    groups = module._group_by_shard(index, [keys[2], keys[4], keys[2], keys[0]])
+    try:
+        module._shard_of(index, "model.missing\ud800\ue000")
+    except KeyError as exc:
+        missing = exc.args
+    else:
+        raise AssertionError("Missing shard name resolved")
+    # JSON escapes preserve even unpaired surrogates in the cross-platform report.
+    return json.dumps({"ordered": list(cov.tensors.items()), "model_names": sorted(cov.model_names()),
+                       "shards": list(groups.items()), "missing": missing}, ensure_ascii=True)
+
+
+def decimal_coverage(module):
+    """Match CPython's current Unicode digits, integer limit and exception arguments."""
+    from check_attention import digest
+
+    def expert(prefix, index, *, paired=True):
+        names = [f"{prefix}.ffn.experts.{index}.{which}.weight" for which in ("w1", "w2", "w3")]
+        return names + [name.removesuffix(".weight") + ".scale" for name in names] if paired else names
+
+    cases = [
+        ("lowered", 640, ["layers." + "0"*641 + ".q"], 2),
+        ("default", sys.int_info.default_max_str_digits, ["layers." + "0"*4301 + ".q"], 2),
+        ("raised", 5000, ["layers." + "0"*4301 + ".q"], 2),
+        ("disabled", 0, ["layers." + "0"*4301 + ".q"], 2),
+        ("wide-layer-count", 640, ["head.weight"], 10**650),
+        ("unused-wide-layer-count", 640, ["embed.weight"], 10**650),
+        ("expert", 640, expert("layers.0", "0"*641), 2),
+        ("unpaired-expert", 640, expert("layers.0", "0"*641, paired=False), 2),
+        ("engram", 640, ["layers." + "0"*641 + ".engram.embed." + suffix for suffix in ("weight", "scale")], 2),
+        ("unicode", 4300, ["layers.𐵀.q", "layers.٣.q"] + expert("layers.𐵀", "𐵀"), 2),
+    ]
+    observations = {}
+    old_limit = sys.get_int_max_str_digits()
+    try:
+        for label, limit, names, n_layer in cases:
+            sys.set_int_max_str_digits(limit)
+            cfg = NS(num_hidden_layers=n_layer, moe=NS(n_routed_experts=1))
+            index = dict.fromkeys(names, "part.safetensors")
+            try:
+                cov = module.build_coverage(index, gpt_cfg=cfg)
+            except ValueError as exc:
+                observations[label] = {"type": type(exc).__name__, "arguments": list(exc.args)}
+            else:
+                assert cov.weight_map is index
+                observations[label] = {kind: digest(getattr(cov, kind))
+                                       for kind in ("tensors", "expert_tensors", "engram_tables")}
+    finally:
+        sys.set_int_max_str_digits(old_limit)
+    return observations
+
+
+def compare_weight_loaders(project, original, names_project=None):
+    """Keep the same model, runner and checkpoint fixtures while selecting the weight loader."""
+    from collections import Counter
+    import os
+
+    from check_attention import digest, sha
+    from deepseek_checks import loader
+
+    relative = Path("deepinfer/hugging_face")
+    files = ("weights.py", "weights.dao", "names.dao", "_weights_runtime.py", "_weights_reader.py",
+             "_weights_experts.py", "_weights_engram.py")
+    expected_source = "7d2cbad153411ee5876278bf90c970944f5ccc05700fbe67f1d0a246d7ae321d"
+    if sha(original / relative / "weights.py") != expected_source:
+        raise ValueError("Select the original weights.py from the e52cbdd baseline")
+    observations, calls = {}, Counter()
+    hf = "deepinfer.hugging_face"
+    for label, root in (("reference", original), ("installed", project)):
+        options = {"weights_project": root}
+        if names_project is not None:
+            options["names_project"] = original if label == "reference" else names_project
+        with loader.loaded(project, original, **options) as api:
+            module = importlib.import_module(hf + ".weights")
+            loading = importlib.import_module(hf + ".loading")
+            names = importlib.import_module(hf + ".names")
+            for symbol in ("hf_layer_module_prefix", "hf_to_model", "resolve_hf_name", "scale_name"):
+                assert getattr(module, symbol) is getattr(names, symbol)
+            assert Path(module.__file__).resolve() == root / relative / "weights.py"
+            assert loading.build_coverage is module.build_coverage and loading._TensorReader is module._TensorReader
+            if label == "reference":
+                observations[label] = run(api)
+                observations[label]["hf_decimal_coverage"] = decimal_coverage(module)
+                observations[label]["hf_text_transport"] = text_coverage(module)
+                continue
+            for filename in files:
+                path = project / relative / filename
+                if filename.endswith(".py"):
+                    loaded = importlib.import_module(hf + "." + path.stem)
+                    assert Path(loaded.__file__).resolve() == path
+                assert path.is_file()
+            assert module._MODULE == project / relative / "weights.dao"
+            real_call = module.call
+
+            def observe_call(path, symbol, args, host):
+                assert path == module._MODULE
+                calls[symbol] += 1
+                return real_call(path, symbol, args, host)
+
+            with patch.object(module, "call", observe_call):
+                observations[label] = run(api)
+                observations[label]["hf_decimal_coverage"] = decimal_coverage(module)
+                observations[label]["hf_text_transport"] = text_coverage(module)
+    assert observations["reference"] == observations["installed"]
+    required = {"build_coverage", "load_covered_params", "_api_group_by_shard", "model_names", "log_load_phase"}
+    assert required <= calls.keys(), calls
+    results = observations["installed"]
+    return {
+        "verification_ok": True,
+        "source_sha256": {str(relative / "weights.py"): expected_source},
+        "runtime_sha256": {str(relative / name): sha(project / relative / name) for name in files},
+        "furnace_sha256": sha(Path(os.environ["DEEPINFER_DAO_FURNACE"]).resolve()),
+        "called_module": str(relative / "weights.py"),
+        "dao_calls": dict(sorted(calls.items())),
+        "groups": {name: digest(result) for name, result in sorted(results.items())},
+        "source_observations": results,
+    }
+
+
+if __name__ == "__main__":
+    import argparse
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", type=Path, required=True)
+    parser.add_argument("--original", type=Path, required=True)
+    parser.add_argument("--names-project", type=Path)
+    parser.add_argument("--report", type=Path, required=True)
+    args = parser.parse_args()
+    torch.set_num_threads(1)
+    report = compare_weight_loaders(args.project.resolve(), args.original.resolve(),
+                                    args.names_project.resolve() if args.names_project else None)
+    args.report.write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n")

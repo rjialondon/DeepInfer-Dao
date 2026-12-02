@@ -13,3 +13,4 @@ include deepinfer/worker/model_runner.dao deepinfer/worker/_model_runner_driver.
 include deepinfer/model_executor/models/deepseek.dao deepinfer/model_executor/models/_deepseek_driver.dao
 include deepinfer/model_executor/models/decoder_layer.dao deepinfer/model_executor/models/_decoder_layer_driver.dao
 include deepinfer/model_executor/models/v4_modules/yoco.dao deepinfer/model_executor/models/v4_modules/_yoco_driver.dao
+include deepinfer/hugging_face/weights.dao deepinfer/hugging_face/names.dao

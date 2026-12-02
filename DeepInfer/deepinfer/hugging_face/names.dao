@@ -1,0 +1,432 @@
+震 篇首 展
+# 将 Hugging Face 权重名映射到内部参数名。嵌入在模块 0，主干层 L 在 L+1，
+# 输出头在 n_layer+1，MTP 层 i 在 n_layer+2+i，其主干参数位于 block 下。
+# MTP 的共享嵌入和输出头由 loading.cover_tied_parameters 补全。
+# 共享专家 w1 与 w3 映射到同一 linear1 名称，两片权重由 weights.py 拼接。
+
+# 索引和分片头按键查询，集合及序列可用键列表示。
+益 "_hf_contains" "available" "name" {
+    召 "kind" 【风地观卦】 型 available
+    艮 kind == "籍" {
+        召 "果" 【巽为风卦】 有名 available name
+    } 不然 {
+        艮 kind == "串" {
+            召 "果" 【地天泰卦】 含 available name
+        } 不然 {
+            召 "果" 【风雷益卦】 含 available name
+        }
+    }
+}
+
+益 "resolve_hf_name" "name" "available" {
+    乾 "alternate" name
+    召 _hf_contains available name = "found"
+    艮 found == 0 {
+        召 "prefix" 【离为火卦】 截 name 0 6
+        艮 prefix == "model." {
+            召 "alternate" 【离为火卦】 截 name 6
+        } 不然 {
+            召 "alternate" 【离为火卦】 拼 "model." name
+        }
+        召 _hf_contains available alternate = "found"
+    }
+
+    # 按原名取解析结果。两种写法均缺时，由名取产生调用方可捕获的缺键错误。
+    坎籍 "resolved"
+    艮 found == 1 {
+        坎籍 "resolved" name alternate
+    }
+    召 "果" 【巽为风卦】 名取 resolved name
+}
+
+# 先按表序选中一种 HF 片段，替换其所有出现，再展开最前面的命名空间。
+# 命中时返回名称串，未命中时以空列表示 Python 的 None。
+益 "_vision_to_model" "hf_name" {
+    小畜 "norm" "vision.fc_norm." "vision.norm."
+    小畜 "qkv" ".attn.qkv." ".attn.wqkv."
+    小畜 "proj" ".attn.proj." ".attn.wo."
+    小畜 "linear1" ".mlp.linear1." ".mlp.w1."
+    小畜 "linear2" ".mlp.linear2." ".mlp.w2."
+    小畜 "layer0" "aligner.layers.0." "aligner.w1."
+    小畜 "layer2" "aligner.layers.2." "aligner.w2."
+    小畜 "_VISION_RENAME" norm qkv proj linear1 linear2 layer0 layer2
+    乾 "name" hf_name
+    巽 _VISION_RENAME "pair" {
+        召 "hf_form" 【巽为风卦】 项 pair 1
+        召 "found" 【地天泰卦】 含 name hf_form
+        艮 found == 1 {
+            召 "model_form" 【巽为风卦】 项 pair 0
+            召 "name" 【地天泰卦】 换 name hf_form model_form
+            破
+        }
+    }
+
+    小畜 "vision" "vision_pipeline.aligner.visual_encoder." "vision."
+    小畜 "aligner" "vision_pipeline.aligner.aligner." "aligner."
+    小畜 "_VISION_PREFIX" vision aligner
+    小畜 "果"
+    巽 _VISION_PREFIX "pair" {
+        召 "hf_prefix" 【巽为风卦】 项 pair 1
+        召 "length" 【离为火卦】 字元数 hf_prefix
+        召 "head" 【离为火卦】 截 name 0 length
+        艮 head == hf_prefix {
+            召 "model_prefix" 【巽为风卦】 项 pair 0
+            召 "suffix" 【离为火卦】 截 name length
+            召 "果" 【离为火卦】 拼 model_prefix suffix
+            破
+        }
+    }
+}
+
+# Python 参照环境的 Unicode 16.0 Nd 数字，按码点排列，每十字一组。
+益 "_hf_decimal" "text" {
+    乾 "果" ""
+    召 "length" 【离为火卦】 字元数 text
+    艮 length <= 4300 {
+        乾 "digits" "0123456789٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹߀߁߂߃߄߅߆߇߈߉०१२३४५६७८९০১২৩৪৫৬৭৮৯੦੧੨੩੪੫੬੭੮੯૦૧૨૩૪૫૬૭૮૯୦୧୨୩୪୫୬୭୮୯௦௧௨௩௪௫௬௭௮௯౦౧౨౩౪౫౬౭౮౯೦೧೨೩೪೫೬೭೮೯൦൧൨൩൪൫൬൭൮൯෦෧෨෩෪෫෬෭෮෯๐๑๒๓๔๕๖๗๘๙໐໑໒໓໔໕໖໗໘໙༠༡༢༣༤༥༦༧༨༩၀၁၂၃၄၅၆၇၈၉႐႑႒႓႔႕႖႗႘႙០១២៣៤៥៦៧៨៩᠐᠑᠒᠓᠔᠕᠖᠗᠘᠙᥆᥇᥈᥉᥊᥋᥌᥍᥎᥏᧐᧑᧒᧓᧔᧕᧖᧗᧘᧙᪀᪁᪂᪃᪄᪅᪆᪇᪈᪉᪐᪑᪒᪓᪔᪕᪖᪗᪘᪙᭐᭑᭒᭓᭔᭕᭖᭗᭘᭙᮰᮱᮲᮳᮴᮵᮶᮷᮸᮹᱀᱁᱂᱃᱄᱅᱆᱇᱈᱉᱐᱑᱒᱓᱔᱕᱖᱗᱘᱙꘠꘡꘢꘣꘤꘥꘦꘧꘨꘩꣐꣑꣒꣓꣔꣕꣖꣗꣘꣙꤀꤁꤂꤃꤄꤅꤆꤇꤈꤉꧐꧑꧒꧓꧔꧕꧖꧗꧘꧙꧰꧱꧲꧳꧴꧵꧶꧷꧸꧹꩐꩑꩒꩓꩔꩕꩖꩗꩘꩙꯰꯱꯲꯳꯴꯵꯶꯷꯸꯹０１２３４５６７８９𐒠𐒡𐒢𐒣𐒤𐒥𐒦𐒧𐒨𐒩𐴰𐴱𐴲𐴳𐴴𐴵𐴶𐴷𐴸𐴹𐵀𐵁𐵂𐵃𐵄𐵅𐵆𐵇𐵈𐵉𑁦𑁧𑁨𑁩𑁪𑁫𑁬𑁭𑁮𑁯𑃰𑃱𑃲𑃳𑃴𑃵𑃶𑃷𑃸𑃹𑄶𑄷𑄸𑄹𑄺𑄻𑄼𑄽𑄾𑄿𑇐𑇑𑇒𑇓𑇔𑇕𑇖𑇗𑇘𑇙𑋰𑋱𑋲𑋳𑋴𑋵𑋶𑋷𑋸𑋹𑑐𑑑𑑒𑑓𑑔𑑕𑑖𑑗𑑘𑑙𑓐𑓑𑓒𑓓𑓔𑓕𑓖𑓗𑓘𑓙𑙐𑙑𑙒𑙓𑙔𑙕𑙖𑙗𑙘𑙙𑛀𑛁𑛂𑛃𑛄𑛅𑛆𑛇𑛈𑛉𑛐𑛑𑛒𑛓𑛔𑛕𑛖𑛗𑛘𑛙𑛚𑛛𑛜𑛝𑛞𑛟𑛠𑛡𑛢𑛣𑜰𑜱𑜲𑜳𑜴𑜵𑜶𑜷𑜸𑜹𑣠𑣡𑣢𑣣𑣤𑣥𑣦𑣧𑣨𑣩𑥐𑥑𑥒𑥓𑥔𑥕𑥖𑥗𑥘𑥙𑯰𑯱𑯲𑯳𑯴𑯵𑯶𑯷𑯸𑯹𑱐𑱑𑱒𑱓𑱔𑱕𑱖𑱗𑱘𑱙𑵐𑵑𑵒𑵓𑵔𑵕𑵖𑵗𑵘𑵙𑶠𑶡𑶢𑶣𑶤𑶥𑶦𑶧𑶨𑶩𑽐𑽑𑽒𑽓𑽔𑽕𑽖𑽗𑽘𑽙𖄰𖄱𖄲𖄳𖄴𖄵𖄶𖄷𖄸𖄹𖩠𖩡𖩢𖩣𖩤𖩥𖩦𖩧𖩨𖩩𖫀𖫁𖫂𖫃𖫄𖫅𖫆𖫇𖫈𖫉𖭐𖭑𖭒𖭓𖭔𖭕𖭖𖭗𖭘𖭙𖵰𖵱𖵲𖵳𖵴𖵵𖵶𖵷𖵸𖵹𜳰𜳱𜳲𜳳𜳴𜳵𜳶𜳷𜳸𜳹𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗𝟘𝟙𝟚𝟛𝟜𝟝𝟞𝟟𝟠𝟡𝟢𝟣𝟤𝟥𝟦𝟧𝟨𝟩𝟪𝟫𝟬𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿𞅀𞅁𞅂𞅃𞅄𞅅𞅆𞅇𞅈𞅉𞋰𞋱𞋲𞋳𞋴𞋵𞋶𞋷𞋸𞋹𞓰𞓱𞓲𞓳𞓴𞓵𞓶𞓷𞓸𞓹𞗱𞗲𞗳𞗴𞗵𞗶𞗷𞗸𞗹𞗺𞥐𞥑𞥒𞥓𞥔𞥕𞥖𞥗𞥘𞥙🯰🯱🯲🯳🯴🯵🯶🯷🯸🯹"
+        巽 text "char" {
+            召 "digit" 【离为火卦】 所在 digits char 备 -1
+            艮 digit == -1 {
+                乾 "果" ""
+                破
+            }
+            震 "digit" % 10
+            艮 果 == "0" {
+                乾 "果" ""
+            }
+            召 "果" 【离为火卦】 拼 果 digit
+        }
+    }
+}
+
+# left 为非负十进文，right 为有符号十进文；两者已去前导零。
+益 "_hf_add_decimal" "left" "right" {
+    召 "sign" 【离为火卦】 截 right 0 1
+    乾 "subtract" 0
+    乾 "negative" 0
+    艮 sign == "-" {
+        乾 "subtract" 1
+        召 "right" 【离为火卦】 截 right 1
+    }
+    召 "left_len" 【离为火卦】 字节数 left
+    召 "right_len" 【离为火卦】 字节数 right
+    艮 subtract == 1 {
+        艮 left_len < right_len {
+            乾 "negative" 1
+        }
+        艮 left_len == right_len {
+            乾 "index" 0
+            复 left_len {
+                召 "a" 【离为火卦】 截字节 left index 1
+                召 "b" 【离为火卦】 截字节 right index 1
+                艮 a != b {
+                    召 "a" 【山雷颐卦】 串转整 a
+                    召 "b" 【山雷颐卦】 串转整 b
+                    艮 a < b {
+                        乾 "negative" 1
+                    }
+                    破
+                }
+                震 "index" + 1
+            }
+        }
+        艮 negative == 1 {
+            乾 "saved" left
+            乾 "left" right
+            乾 "right" saved
+            乾 "saved_len" left_len
+            乾 "left_len" right_len
+            乾 "right_len" saved_len
+        }
+    }
+
+    乾 "width" left_len
+    艮 width < right_len {
+        乾 "width" right_len
+    }
+    乾 "carry" 0
+    乾 "total" ""
+    复 width {
+        震 "left_len" - 1
+        震 "right_len" - 1
+        乾 "digit" carry
+        乾 "carry" 0
+        艮 left_len >= 0 {
+            召 "a" 【离为火卦】 截字节 left left_len 1
+            召 "a" 【山雷颐卦】 串转整 a
+            震 "digit" + a
+        }
+        艮 right_len >= 0 {
+            召 "b" 【离为火卦】 截字节 right right_len 1
+            召 "b" 【山雷颐卦】 串转整 b
+            艮 subtract == 1 {
+                震 "digit" - b
+            } 不然 {
+                震 "digit" + b
+            }
+        }
+        艮 digit >= 10 {
+            震 "digit" - 10
+            乾 "carry" 1
+        }
+        艮 digit < 0 {
+            震 "digit" + 10
+            乾 "carry" -1
+        }
+        召 "total" 【离为火卦】 拼 digit total
+    }
+    艮 carry == 1 {
+        召 "total" 【离为火卦】 拼 "1" total
+    }
+    乾 "start" 0
+    巽 total "char" {
+        艮 char != "0" {
+            破
+        }
+        震 "start" + 1
+    }
+    召 "果" 【离为火卦】 截字节 total start
+    艮 果 == "" {
+        乾 "果" "0"
+    } 不然 {
+        艮 negative == 1 {
+            召 "果" 【离为火卦】 拼 "-" 果
+        }
+    }
+}
+
+# Python 格式化模块号时才检查输出位数。MTP 的共享副本可直接跳过。
+益 "_hf_name_with_id" "module_id" "suffix" {
+    召 "width" 【离为火卦】 字节数 module_id
+    召 "sign" 【离为火卦】 截 module_id 0 1
+    艮 sign == "-" {
+        震 "width" - 1
+    }
+    讼 width <= 4300
+    召 "果" 【离为火卦】 拼 "module.module." module_id "." suffix
+}
+
+# layers.L -> module.module.(L+1).；mtp.i -> module.module.(n_layer+2+i).block.
+# n_layer 为整；超出炉内整宽的 Python int 由调用方传入规范有符号十进文。
+益 "hf_layer_module_prefix" "hf_prefix" "n_layer" {
+    乾 "digits" ""
+    乾 "is_mtp" 0
+    召 "head" 【离为火卦】 截 hf_prefix 0 7
+    艮 head == "layers." {
+        召 "digits" 【离为火卦】 截 hf_prefix 7
+    } 不然 {
+        召 "head" 【离为火卦】 截 hf_prefix 0 4
+        艮 head == "mtp." {
+            乾 "is_mtp" 1
+            召 "digits" 【离为火卦】 截 hf_prefix 4
+        }
+    }
+
+    召 _hf_decimal digits = "index"
+    讼 index != ""
+    乾 "suffix" ""
+    艮 is_mtp == 1 {
+        召 "offset" 【山雷颐卦】 整转串 n_layer
+        召 _hf_add_decimal index "2" = "base"
+        召 _hf_add_decimal base offset = "module_id"
+        乾 "suffix" "block."
+    } 不然 {
+        召 _hf_add_decimal index "1" = "module_id"
+    }
+
+    召 _hf_name_with_id module_id suffix = "果"
+}
+# 这些表沿用原件键值，未登记的层内后缀保留原名。
+益 "_hf_model_suffix" "suffix" {
+    坎籍 "_HF_TO_MODEL_SUFFIX"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "hc_attn_base" "hc_attn"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "hc_ffn_base" "hc_ffn"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "hc_attn_fn" "hc_attn_fn"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "hc_attn_scale" "hc_attn_scale"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "hc_ffn_fn" "hc_ffn_fn"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "hc_ffn_scale" "hc_ffn_scale"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.attn_sink" "self_attn.attn_sink_params"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.wq_a.weight" "self_attn.Wq.A.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.wq_b.weight" "self_attn.Wq.B.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.q_norm.weight" "self_attn.Wq.norm.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.wkv.weight" "self_attn.Wkv.A.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.kv_norm.weight" "self_attn.Wkv.norm.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.wo_a.weight" "self_attn.Wv.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.wo_b.weight" "self_attn.out_proj.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.compressor.wkv.weight" "self_attn.PackedWkv.A.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.compressor.wgate.weight" "self_attn.PackedWkv.Gate.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.compressor.norm.weight" "self_attn.PackedWkv.norm.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.indexer.wq_b.weight" "self_attn.index_attn.q_B.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.indexer.wk.weight" "self_attn.index_attn.k_proj.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.indexer.k_norm.weight" "self_attn.index_attn.k_norm.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn.indexer.weights_proj.weight" "self_attn.index_attn.weights_proj.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "attn_norm.weight" "norm1.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "ffn_norm.weight" "norm2.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "ffn.gate.weight" "experts.gate.Wgate.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "ffn.gate.bias" "experts.gate.e_score_correction_bias"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "ffn.gate.bias_vl" "experts.gate.e_score_correction_bias_vl"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "ffn.shared_experts.w1.weight" "experts.shared_experts.0.linear1.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "ffn.shared_experts.w3.weight" "experts.shared_experts.0.linear1.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "ffn.shared_experts.w2.weight" "experts.shared_experts.0.linear2.weight"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "engram.q_weight" "engram_embedding.weight_hidden"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "engram.k_weight" "engram_embedding.weight_embed"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "engram.embed.weight" "engram_embedding.embedding.embedding"
+    坎籍 "_HF_TO_MODEL_SUFFIX" "engram.wkv.weight" "engram_embedding.fused_kv_projection.weight"
+    召 "果" 【巽为风卦】 名取 _HF_TO_MODEL_SUFFIX suffix 备 suffix
+}
+
+# 对应层与 MTP 正则的捕获组。$ 可以匹配最后一个 LF 之前的位置，后缀至少需要一个非 LF 字元。
+益 "_hf_indexed_name" "text" "is_mtp" "n_layer" {
+    小畜 "果"
+    复 1 {
+        召 "dot" 【离为火卦】 所在 text "." 备 -1
+        艮 dot <= 0 {
+            破
+        }
+        召 "digits" 【离为火卦】 截 text 0 dot
+        震 "dot" + 1
+        召 "suffix" 【离为火卦】 截 text dot
+        召 "newline" 【离为火卦】 所在 suffix "\u{a}" 备 -1
+        艮 newline >= 0 {
+            召 "last" 【离为火卦】 字元数 suffix
+            震 "last" - 1
+            艮 newline != last {
+                破
+            }
+            召 "suffix" 【离为火卦】 截 suffix 0 newline
+        }
+        艮 suffix == "" {
+            破
+        }
+
+        # 先匹配整段数字，再作 int 转换。极长但夹入非数字的前缀仍应返回未命中。
+        召 "digit_count" 【离为火卦】 字元数 digits
+        艮 digit_count > 4300 {
+            乾 "offset" 0
+            复 {
+                艮 offset >= digit_count {
+                    破
+                }
+                召 "part" 【离为火卦】 截 digits offset 4300
+                召 _hf_decimal part = "index"
+                艮 index == "" {
+                    破
+                }
+                震 "offset" + 4300
+            }
+            艮 offset < digit_count {
+                破
+            }
+            讼 digit_count <= 4300
+        }
+        召 _hf_decimal digits = "index"
+        艮 index == "" {
+            破
+        }
+        艮 is_mtp == 1 {
+            艮 suffix == "embed.weight" {
+                破
+            }
+            艮 suffix == "head.weight" {
+                破
+            }
+            召 "offset" 【山雷颐卦】 整转串 n_layer
+            召 _hf_add_decimal index "2" = "base"
+            召 _hf_add_decimal base offset = "module_id"
+            坎籍 "_HF_TO_MTP_EXTRA"
+            坎籍 "_HF_TO_MTP_EXTRA" "hc_head_base" "hc_head_layer"
+            坎籍 "_HF_TO_MTP_EXTRA" "hc_head_fn" "hc_head_layer_fn"
+            坎籍 "_HF_TO_MTP_EXTRA" "hc_head_scale" "hc_head_layer_scale"
+            坎籍 "_HF_TO_MTP_EXTRA" "norm.weight" "shared_head.norm.weight"
+            坎籍 "_HF_TO_MTP_EXTRA" "markov_head.embed.weight" "shared_head.markov_w1.weight"
+            坎籍 "_HF_TO_MTP_EXTRA" "markov_head.head.weight" "shared_head.markov_w2.weight"
+            坎籍 "_HF_TO_MTP_EXTRA" "confidence_head.proj.weight" "confidence_head.proj.weight"
+            坎籍 "_HF_TO_MTP_EXTRA" "main_proj.weight" "projection.weight"
+            坎籍 "_HF_TO_MTP_EXTRA" "main_norm.weight" "project_norm.weight"
+            召 "extra" 【巽为风卦】 名取 _HF_TO_MTP_EXTRA suffix 备 ""
+            艮 extra != "" {
+                乾 "suffix" extra
+            } 不然 {
+                召 _hf_model_suffix suffix = "suffix"
+                召 "suffix" 【离为火卦】 拼 "block." suffix
+            }
+        } 不然 {
+            召 _hf_add_decimal index "1" = "module_id"
+            召 _hf_model_suffix suffix = "suffix"
+        }
+        召 _hf_name_with_id module_id suffix = "果"
+    }
+}
+
+# 位置参数 n_layer 对应原件的同名关键字，None 对应空列。
+益 "hf_to_model" "hf_name" "n_layer" {
+    召 "prefix" 【离为火卦】 截 hf_name 0 6
+    艮 prefix == "model." {
+        召 "hf_name" 【离为火卦】 截 hf_name 6
+    }
+    召 _vision_to_model hf_name = "果"
+    复 1 {
+        召 "kind" 【风地观卦】 型 果
+        艮 kind == "串" {
+            破
+        }
+        坎籍 "_HF_TO_EMBED_SUFFIX"
+        坎籍 "_HF_TO_EMBED_SUFFIX" "embed.weight" "emb.tok_emb.weight"
+        坎籍 "_HF_TO_EMBED_SUFFIX" "image_start" "params.image_start"
+        坎籍 "_HF_TO_EMBED_SUFFIX" "image_end" "params.image_end"
+        坎籍 "_HF_TO_EMBED_SUFFIX" "image_newline" "params.image_newline"
+        召 "suffix" 【巽为风卦】 名取 _HF_TO_EMBED_SUFFIX hf_name 备 ""
+        艮 suffix != "" {
+            召 "果" 【离为火卦】 拼 "module.module.0." suffix
+            破
+        }
+        坎籍 "_HF_TO_HEAD_SUFFIX"
+        坎籍 "_HF_TO_HEAD_SUFFIX" "head.weight" "shared_head.head.weight"
+        坎籍 "_HF_TO_HEAD_SUFFIX" "norm.weight" "shared_head.norm.weight"
+        坎籍 "_HF_TO_HEAD_SUFFIX" "hc_head_base" "hc_head_layer"
+        坎籍 "_HF_TO_HEAD_SUFFIX" "hc_head_fn" "hc_head_layer_fn"
+        坎籍 "_HF_TO_HEAD_SUFFIX" "hc_head_scale" "hc_head_layer_scale"
+        召 "suffix" 【巽为风卦】 名取 _HF_TO_HEAD_SUFFIX hf_name 备 ""
+        艮 suffix != "" {
+            召 "offset" 【山雷颐卦】 整转串 n_layer
+            召 _hf_add_decimal "1" offset = "module_id"
+            召 _hf_name_with_id module_id suffix = "果"
+            破
+        }
+        召 "prefix" 【离为火卦】 截 hf_name 0 7
+        艮 prefix == "layers." {
+            召 "text" 【离为火卦】 截 hf_name 7
+            召 _hf_indexed_name text 0 n_layer = "果"
+            破
+        }
+        召 "prefix" 【离为火卦】 截 hf_name 0 4
+        艮 prefix == "mtp." {
+            召 "text" 【离为火卦】 截 hf_name 4
+            召 _hf_indexed_name text 1 n_layer = "果"
+        }
+    }
+}
+
+# py2dao: begin scale_name
+益 "scale_name" "hf_name" {
+    益 "_py2dao_suffix_cut" "text" "affix" {
+        乾 "果" -1
+        召 "length" 【离为火卦】 字元数 affix
+        召 "start" 【离为火卦】 字元数 text
+        震 "start" - length
+        艮 start >= 0 {
+            召 "tail" 【离为火卦】 截 text start
+            艮 tail == affix {
+                乾 "果" start
+            }
+        }
+    }
+    召 _py2dao_suffix_cut hf_name ".weight" = "_py2dao_1"
+    乾 "_py2dao_0" hf_name
+    艮 _py2dao_1 >= 0 {
+        召 "_py2dao_0" 【离为火卦】 截 hf_name 0 _py2dao_1
+    }
+    召 "果" 【离为火卦】 拼 _py2dao_0 ".scale"
+}
+# py2dao: end scale_name
+艮 篇终

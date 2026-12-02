@@ -43,6 +43,8 @@ DEEPSEEK_DIR = Path(*DEEPSEEK_PACKAGE.split("."))
 DEEPSEEK_FILES = ("deepseek.py", "_deepseek_runtime.py", "_deepseek_driver.dao", "deepseek.dao")
 DECODER_FILES = ("decoder_layer.py", "_decoder_layer_runtime.py", "_decoder_layer_driver.dao", "decoder_layer.dao")
 RESOURCE_PACKAGES = {
+    "deepinfer.hugging_face": ("weights.py", "weights.dao", "names.dao", "_weights_runtime.py",
+                              "_weights_reader.py", "_weights_experts.py", "_weights_engram.py"),
     DEEPSEEK_PACKAGE: (*DEEPSEEK_FILES, *DECODER_FILES),
     ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES), LAYER_PACKAGE: SAMPLING_FILES,
     DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES),

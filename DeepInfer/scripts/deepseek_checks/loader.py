@@ -16,6 +16,7 @@ PACKAGE = "deepinfer.model_executor.models"
 PRODUCT = ("deepseek.py", "deepseek.dao", "_deepseek_runtime.py", "_deepseek_driver.dao")
 SHARED = (Path("deepinfer/worker/_model_runner_runtime.py"), Path("deepinfer/worker/_worker_runtime.py"),
           REL/"mtp/_dflash_runtime.py", REL/"v4_modules/_attn_runtime.py")
+HF_WEIGHTS = Path("deepinfer/hugging_face/weights.py")
 SUPPORT = (
     "deepinfer/model_executor/model_loader.py", str(REL/"__init__.py"), str(REL/"deepseek_vl.py"),
     "deepinfer/model_executor/parallel_utils/userbuffer.py", "deepinfer/model_executor/layers/tilelang_ops/common.py",
@@ -28,7 +29,7 @@ EXTERNAL = {"deep_ep", "deep_gemm", "tile_kernels", "deep_select"}
 
 @contextmanager
 def loaded(project, original, *, model_project=None, execution_project=None, sampling_project=None,
-           decoder_project=None, dflash_project=None, target_project=None, yoco_project=None, native=None):
+           decoder_project=None, dflash_project=None, target_project=None, yoco_project=None, weights_project=None, native=None):
     import torch
 
     project, original = Path(project).resolve(), Path(original).resolve()
@@ -40,7 +41,8 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
     decoder_root = Path(decoder_project or original).resolve()
     variants = {REL / "deepseek.py": model, draft_loader.REL / "dflash.py": draft_root,
                 sampling_loader.REL / "target_sampling.py": target_root,
-                REL / "decoder_layer.py": decoder_root, Path(draft_cache.YOCO): Path(yoco_project or original).resolve()}
+                REL / "decoder_layer.py": decoder_root, Path(draft_cache.YOCO): Path(yoco_project or original).resolve(),
+                HF_WEIGHTS: Path(weights_project or original).resolve()}
     paths = sorted({*SUPPORT, *draft_loader.SUPPORT, *sampling_loader.SUPPORT})
     module_name = runner_loader.module_name
     names = {module_name(p) for p in [*paths, *variants]}
@@ -115,15 +117,25 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
             ver_src = sampling_loader.definition(original/sampling_loader.VERIFICATION,"VerificationResult")
             exec("from __future__ import annotations\nfrom dataclasses import dataclass\nimport torch\n"+ver_src, vars(ver))
             # Import the selected decoder and its relative runtime before either caller binds its classes.
-            # Isolated component checks keep the original YOCO dependency. Load it before
-            # either model imports its functions, without changing where sibling modules resolve.
-            yoco_name = module_name(draft_cache.YOCO)
-            yoco_path = variants[Path(draft_cache.YOCO)] / draft_cache.YOCO
-            yoco_spec = importlib.util.spec_from_file_location(yoco_name, yoco_path)
-            yoco = importlib.util.module_from_spec(yoco_spec)
-            sys.modules[yoco_name] = yoco
-            setattr(namespace(yoco.__package__), "yoco", yoco)
-            yoco_spec.loader.exec_module(yoco)
+            # Bind each controlled dependency before its callers import functions or classes from it.
+            def load_dependency(relative):
+                name = module_name(relative)
+                package_name, _, member = name.rpartition(".")
+                package = importlib.import_module(package_name)
+                spec = importlib.util.spec_from_file_location(name, variants[relative] / relative)
+                mod = importlib.util.module_from_spec(spec)
+                sys.modules[name] = mod
+                setattr(package, member, mod)
+                # Resolve adjacent Python runtime files from the same selected installation.
+                original_paths = package.__path__
+                try:
+                    package.__path__ = [str(variants[relative] / relative.parent), *original_paths]
+                    spec.loader.exec_module(mod)
+                finally:
+                    package.__path__ = original_paths
+
+            load_dependency(Path(draft_cache.YOCO))
+            load_dependency(HF_WEIGHTS)
             registry_module = namespace(registry)
             model_paths = registry_module.__path__
             try:
