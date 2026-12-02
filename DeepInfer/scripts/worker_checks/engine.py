@@ -194,7 +194,7 @@ def scenario(api,rank=0,world=1,zos=True,tail=False,queue=None):
         def start(self):
             ctor.append(self.args[6])
     ns.update(SpawnProcessWithCrashHeader=Launch,_spawn_worker=None)
-    definitions(src,RUNNER,"ModelRunner",["post_process","_placeholder_seq_metadata"],ns)
+    definitions(api._sealed_root,RUNNER,"ModelRunner",["post_process","_placeholder_seq_metadata"],ns)
     Runner.post_process=ns["post_process"]
     Runner._placeholder_seq_metadata=ns["_placeholder_seq_metadata"]
     runner.vocab_size=64

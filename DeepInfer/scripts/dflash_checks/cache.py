@@ -206,8 +206,8 @@ def runner_pool(api):
     flags = NS(DEEPINFER_USE_NEXTN_DECODE=2, DEEPINFER_ENFORCE_EAGER=True,
                DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE="off")
     env = dict(torch=torch, envs=flags, EngineType=api.EngineType, get_kvstore_swa_block_size=lambda cfg: 8)
-    init = sealed_def(api._project_root, RUNNER, "__init__", env, "ModelRunner")
-    load = sealed_def(api._project_root, RUNNER, "load_model", env, "ModelRunner")
+    init = sealed_def(api._sealed_root, RUNNER, "__init__", env, "ModelRunner")
+    load = sealed_def(api._sealed_root, RUNNER, "load_model", env, "ModelRunner")
     model_cfg = NS(get_vocab_size=lambda:16, runtime_max_model_len=513)
     cases = {}
     with api._cpu_storage(), patch.object(api.envs, "DEEPINFER_USE_NEXTN_DECODE", 2):

@@ -9,3 +9,4 @@ include deepinfer/model_executor/models/v4_modules/mlp.dao deepinfer/model_execu
 include deepinfer/model_executor/layers/target_sampling.dao deepinfer/model_executor/layers/_target_sampling_driver.dao
 include deepinfer/model_executor/models/mtp/dflash.dao deepinfer/model_executor/models/mtp/_dflash_driver.dao
 include deepinfer/worker/worker.dao deepinfer/worker/_worker_driver.dao
+include deepinfer/worker/model_runner.dao deepinfer/worker/_model_runner_driver.dao

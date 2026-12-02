@@ -107,10 +107,10 @@ def one(api, native, dflash, zos, prompt_last):
                  DEEPINFER_ZERO_OVERHEAD_SCHEDULING=zos,DEEPINFER_YOCO_PREFILL_KEEP_TOKENS=0),
              YOCO_PREFILL_TRUNCATION_MODES={"off":int(native.YocoPrefillTruncationMode.OFF.value)},
              eplb=NS(current=lambda:None))
-    method(api._worker_root,RUNNER,"MainModelOutput",env)
+    method(sealed,RUNNER,"MainModelOutput",env)
     gather = method(sealed,FILES[2],"gather_input_ids_zos_ref",env)
     k_ref = method(sealed,FILES[3],"compute_seqlens_k_zos_ref",env)
-    functions = {name:method(api._worker_root,RUNNER,name,env,"ModelRunner") for name in (
+    functions = {name:method(sealed,RUNNER,name,env,"ModelRunner") for name in (
         "_prepare_input_tensors","_prepare_input","_prepare_input_driver","prepare_sampler_inputs",
         "execute_main_model","execute_sample","post_process")}
     env["prepare_sampler_inputs"] = lambda seqs,width,mode,keep,sched: native.prepare_sampler_inputs(

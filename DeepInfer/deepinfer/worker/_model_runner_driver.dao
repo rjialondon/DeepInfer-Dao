@@ -1,0 +1,130 @@
+震 卷首 展
+家人 "model_runner" "model_runner.dao"
+离 "ModelRunner____init__" model_runner "ModelRunner____init__"
+离 "ModelRunner__load_model" model_runner "ModelRunner__load_model"
+离 "ModelRunner__set_block_size" model_runner "ModelRunner__set_block_size"
+离 "ModelRunner___prepare_input_tensors" model_runner "ModelRunner___prepare_input_tensors"
+离 "ModelRunner___prepare_input" model_runner "ModelRunner___prepare_input"
+离 "ModelRunner___graph_input_metadata" model_runner "ModelRunner___graph_input_metadata"
+离 "ModelRunner___prepare_input_driver" model_runner "ModelRunner___prepare_input_driver"
+离 "ModelRunner___prepare_input_follower" model_runner "ModelRunner___prepare_input_follower"
+离 "ModelRunner__prepare_sampler_inputs" model_runner "ModelRunner__prepare_sampler_inputs"
+离 "ModelRunner__execute_model_profile_run" model_runner "ModelRunner__execute_model_profile_run"
+离 "ModelRunner__execute_main_model" model_runner "ModelRunner__execute_main_model"
+离 "ModelRunner__execute_sample" model_runner "ModelRunner__execute_sample"
+离 "ModelRunner__post_process" model_runner "ModelRunner__post_process"
+离 "ModelRunner___placeholder_seq_metadata" model_runner "ModelRunner___placeholder_seq_metadata"
+离 "ModelRunner___build_prompt_profile_seq_lens" model_runner "ModelRunner___build_prompt_profile_seq_lens"
+离 "ModelRunner__profile_run" model_runner "ModelRunner__profile_run"
+离 "ModelRunner__capture_model" model_runner "ModelRunner__capture_model"
+离 "ModelRunner__capture_target_sampling_model" model_runner "ModelRunner__capture_target_sampling_model"
+离 "ModelRunner__capture_dflash_model" model_runner "ModelRunner__capture_dflash_model"
+离 "ModelRunner__profile_decode_perf" model_runner "ModelRunner__profile_decode_perf"
+离 "ModelRunner__destroy_cuda_graphs" model_runner "ModelRunner__destroy_cuda_graphs"
+离 "ModelRunner___prepare_input_driver___genexpr_187_25" model_runner "ModelRunner___prepare_input_driver___genexpr_187_25"
+离 "ModelRunner___build_prompt_profile_seq_lens___genexpr_423_18" model_runner "ModelRunner___build_prompt_profile_seq_lens___genexpr_423_18"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "ModelRunner.__init__" {
+        召 ModelRunner____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.load_model" {
+        召 ModelRunner__load_model debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.set_block_size" {
+        召 ModelRunner__set_block_size debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner._prepare_input_tensors" {
+        召 ModelRunner___prepare_input_tensors debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner._prepare_input" {
+        召 ModelRunner___prepare_input debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner._graph_input_metadata" {
+        召 ModelRunner___graph_input_metadata debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner._prepare_input_driver" {
+        召 ModelRunner___prepare_input_driver debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner._prepare_input_follower" {
+        召 ModelRunner___prepare_input_follower debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.prepare_sampler_inputs" {
+        召 ModelRunner__prepare_sampler_inputs debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.execute_model_profile_run" {
+        召 ModelRunner__execute_model_profile_run debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.execute_main_model" {
+        召 ModelRunner__execute_main_model debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.execute_sample" {
+        召 ModelRunner__execute_sample debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.post_process" {
+        召 ModelRunner__post_process debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner._placeholder_seq_metadata" {
+        召 ModelRunner___placeholder_seq_metadata debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner._build_prompt_profile_seq_lens" {
+        召 ModelRunner___build_prompt_profile_seq_lens debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.profile_run" {
+        召 ModelRunner__profile_run debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.capture_model" {
+        召 ModelRunner__capture_model debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.capture_target_sampling_model" {
+        召 ModelRunner__capture_target_sampling_model debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.capture_dflash_model" {
+        召 ModelRunner__capture_dflash_model debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.profile_decode_perf" {
+        召 ModelRunner__profile_decode_perf debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner.destroy_cuda_graphs" {
+        召 ModelRunner__destroy_cuda_graphs debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner._prepare_input_driver._genexpr_187_25" {
+        召 ModelRunner___prepare_input_driver___genexpr_187_25 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ModelRunner._build_prompt_profile_seq_lens._genexpr_423_18" {
+        召 ModelRunner___build_prompt_profile_seq_lens___genexpr_423_18 debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

@@ -36,9 +36,10 @@ DFLASH_FILES = ("dflash.py", "_dflash_runtime.py", "_dflash_driver.dao", "dflash
 WORKER_PACKAGE = "deepinfer.worker"
 WORKER_DIR = Path(*WORKER_PACKAGE.split("."))
 WORKER_FILES = ("worker.py", "_worker_runtime.py", "_worker_driver.dao", "worker.dao")
+RUNNER_FILES = ("model_runner.py", "_model_runner_runtime.py", "_model_runner_driver.dao", "model_runner.dao")
 RESOURCE_PACKAGES = {
     ATTENTION_PACKAGE: MODEL_FILES, LAYER_PACKAGE: SAMPLING_FILES,
-    DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: WORKER_FILES,
+    DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES),
 }
 HEADERS = ("scheduler.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
 
@@ -104,7 +105,25 @@ def probe_attention_install(installed):
                 assert spec is not None and Path(spec.origin).resolve() == resource.resolve()
 
 
-def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None, sampling_original=None, dflash_original=None, worker_original=None):
+def verify_worker_components(evidence, label, relocated, resource_hashes, *, model_runner=False):
+    execution = evidence["execution"][label]
+    components = [("worker", WORKER_DIR, WORKER_FILES), ("dflash", DFLASH_DIR, DFLASH_FILES),
+                  ("target", LAYER_DIR, SAMPLING_FILES)]
+    if model_runner:
+        components.append(("model_runner", WORKER_DIR, RUNNER_FILES))
+    shared = ATTENTION_DIR / "_attn_runtime.py"
+    paths = {shared}
+    for role, directory, names in components:
+        for field, name in zip(("module_paths", "host_paths", "driver_paths"), names[:3], strict=True):
+            assert Path(execution[field][role]).resolve() == relocated / directory / name, (role, field)
+        assert Path(execution["shared_host_paths"][role]).resolve() == relocated / shared
+        assert execution["dao_calls"][role]
+        paths.update(directory / name for name in names)
+    assert evidence["runtime_sha256"] == {path.as_posix(): resource_hashes[path] for path in paths}
+
+
+def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None,
+          sampling_original=None, dflash_original=None, worker_original=None, runner_original=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -222,9 +241,11 @@ int main() {
         "target_sampling_files_sha256": {name: resource_hashes[LAYER_DIR / name] for name in SAMPLING_FILES},
         "dflash_files_sha256": {name: resource_hashes[DFLASH_DIR / name] for name in DFLASH_FILES},
         "worker_files_sha256": {name: resource_hashes[WORKER_DIR / name] for name in WORKER_FILES},
+        "model_runner_files_sha256": {name: resource_hashes[WORKER_DIR / name] for name in RUNNER_FILES},
     }
     attention_dir = relocated / ATTENTION_DIR
-    if attention_original or index_original or mlp_original or sampling_original or dflash_original or worker_original:
+    if any((attention_original, index_original, mlp_original, sampling_original,
+            dflash_original, worker_original, runner_original)):
         run(*python, this, "probe-attention", relocated, cwd=tmp, env=env)
     if attention_original:
         report = tmp / "installed-attention.json"
@@ -331,22 +352,22 @@ int main() {
         run(*python, root / "scripts/check_worker.py", "--project", relocated, "--original", worker_original,
             "--native-source", tmp / "retired-sdist", "--report", report, cwd=tmp, env=env)
         evidence = json.loads(report.read_bytes())
-        execution = evidence["execution"]["worker=dao/sampling=dao"]
-        components = (("worker", WORKER_DIR, WORKER_FILES), ("dflash", DFLASH_DIR, DFLASH_FILES),
-                      ("target", LAYER_DIR, SAMPLING_FILES))
-        for role, directory, names in components:
-            for field, name in zip(("module_paths", "host_paths", "driver_paths"), names[:3], strict=True):
-                expected_path = relocated / directory / name
-                assert Path(execution[field][role]).resolve() == expected_path, (role, field)
-            assert Path(execution["shared_host_paths"][role]).resolve() == attention_dir / "_attn_runtime.py"
-            assert execution["dao_calls"][role]
-        expected_paths = {directory / name for _, directory, names in components for name in names}
-        expected_paths.add(ATTENTION_DIR / "_attn_runtime.py")
-        assert evidence["runtime_sha256"] == {path.as_posix(): resource_hashes[path] for path in expected_paths}
+        verify_worker_components(evidence, "worker=dao/sampling=dao", relocated, resource_hashes)
         assert Path(evidence["native"]["ring_source"]).resolve() == tmp / "retired-sdist"
         assert Path(evidence["native"]["zos_source"]).resolve() == worker_original
         assert evidence["verification_ok"]
         result["installed_worker"] = evidence
+    if runner_original:
+        report = tmp / "installed-model-runner.json"
+        run(*python, root / "scripts/check_model_runner.py", "--project", relocated, "--original", runner_original,
+            "--native-source", tmp / "retired-sdist", "--report", report, cwd=tmp, env=env)
+        evidence = json.loads(report.read_bytes())
+        verify_worker_components(evidence, "worker=dao/model_runner=dao/sampling=dao", relocated, resource_hashes,
+                                 model_runner=True)
+        assert Path(evidence["native"]["native_source"]).resolve() == tmp / "retired-sdist"
+        assert Path(evidence["native"]["original"]).resolve() == runner_original
+        assert evidence["verification_ok"]
+        result["installed_model_runner"] = evidence
     return result
 
 
@@ -369,6 +390,7 @@ if __name__ == "__main__":
         parser.add_argument("--sampling-original", type=Path, help="run target sampling from the relocated wheel against the original DeepInfer tree")
         parser.add_argument("--dflash-original", type=Path, help="run the relocated DFlash draft model against the original DeepInfer tree")
         parser.add_argument("--worker-original", type=Path, help="run the relocated Worker against the original DeepInfer tree")
+        parser.add_argument("--runner-original", type=Path, help="run the relocated ModelRunner against the original DeepInfer tree")
         parser.add_argument("--report", type=Path, help="write the packaging observations to a JSON file")
         args = parser.parse_args()
         if bool(args.index_original) != bool(args.index_previous):
@@ -384,7 +406,8 @@ if __name__ == "__main__":
                            args.mlp_previous.resolve() if args.mlp_previous else None,
                            args.sampling_original.resolve() if args.sampling_original else None,
                            args.dflash_original.resolve() if args.dflash_original else None,
-                           args.worker_original.resolve() if args.worker_original else None)
+                           args.worker_original.resolve() if args.worker_original else None,
+                           args.runner_original.resolve() if args.runner_original else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))

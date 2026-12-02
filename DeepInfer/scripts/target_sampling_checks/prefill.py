@@ -265,7 +265,7 @@ def run(api):
         post_env={"torch":torch,"update_prompt_logprobs":native.update_prompt_logprobs,
                   "cuda_timer":NS(flush_out=lambda **kw:events.append("flush")),
                   "envs":NS(DEEPINFER_ZERO_OVERHEAD_SCHEDULING=False)}
-        post=definition(root,WORKER,"post_process",post_env,"ModelRunner")
+        post=definition(api._sealed_root,WORKER,"post_process",post_env,"ModelRunner")
         h,e=tensors()
         for force,mode,constrained,nextn in ((0,"with",True,2),(4,"with",True,0),(0,"with",False,0),
                                              (0,"absent",True,0),(4,"empty",True,2)):

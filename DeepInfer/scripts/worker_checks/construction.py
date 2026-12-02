@@ -85,7 +85,7 @@ def selected_runner(api,space):
     read(root,GRAPH,"build_graph_batch_sizes",space)
     for cls,path in (("CudaGraphRunner",GRAPH),("TargetSamplingCudaGraphRunner",TARGET_GRAPH),("DFlashCudaGraphRunner",DRAFT_GRAPH)):
         space[cls]=type(cls,(),{"__init__":read(root,path,"__init__",space,cls)})
-    return type("ModelRunner",(),{"__init__":read(root,RUNNER,"__init__",space,"ModelRunner")})
+    return type("ModelRunner",(),{"__init__":read(api._sealed_root,RUNNER,"__init__",space,"ModelRunner")})
 
 
 def install_constructor(api,st,j,flags,remote=False):
@@ -280,8 +280,8 @@ def steps(api,*,zos,driver=True,graph=4):
     def prompt_logprobs(seqs,values):
         j.hit("prompt",seqs[0].number)
         return values
-    real_post=read(api._worker_root,RUNNER,"post_process",dict(torch=torch,envs=flags,cuda_timer=timer,update_prompt_logprobs=prompt_logprobs),"ModelRunner")
-    output=read(api._worker_root,RUNNER,"MainModelOutput",dict(dataclass=dataclass,__name__=api.__name__))
+    real_post=read(api._sealed_root,RUNNER,"post_process",dict(torch=torch,envs=flags,cuda_timer=timer,update_prompt_logprobs=prompt_logprobs),"ModelRunner")
+    output=read(api._sealed_root,RUNNER,"MainModelOutput",dict(dataclass=dataclass,__name__=api.__name__))
     class Event:
         def __init__(self,*,enable_timing=True):
             assert enable_timing

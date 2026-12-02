@@ -132,7 +132,7 @@ def exercise(api, native):
     define=rounds.definitions
     for rel,names in ((rounds.PREPARE,["prepare_verification_input_ref"]),(rounds.MASK,["apply_token_bitmask_ref"])):
         define(api._sealed_root,rel,names,env)
-    define(api._project_root,rounds.POST,["prepare_sampler_inputs"],env,cls="ModelRunner")
+    define(api._sealed_root,rounds.POST,["prepare_sampler_inputs"],env,cls="ModelRunner")
     prepare_method=env["prepare_sampler_inputs"]
     env["prepare_sampler_inputs"]=native.prepare
     records={}

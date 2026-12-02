@@ -202,7 +202,7 @@ def scenario(api, ref, *, graph=False, rank=0, world=1, second_round_golden=-1):
              any(isinstance(k,ast.Name) and k.id=="_CP_BROADCAST_MAX_BUFFER_BYTES" for k in n.targets))
     exec(compile(ast.unparse(cap),COMM,"exec"),env)
     definitions(original,COMM,["cp_broadcast_multi_tensor"],env)
-    definitions(original,POST,["post_process"],env,cls="ModelRunner")
+    definitions(api._sealed_root,POST,["post_process"],env,cls="ModelRunner")
     gm=api._graph
     pm=sys.modules[api.MTPInfoPool.__module__]
     records=[]

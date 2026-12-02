@@ -54,7 +54,7 @@ def check_inputs(project, original, ring_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"Original source manifest differs from {BASELINE}")
-    replaced = set(map(str, MODULES.values()))
+    replaced = {*map(str, MODULES.values()), feedback.RUNNER}
     for name, expected in sources.items():
         # Native ZOS fixtures use the original scheduling ABI, also for the installed-wheel run.
         if name.startswith("csrc/"):
@@ -93,7 +93,9 @@ def starts_report(counts):
 
 
 class Calls:
-    def __init__(self, worker_root, sampling_root):
+    modules = MODULES
+
+    def __init__(self, worker_root, sampling_root, original):
         self.roots = {"worker": worker_root, "dflash": sampling_root, "target": sampling_root}
         self.expected = {role: str(self.roots[role] / rel) for role, rel in MODULES.items()}
         self.by_file = {path: role for role, path in self.expected.items()}
@@ -107,7 +109,7 @@ class Calls:
         for root, relative, names in (
             (worker_root, engine.ENGINE, ("step", "_run_workers", "flush_inflight_reqs")),
             (worker_root, engine.OFFLINE, ("_run_engine",)),
-            (worker_root, feedback.RUNNER, ("execute_main_model", "execute_sample", "post_process")),
+            (original, feedback.RUNNER, ("execute_main_model", "execute_sample", "post_process")),
             (worker_root, feedback.CAUSAL, ("forward", "sample")),
             (sampling_root, target_rounds.LAYERS + "sampler.py", ("forward",)),
         ):
@@ -143,7 +145,7 @@ class Calls:
         self.dispatches[role][frame.f_locals["name"]] += 1
         if self.paths["host_paths"][role] is not None:
             return
-        rel = MODULES[role]
+        rel = self.modules[role]
         root = self.roots[role]
         runtime = self.hosts.get(role) or sys.modules[namespace["__package__"] + "._" + rel.stem + "_runtime"]
         if runtime.invoke is not namespace["_dao_invoke"]:
@@ -182,7 +184,7 @@ class Calls:
 def observe(project, original, worker_root, sampling_root, extension, library, furnace, work, full):
     work.mkdir()
     wrapped, log = launcher(work, furnace)
-    calls = Calls(worker_root, sampling_root)
+    calls = Calls(worker_root, sampling_root, original)
     roots = dict(worker_project=worker_root, sampling_project=sampling_root)
     results, pairs, pair_starts = {}, {}, {}
     with patch.dict(os.environ, {"DEEPINFER_DAO_FURNACE": str(wrapped)}):

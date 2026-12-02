@@ -49,7 +49,9 @@ def check_inputs(project, original):
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError("The reference manifest does not match the e52cbdd baseline")
     for name, expected in sources.items():
-        if Path(name) in MODULES.values() or (name.startswith("vendor/") and not (project / name).exists()):
+        if name == cache.RUNNER or Path(name) in MODULES.values():
+            continue
+        if name.startswith("vendor/") and not (project / name).exists():
             continue
         if sha(project / name) != expected:
             raise ValueError(f"Dependency changed from the sealed reference: {name}")

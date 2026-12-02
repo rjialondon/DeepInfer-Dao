@@ -7,8 +7,7 @@ import numpy as np
 import torch
 
 
-def caller_method(api, file, cls, name):
-    path = api._worker_root / file
+def caller_method(api, path, cls, name):
     tree = ast.parse(path.read_bytes())
     owner = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls)
     fn = next(n for n in owner.body if isinstance(n, ast.FunctionDef) and n.name == name)
@@ -23,7 +22,7 @@ def run(api):
     events = []
     seq = SimpleNamespace(request_id="old", seqlen_q=1)
     sched = SimpleNamespace(prompt_run=False, num_batched_tokens=1)
-    engine_file = "deepinfer/engine/llm_engine.py"
+    engine_file = api._worker_root / "deepinfer/engine/llm_engine.py"
     deferred = SimpleNamespace(sequence_metadata_to_release=[])
     deferred.collect_sequence_metadata = MethodType(
         caller_method(api, engine_file, "DeferredRelease", "collect_sequence_metadata"), deferred)
@@ -44,7 +43,7 @@ def run(api):
             events.append("sync-old")
     class Runner:
         is_driver_worker = True
-        post_process = caller_method(api, "deepinfer/worker/model_runner.py", "ModelRunner", "post_process")
+        post_process = caller_method(api, api._sealed_root / "deepinfer/worker/model_runner.py", "ModelRunner", "post_process")
         def execute_main_model(self, *args, **kwargs):
             return SimpleNamespace(graph_size=0, input_metadata=None, model_output=object())
         def execute_sample(self, seqs, *args, **kw):

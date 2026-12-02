@@ -304,7 +304,7 @@ setuptools.setup(
         ],
         "deepinfer.model_executor.layers": ["target_sampling.dao", "_target_sampling_driver.dao"],
         "deepinfer.model_executor.models.mtp": ["dflash.dao", "_dflash_driver.dao"],
-        "deepinfer.worker": ["worker.dao", "_worker_driver.dao"],
+        "deepinfer.worker": ["worker.dao", "_worker_driver.dao", "model_runner.dao", "_model_runner_driver.dao"],
         "deepinfer.model_executor.models.v4_modules": [
             "attn.dao", "_attn_driver.dao", "index_attn.dao", "_index_attn_driver.dao",
             "mlp.dao", "_mlp_driver.dao",

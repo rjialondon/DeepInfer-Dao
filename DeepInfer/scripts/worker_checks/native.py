@@ -130,7 +130,7 @@ def load_binary(path):
     return ext
 
 
-def build(original,work):
+def build(original,work,*,fragment=CPP):
     sealed, work = Path(original).resolve(), Path(work).resolve()
     work.mkdir(parents=True, exist_ok=True)
     read=lambda name:(sealed/name).read_text()
@@ -161,7 +161,7 @@ def build(original,work):
         "PROMPT_BINDING":between(sched,'engine.def("update_prompt_logprobs"','    py::class_<FlopsEstimator'),
         "PREPARE_BINDING":between(seq,'engine.def("prepare_zos_inputs"', '    engine.def("prepare_decode_zos_inputs"'),
     }
-    src=CPP
+    src=fragment
     for key,val in replacements.items():
         if key in ("ENUM_BINDING","SAMPLER_BINDINGS"):
             val=re.sub(r'(py::(?:class_|enum_)<[^>]+>\(engine, "[^"]+")\)',r'\1, py::module_local())',val)
