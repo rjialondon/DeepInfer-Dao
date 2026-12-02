@@ -1,4 +1,4 @@
-# Target sampling on Xianglu
+# Target sampling and DFlash on Xianglu
 
 The original `Sampler.forward` calls `TargetSampling` at its existing Python import path. The Dao module controls prefill and decode, buffer reuse, speculative verification and the two callbacks that finish processing results on the host. Logits, token tensors and their storage stay in PyTorch. Sampling kernels and collectives still use the configured backend. The Python package includes the target sampling module, driver and host, and the adjacent V4 transport they use. Set `DEEPINFER_DAO_FURNACE` to the published runtime for your platform. [Runtime setup](scheduler-dao.md#get-the-runtime)
 
@@ -21,3 +21,25 @@ The test feeds two requests through three decode rounds and checks the sampled t
 Native fixtures compile the original C++ input preparation against each version of the sequence header. They pass its read-only Python bindings to both versions of target sampling. The four combinations compare ordinary and compact prefill, two-request decode and rejected inputs. For the relocated wheel, the check builds native inputs from the corresponding source distribution and uses the installed sequence and sampling drivers. [Regression workflow](../../.github/workflows/target-sampling-dao.yml)
 
 For a fixed-seed, token-by-token comparison, both implementations must use the same draw rule. With equal probabilities on tokens 0 and 1, seed 6 and position 0, the upstream distribution reference draws token 1. The CPU replay of the CUDA fixed-point draw selects token 0. The report records both. Hardware RNG, device-side sampling kernels, CUDA graph capture and end-to-end model quality require validation on the target system.
+
+## DFlash draft generation
+
+The sampler calls the existing DFlash interface. The Dao module controls cache updates, draft generation, confidence calculation and writes to the draft pool. PyTorch holds the weights, tensors, and output buffers. The DFlash host uses the shared V4 transport and starts its own driver.
+
+The regression pairs both versions of DFlash with both versions of target sampling. A two-layer model generates two drafts per request. With the next target logits fixed, changing only the first request's input token from 2 to 5 changes its first draft from 12 to 13. The next target pass accepts zero of its drafts instead of two. The second request still accepts one draft and returns token 14. The target-only regression above keeps its controlled draft provider pinned to the original revision.
+
+With the CPU environment described above, run the following in Bash from the repository root. The reference list includes only the files used by this comparison. The last command repeats the comparison from a relocated wheel built from the source distribution.
+
+```bash
+work=$(mktemp -d)
+python -I -B DeepInfer/scripts/check_dflash.py --list-sources > "$work/references"
+refs=()
+while IFS= read -r path; do refs+=("DeepInfer/$path"); done < "$work/references"
+git archive e52cbddcc2450e04804bb551eaa28ef675ab6871 "${refs[@]}" | tar -x -C "$work"
+python -I -B DeepInfer/scripts/check_dflash.py --project DeepInfer \
+    --original "$work/DeepInfer" --report "$work/dflash.json"
+python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
+    --dflash-original "$work/DeepInfer" --report "$work/packaging.json"
+```
+
+The tests also record cache writes, generator consumption, errors and retries, seeded draws and two-rank Gloo communication. CPU replay uses controlled weights and numerical reference kernels. Production kernels, accelerator graph capture, full-model acceptance rates and throughput require separate measurements. [DFlash regression workflow](../../.github/workflows/dflash-dao.yml)

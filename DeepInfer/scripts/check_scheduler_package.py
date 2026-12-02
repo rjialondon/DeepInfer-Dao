@@ -30,7 +30,10 @@ MODEL_FILES = (*ATTENTION_FILES, *INDEX_FILES, *MLP_FILES)
 LAYER_PACKAGE = "deepinfer.model_executor.layers"
 LAYER_DIR = Path(*LAYER_PACKAGE.split("."))
 SAMPLING_FILES = ("target_sampling.py", "_target_sampling_runtime.py", "_target_sampling_driver.dao", "target_sampling.dao")
-RESOURCE_PACKAGES = {ATTENTION_PACKAGE: MODEL_FILES, LAYER_PACKAGE: SAMPLING_FILES}
+DFLASH_PACKAGE = "deepinfer.model_executor.models.mtp"
+DFLASH_DIR = Path(*DFLASH_PACKAGE.split("."))
+DFLASH_FILES = ("dflash.py", "_dflash_runtime.py", "_dflash_driver.dao", "dflash.dao")
+RESOURCE_PACKAGES = {ATTENTION_PACKAGE: MODEL_FILES, LAYER_PACKAGE: SAMPLING_FILES, DFLASH_PACKAGE: DFLASH_FILES}
 HEADERS = ("scheduler.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
 
 
@@ -95,7 +98,7 @@ def probe_attention_install(installed):
                 assert spec is not None and Path(spec.origin).resolve() == resource.resolve()
 
 
-def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None, sampling_original=None):
+def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None, sampling_original=None, dflash_original=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -211,9 +214,10 @@ int main() {
         "index_attention_files_sha256": {name: model_hashes[name] for name in INDEX_FILES},
         "mlp_files_sha256": {name: model_hashes[name] for name in MLP_FILES},
         "target_sampling_files_sha256": {name: resource_hashes[LAYER_DIR / name] for name in SAMPLING_FILES},
+        "dflash_files_sha256": {name: resource_hashes[DFLASH_DIR / name] for name in DFLASH_FILES},
     }
     attention_dir = relocated / ATTENTION_DIR
-    if attention_original or index_original or mlp_original or sampling_original:
+    if attention_original or index_original or mlp_original or sampling_original or dflash_original:
         run(*python, this, "probe-attention", relocated, cwd=tmp, env=env)
     if attention_original:
         report = tmp / "installed-attention.json"
@@ -293,6 +297,28 @@ int main() {
                 assert (cell[field + "_starts"] > 0) == (expected_path is not None)
         assert execution["driver_starts"] > 0 and execution["sequence_driver_starts"] > 0
         result["installed_target_sampling"] = evidence
+    if dflash_original:
+        report = tmp / "installed-dflash.json"
+        run(*python, root / "scripts/check_dflash.py", "--project", relocated, "--original", dflash_original,
+            "--report", report, cwd=tmp, env=env)
+        evidence = json.loads(report.read_bytes())
+        execution = evidence["execution"]["dflash=dao/target=dao"]
+        components = (("dflash", DFLASH_DIR, DFLASH_FILES), ("target", LAYER_DIR, SAMPLING_FILES),
+                      ("attn", ATTENTION_DIR, ATTENTION_FILES), ("mlp", ATTENTION_DIR, MLP_FILES))
+        for role, directory, names in components:
+            for field, name in zip(("module_paths", "host_paths", "driver_paths"), names[:3], strict=True):
+                path = Path(execution[field][role]).resolve()
+                assert path == relocated / directory / name, (role, field, path)
+                assert hashlib.sha256(path.read_bytes()).hexdigest() == resource_hashes[directory / name]
+            assert Path(execution["shared_host_paths"][role]).resolve() == attention_dir / "_attn_runtime.py"
+            assert execution["driver_starts"][role] > 0
+        assert Path(execution["caller_path"]).resolve() == relocated / LAYER_DIR / "sampler.py"
+        dflash_graph = Path("deepinfer/worker/dflash_cuda_graph_runner.py")
+        assert Path(execution["graph_path"]).resolve() == relocated / dflash_graph
+        expected_resources = {(directory / name).as_posix(): resource_hashes[directory / name]
+                              for _, directory, names in components for name in names}
+        assert evidence["runtime_sha256"] == expected_resources
+        result["installed_dflash"] = evidence
     return result
 
 
@@ -313,6 +339,7 @@ if __name__ == "__main__":
         parser.add_argument("--mlp-original", type=Path, help="original DeepInfer tree for the installed expert-layer regression")
         parser.add_argument("--mlp-previous", type=Path, help="previous delivery with Dao attention and indexer and the original expert layer")
         parser.add_argument("--sampling-original", type=Path, help="run target sampling from the relocated wheel against the original DeepInfer tree")
+        parser.add_argument("--dflash-original", type=Path, help="run the relocated DFlash draft model against the original DeepInfer tree")
         parser.add_argument("--report", type=Path, help="write the packaging observations to a JSON file")
         args = parser.parse_args()
         if bool(args.index_original) != bool(args.index_previous):
@@ -326,7 +353,8 @@ if __name__ == "__main__":
                            args.index_previous.resolve() if args.index_previous else None,
                            args.mlp_original.resolve() if args.mlp_original else None,
                            args.mlp_previous.resolve() if args.mlp_previous else None,
-                           args.sampling_original.resolve() if args.sampling_original else None)
+                           args.sampling_original.resolve() if args.sampling_original else None,
+                           args.dflash_original.resolve() if args.dflash_original else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))

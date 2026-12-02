@@ -149,7 +149,8 @@ def dflash_module(api, ref, pool, embedding, env):
                Movable=api.Movable, register_dataclass_buffers=api.register_dataclass_buffers,
                fused_sample=ref.fused_sample)
     for name in ("allocate_output","allocate_decode_buffers","decode_forward","run_drafts","sample_drafts"):
-        definitions(api._project_root,DFLASH,[name],env,cls="DFlash")
+        # The target-only fixture combines the original draft methods with a controlled forward pass.
+        definitions(api._sealed_root,DFLASH,[name],env,cls="DFlash")
         setattr(DraftHarness,name,env[name])
     m = DraftHarness()
     m.output_cpu = m.output_gpu = m.decode_graph_runner = None

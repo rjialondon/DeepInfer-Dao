@@ -1,0 +1,95 @@
+震 卷首 展
+家人 "dflash" "dflash.dao"
+离 "_clone_linear_weight" dflash "_clone_linear_weight"
+离 "ConfidenceHead____init__" dflash "ConfidenceHead____init__"
+离 "ConfidenceHead__forward" dflash "ConfidenceHead__forward"
+离 "DFlash____init__" dflash "DFlash____init__"
+离 "DFlash__init_mtp_info_pool" dflash "DFlash__init_mtp_info_pool"
+离 "DFlash__update_main_cache" dflash "DFlash__update_main_cache"
+离 "DFlash___embed_draft_init_tokens" dflash "DFlash___embed_draft_init_tokens"
+离 "DFlash__forward_drafts" dflash "DFlash__forward_drafts"
+离 "DFlash__allocate_output" dflash "DFlash__allocate_output"
+离 "DFlash__sample_drafts" dflash "DFlash__sample_drafts"
+离 "DFlash__run_drafts" dflash "DFlash__run_drafts"
+离 "DFlash__allocate_decode_buffers" dflash "DFlash__allocate_decode_buffers"
+离 "DFlash__decode_forward" dflash "DFlash__decode_forward"
+离 "DFlash__moe_layer_list" dflash "DFlash__moe_layer_list"
+离 "ConfidenceHead____init_____genexpr_68_32" dflash "ConfidenceHead____init_____genexpr_68_32"
+离 "DFlash____init_____genexpr_100_18" dflash "DFlash____init_____genexpr_100_18"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "_clone_linear_weight" {
+        召 _clone_linear_weight debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ConfidenceHead.__init__" {
+        召 ConfidenceHead____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ConfidenceHead.forward" {
+        召 ConfidenceHead__forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlash.__init__" {
+        召 DFlash____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlash.init_mtp_info_pool" {
+        召 DFlash__init_mtp_info_pool debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlash.update_main_cache" {
+        召 DFlash__update_main_cache debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlash._embed_draft_init_tokens" {
+        召 DFlash___embed_draft_init_tokens debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlash.forward_drafts" {
+        召 DFlash__forward_drafts debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlash.allocate_output" {
+        召 DFlash__allocate_output debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlash.sample_drafts" {
+        召 DFlash__sample_drafts debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlash.run_drafts" {
+        召 DFlash__run_drafts debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlash.allocate_decode_buffers" {
+        召 DFlash__allocate_decode_buffers debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlash.decode_forward" {
+        召 DFlash__decode_forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlash.moe_layer_list" {
+        召 DFlash__moe_layer_list debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "ConfidenceHead.__init__._genexpr_68_32" {
+        召 ConfidenceHead____init_____genexpr_68_32 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlash.__init__._genexpr_100_18" {
+        召 DFlash____init_____genexpr_100_18 debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

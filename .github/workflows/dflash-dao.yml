@@ -1,0 +1,136 @@
+name: DFlash draft model CPU regression
+
+on:
+  push:
+    paths:
+      - '.github/workflows/dflash-dao.yml'
+      - 'DeepInfer/vendor/FlashMLA/tests/ref.py'
+      - 'DeepInfer/vendor/DeepGEMM/**'
+      - 'DeepInfer/csrc/engine/**'
+      - 'DeepInfer/deepinfer/**'
+      - 'DeepInfer/scripts/check_attention.py'
+      - 'DeepInfer/scripts/attention_checks/**'
+      - 'DeepInfer/scripts/check_dflash.py'
+      - 'DeepInfer/scripts/dflash_checks/**'
+      - 'DeepInfer/scripts/mlp_checks/**'
+      - 'DeepInfer/scripts/target_sampling_checks/**'
+      - 'DeepInfer/scripts/check_scheduler_package.py'
+      - 'DeepInfer/MANIFEST.in'
+      - 'DeepInfer/setup.py'
+      - 'DeepInfer/pyproject.toml'
+  pull_request:
+    paths:
+      - '.github/workflows/dflash-dao.yml'
+      - 'DeepInfer/vendor/FlashMLA/tests/ref.py'
+      - 'DeepInfer/vendor/DeepGEMM/**'
+      - 'DeepInfer/csrc/engine/**'
+      - 'DeepInfer/deepinfer/**'
+      - 'DeepInfer/scripts/check_attention.py'
+      - 'DeepInfer/scripts/attention_checks/**'
+      - 'DeepInfer/scripts/check_dflash.py'
+      - 'DeepInfer/scripts/dflash_checks/**'
+      - 'DeepInfer/scripts/mlp_checks/**'
+      - 'DeepInfer/scripts/target_sampling_checks/**'
+      - 'DeepInfer/scripts/check_scheduler_package.py'
+      - 'DeepInfer/MANIFEST.in'
+      - 'DeepInfer/setup.py'
+      - 'DeepInfer/pyproject.toml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BASELINE: e52cbddcc2450e04804bb551eaa28ef675ab6871
+      FURNACE_SHA256: 23ccc115bdb45db8647e98979989a79f32f05b3441862304c63ee3390249d22f
+      GLOO_SOCKET_IFNAME: lo
+      CXX: clang++-18
+      OMP_NUM_THREADS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install CPU dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 libstdc++-14-dev libedit2 libcurl4t64
+          python -m pip install --no-cache-dir 'numpy==2.5.5' 'psutil==7.2.2' 'setuptools==80.9.0' 'wheel==0.45.1'
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.13.0+cpu'
+
+      - name: Verify the published Linux x86-64 furnace
+        working-directory: ${{ runner.temp }}
+        run: |
+          url='https://raw.githubusercontent.com/rjialondon/WangTian/f83f37a162dd66be2204bdda3dcd28adb36ec177/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-x86_64.tgz'
+          curl --fail --location --silent --show-error --retry 3 "$url" -o furnace.tgz
+          echo '295334e6da701fd2cc2b3e4a2ec5a790b15869c7055b627b1cd042927c089a1d  furnace.tgz' | sha256sum --check
+          tar -xzf furnace.tgz
+          echo "$FURNACE_SHA256  香炉-linux-x86_64/香炉" | sha256sum --check
+          echo "DEEPINFER_DAO_FURNACE=$PWD/香炉-linux-x86_64/香炉" >> "$GITHUB_ENV"
+
+      - name: Extract the fixed DFlash implementation, callers and CPU references
+        run: |
+          python -I -B DeepInfer/scripts/check_dflash.py --list-sources > "$RUNNER_TEMP/reference-paths"
+          mapfile -t sources < "$RUNNER_TEMP/reference-paths"
+          test "${#sources[@]}" -gt 0
+          mkdir -p "$RUNNER_TEMP/original"
+          git archive "$BASELINE" "${sources[@]/#/DeepInfer/}" | tar -x -C "$RUNNER_TEMP/original"
+
+      - name: Compare the draft model through the original sampler and across two Gloo ranks
+        run: |
+          python -I -B DeepInfer/scripts/check_dflash.py --project DeepInfer \
+            --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/dflash.json"
+
+      - name: Build from the source distribution and run the relocated wheel
+        run: |
+          python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
+            --dflash-original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/packaging.json"
+
+      - name: Compare the checkout and relocated wheel
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -I -B - <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+
+          checkout = json.loads(Path("dflash.json").read_bytes())
+          installed = json.loads(Path("packaging.json").read_bytes())["installed_dflash"]
+          for report in (checkout, installed):
+              assert report["verification_ok"]
+              assert len(set(report["called_methods"])) == 14
+              assert len(set(report["source_generators"])) == len(set(report["dao_generators"])) == 2
+              assert len(set(report["dao_invocations"])) == 16
+              assert len(report["cross_target_sampling"]) == 4
+              assert len(set(report["cross_target_sampling"].values())) == 1
+              assert report["gloo"]["world_size"] == 2
+              assert report["furnace_sha256"] == os.environ["FURNACE_SHA256"]
+          assert checkout.keys() == installed.keys()
+          for key in checkout.keys() - {"execution", "environment"}:
+              assert installed[key] == checkout[key], f"Relocation changed {key}"
+          for label, evidence in checkout["execution"].items():
+              for key in ("sampler_forward_calls", "driver_starts", "gloo_driver_starts", "dao_calls"):
+                  assert installed["execution"][label][key] == evidence[key], f"Relocation changed {label}/{key}"
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("The checkout and relocated wheel matched the original draft model at 14 entry points "
+                    "and two generators, across four DFlash/target sampling combinations and two Gloo ranks.", file=summary)
+          PYTHON
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dflash-cpu-reports
+          path: |
+            ${{ runner.temp }}/dflash.json
+            ${{ runner.temp }}/packaging.json
+          if-no-files-found: error
+          retention-days: 14
