@@ -1,0 +1,3 @@
+include requirements.txt
+recursive-include csrc *.h *.hpp *.cpp *.asc
+include csrc/engine/scheduler.dao csrc/engine/_scheduler_native.dao csrc/engine/_scheduler_driver.dao

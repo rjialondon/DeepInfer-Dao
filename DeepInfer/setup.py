@@ -295,7 +295,10 @@ def get_requirements() -> list[str]:
 
 
 setuptools.setup(
-    packages=setuptools.find_packages(include=("deepinfer", "deepinfer.*", "deep_cluster", "deep_cluster.*")),
+    packages=[*setuptools.find_packages(include=("deepinfer", "deepinfer.*", "deep_cluster", "deep_cluster.*")), "deepinfer._dao"],
+    package_dir={"deepinfer._dao": "csrc/engine"},
+    package_data={"deepinfer._dao": ["scheduler.dao", "_scheduler_native.dao", "_scheduler_driver.dao"]},
+    exclude_package_data={"deepinfer._dao": ["*.hpp", "*.h", "*.cpp", "*.asc"]},
     install_requires=get_requirements(),
     ext_modules=[deepinfer_extension],
     cmdclass={"build_ext": BuildExtensionWithAsc},

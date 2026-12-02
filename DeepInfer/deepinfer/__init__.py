@@ -35,6 +35,14 @@ _so_dir = os.path.join(os.path.dirname(__file__), "_so", _so_platform_tag())
 if os.path.isdir(_so_dir):
     __path__.append(_so_dir)
 
+# Wheels carry the scheduler program in _dao. Editable/source installs keep it beside the C++ header.
+if not os.environ.get("DEEPINFER_DAO_SCHEDULER_DRIVER"):
+    _package_dir = os.path.dirname(os.path.abspath(__file__))
+    _scheduler_driver = os.path.join(_package_dir, "_dao", "_scheduler_driver.dao")
+    if not os.path.isfile(_scheduler_driver):
+        _scheduler_driver = os.path.abspath(os.path.join(_package_dir, "..", "csrc", "engine", "_scheduler_driver.dao"))
+    os.environ["DEEPINFER_DAO_SCHEDULER_DRIVER"] = _scheduler_driver
+
 __version__ = "0.1.0"
 
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"

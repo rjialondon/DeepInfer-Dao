@@ -1,0 +1,121 @@
+name: Scheduler CPU regression
+
+on:
+  push:
+    paths:
+      - '.github/workflows/scheduler-dao.yml'
+      - 'DeepInfer/csrc/**'
+      - 'DeepInfer/deepinfer/**'
+      - 'DeepInfer/scripts/check_scheduler*.py'
+      - 'DeepInfer/setup.py'
+      - 'DeepInfer/pyproject.toml'
+      - 'DeepInfer/MANIFEST.in'
+      - 'DeepInfer/tests/engine/test_prefill_zos.py'
+  pull_request:
+    paths:
+      - '.github/workflows/scheduler-dao.yml'
+      - 'DeepInfer/csrc/**'
+      - 'DeepInfer/deepinfer/**'
+      - 'DeepInfer/scripts/check_scheduler*.py'
+      - 'DeepInfer/setup.py'
+      - 'DeepInfer/pyproject.toml'
+      - 'DeepInfer/MANIFEST.in'
+      - 'DeepInfer/tests/engine/test_prefill_zos.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BASELINE: e52cbddcc2450e04804bb551eaa28ef675ab6871
+      GLOO_SOCKET_IFNAME: lo
+      CXX: clang++-18
+      PYTHONDONTWRITEBYTECODE: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install CPU test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 libstdc++-14-dev libedit2 libcurl4t64
+          python -m pip install --no-cache-dir 'pytest==9.2.0' 'numpy==2.5.5' 'setuptools==80.9.0' 'wheel==0.45.1'
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.13.0+cpu'
+
+      - name: Fetch the published Linux x86-64 furnace
+        working-directory: ${{ runner.temp }}
+        run: |
+          url='https://raw.githubusercontent.com/rjialondon/WangTian/f83f37a162dd66be2204bdda3dcd28adb36ec177/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-x86_64.tgz'
+          curl --fail --location --silent --show-error --retry 3 "$url" -o furnace.tgz
+          echo '295334e6da701fd2cc2b3e4a2ec5a790b15869c7055b627b1cd042927c089a1d  furnace.tgz' | sha256sum --check
+          tar -xzf furnace.tgz
+          echo '23ccc115bdb45db8647e98979989a79f32f05b3441862304c63ee3390249d22f  香炉-linux-x86_64/香炉' | sha256sum --check
+          echo "DEEPINFER_DAO_FURNACE=$PWD/香炉-linux-x86_64/香炉" >> "$GITHUB_ENV"
+
+      - name: Import the public checkout and run its topology tests
+        working-directory: DeepInfer
+        run: |
+          python -B -c 'from pathlib import Path; import deepinfer; assert Path(deepinfer.__file__).resolve() == Path("deepinfer/__init__.py").resolve()'
+          python -B -m pytest -q -p no:cacheprovider tests/unit/test_topology_bind.py
+
+      - name: Install and relocate the packaged Dao resources
+        run: |
+          python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer --native
+
+      - name: Run the six scheduler regressions before replacement
+        run: |
+          mkdir -p "$RUNNER_TEMP/source"
+          git archive "$BASELINE" DeepInfer/csrc DeepInfer/deepinfer DeepInfer/tests DeepInfer/pyproject.toml |
+            tar -x -C "$RUNNER_TEMP/source"
+          cmp "$RUNNER_TEMP/source/DeepInfer/tests/engine/test_prefill_zos.py" DeepInfer/tests/engine/test_prefill_zos.py
+          python -I -B DeepInfer/scripts/check_scheduler.py --expect source \
+            --project "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/source.json"
+
+      - name: Run the same regressions with the public Dao scheduler header
+        run: |
+          python -I -B DeepInfer/scripts/check_scheduler.py --expect dao \
+            --project "$GITHUB_WORKSPACE/DeepInfer" --report "$RUNNER_TEMP/dao.json"
+
+      - name: Compare the original test outcomes
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -I -B - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          source = json.loads(Path('source.json').read_text())
+          dao = json.loads(Path('dao.json').read_text())
+          cases = source['cases']
+          if len(cases) != 6 or set(cases.values()) != {'passed'} or dao['cases'] != cases:
+              raise SystemExit(f'Scheduler regression mismatch, baseline={cases!r}, candidate={dao["cases"]!r}')
+          if source['trajectory'] != dao['trajectory']:
+              raise SystemExit('Scheduled requests, tokens, queue states or released block counts changed.')
+          if source['furnace_starts'] != 0 or dao['furnace_starts'] < 1:
+              raise SystemExit('Unexpected furnace activity for the source or Dao scheduler.')
+          if dao['furnace_sha256'] != '23ccc115bdb45db8647e98979989a79f32f05b3441862304c63ee3390249d22f':
+              raise SystemExit('The scheduler invoked a different furnace binary.')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              print('The two headers passed six upstream tests and produced the same request trajectory.', file=summary)
+              for name in sorted(cases):
+                  print(f'- `{name}`', file=summary)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scheduler-cpu-reports
+          path: |
+            ${{ runner.temp }}/source.json
+            ${{ runner.temp }}/dao.json
+          if-no-files-found: error
+          retention-days: 14

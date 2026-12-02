@@ -1,0 +1,1534 @@
+震 篇首 展
+家人 "legacy" "scheduler.dao"
+离 "_mtp_f32_mul" legacy "_mtp_f32_mul"
+离 "get_gpu_cache_usage" legacy "get_gpu_cache_usage"
+
+# native0 至 native3 返回宿主的一组整数，read0 至 read3 取该组的第一项。
+# 操作号对应同名 C++ 方法的回调分支。每次回调在原对象上完成后，道码才继续执行。
+益 "native_event" "op" "args" {
+    小畜 "request" 1 op
+    巽 args "item" { 小畜 "request" item }
+    召 "wire" 【山火贲卦】 序列化 request
+    召 【水风井卦】 倾诉 wire "\n"
+    召 "reply" 【水风井卦】 汲水
+    召 "果" 【山火贲卦】 反序列化 reply
+}
+
+益 "native0" "op" {
+    小畜 "args"
+    召 native_event op args = "果"
+}
+益 "read0" "op" {
+    召 native0 op = "reply"
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "native1" "op" "a" {
+    小畜 "args" a
+    召 native_event op args = "果"
+}
+益 "read1" "op" "a" {
+    召 native1 op a = "reply"
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "native2" "op" "a" "b" {
+    小畜 "args" a b
+    召 native_event op args = "果"
+}
+益 "read2" "op" "a" "b" {
+    召 native2 op a b = "reply"
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "native3" "op" "a" "b" "c" {
+    小畜 "args" a b c
+    召 native_event op args = "果"
+}
+益 "read3" "op" "a" "b" "c" {
+    召 native3 op a b c = "reply"
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "N_is_empty" "p" {
+    召 "size" 【巽为风卦】 项 p 0
+    乾 "empty" 0
+    艮 size == 0 { 乾 "empty" 1 }
+    小畜 "果" empty
+}
+
+益 "N_has_clone_or_zero" "p" {
+    乾 "pending" 0
+    巽 p "size" {
+        艮 size != 0 {
+            乾 "pending" 1
+            破
+        }
+    }
+    小畜 "果" pending
+}
+
+# 传输只经整数表示的形状和类型选择；真实 T 值与张量留在调用栈，单 rank 直接交回原值。
+益 "N__dp_allreduce" "p" {
+    召 "ranks" 【巽为风卦】 项 p 0
+    艮 ranks != 1 {
+        召 "on_cpu" 【巽为风卦】 项 p 1
+        召 "scalar_double" 【巽为风卦】 项 p 2
+        召 "vector_double" 【巽为风卦】 项 p 3
+        乾 "float32" scalar_double
+        艮 vector_double == 1 { 乾 "float32" 1 }
+        艮 on_cpu == 0 { 召 native0 1 }
+        召 native1 2 float32
+        召 native0 3
+        召 native0 4
+        艮 vector_double == 1 {
+            召 native0 5
+            召 native0 6
+        } 不然 {
+            召 native0 7
+        }
+    }
+    小畜 "果"
+}
+
+益 "N__dp_allgather" "p" {
+    召 "ranks" 【巽为风卦】 项 p 0
+    艮 ranks != 1 {
+        召 "on_cpu" 【巽为风卦】 项 p 1
+        召 "length" 【巽为风卦】 项 p 2
+        艮 on_cpu == 0 { 召 native0 1 }
+        召 native0 2
+        震 "length" * ranks
+        召 native1 3 length
+        召 native0 4
+        召 native0 5
+        艮 on_cpu == 0 { 召 native0 6 }
+        召 native0 7
+    }
+    小畜 "果"
+}
+
+益 "N__has_prefill_waiting" "p" {
+    召 "empty" 【巽为风卦】 项 p 0
+    乾 "waiting" 0
+    艮 empty == 0 { 召 read0 1 = "waiting" }
+    小畜 "果" waiting
+}
+
+# 保留 binary32 水位比较，负有限数和负无穷可通行，两侧 NaN 均不通行。
+益 "inner_cache_allows_prefill" "values" {
+    召 "bits" 【巽为风卦】 项 values 0
+    召 "limit" 【巽为风卦】 项 values 1
+    乾 "果" 0
+    艮 bits <= limit { 乾 "果" 1 } 不然 {
+        艮 bits >= 2147483648 {
+            艮 bits <= 4286578688 { 乾 "果" 1 }
+        }
+    }
+}
+
+益 "N__schedule" "p" {
+    召 native0 1 = "ack"
+    召 "engine" 【巽为风卦】 项 p 0
+    乾 "decode" 1
+    复 1 {
+        艮 engine == 1 {
+            召 native0 5 = "ack"
+            乾 "decode" 0
+            破
+        }
+        艮 engine == 2 { 破 }
+        艮 engine != 0 { 召 native0 8 = "ack" }
+        召 "step" 【巽为风卦】 项 p 1
+        召 "all_interval" 【巽为风卦】 项 p 2
+        召 "any_interval" 【巽为风卦】 项 p 3
+        乾 "any" 0
+        艮 step != 0 {
+            乾 "remainder" step
+            震 "remainder" % any_interval
+            艮 remainder == 0 { 乾 "any" 1 }
+        }
+        艮 any == 0 {
+            乾 "remainder" step
+            震 "remainder" % all_interval
+            艮 remainder != 0 { 破 }
+        }
+        召 native0 2 = "usage"
+        召 inner_cache_allows_prefill usage = "want"
+        艮 want == 1 { 召 read0 3 = "want" }
+        乾 "operand" want
+        乾 "expected" 1
+        艮 any == 1 {
+            乾 "operand" 1
+            震 "operand" - want
+            乾 "expected" 0
+        }
+        召 read1 4 operand = "vote"
+        艮 vote != expected { 破 }
+        乾 "present" 0
+        艮 want == 1 { 召 read0 5 = "present" }
+        乾 "operand" 1
+        震 "operand" - present
+        召 read1 4 operand = "vote"
+        艮 vote != 0 { 破 }
+        艮 present == 0 { 召 native0 7 = "ack" }
+        乾 "decode" 0
+    }
+    艮 decode == 1 { 召 native0 6 = "ack" }
+    小畜 "果"
+}
+
+# 图像判断按 128 个 token 向宿主分段读取。stop 为未纳入扫描区段的端点。
+益 "prefill_scan_pad" "index" "stop" "step" "pad" {
+    乾 "done" 0
+    乾 "token" 0
+    复 {
+        艮 index == stop { 破 }
+        index 除 128 = "page" "offset"
+        震 "page" * 128
+        召 native1 1 page = "tokens"
+        召 "size" 【巽为风卦】 项数 tokens
+        复 {
+            召 "token" 【巽为风卦】 项 tokens offset
+            艮 token != pad {
+                乾 "done" 1
+                破
+            }
+            震 "index" + step
+            震 "offset" + step
+            艮 index == stop { 破 }
+            艮 offset < 0 { 破 }
+            艮 offset >= size { 破 }
+        }
+        艮 done == 1 { 破 }
+    }
+    小畜 "果" index token
+}
+
+益 "prefill_inside" "k_len" "image" "pad" {
+    乾 "果" 0
+    召 prefill_scan_pad k_len -1 -1 pad = "scan"
+    召 "first" 【巽为风卦】 项 scan 0
+    艮 first >= 0 {
+        艮 first < k_len {
+            召 "token" 【巽为风卦】 项 scan 1
+            艮 token == image { 乾 "果" 1 }
+        }
+    }
+}
+
+益 "N__is_inside_image_pad_region" "p" {
+    召 "k_len" 【巽为风卦】 项 p 0
+    召 "image" 【巽为风卦】 项 p 1
+    召 "pad" 【巽为风卦】 项 p 2
+    召 prefill_inside k_len image pad = "inside"
+    小畜 "果" inside
+}
+
+益 "N__adjust_chunk_size" "p" {
+    召 "q" 【巽为风卦】 项 p 0
+    召 "old" 【巽为风卦】 项 p 1
+    召 "length" 【巽为风卦】 项 p 2
+    召 "larger" 【巽为风卦】 项 p 3
+    召 "image" 【巽为风卦】 项 p 4
+    召 "pad" 【巽为风卦】 项 p 5
+    乾 "k" q
+    震 "k" + old
+    复 1 {
+        艮 k >= length { 破 }
+        艮 k < 0 { 破 }
+        召 prefill_inside k image pad = "inside"
+        艮 inside == 0 { 破 }
+        艮 larger == 1 {
+            召 prefill_scan_pad k length 1 pad = "scan"
+            召 "k" 【巽为风卦】 项 scan 0
+        } 不然 {
+            乾 "first" k
+            震 "first" - 1
+            乾 "stop" old
+            震 "stop" - 1
+            召 prefill_scan_pad first stop -1 pad = "scan"
+            召 "k" 【巽为风卦】 项 scan 0
+            召 "token" 【巽为风卦】 项 scan 1
+            艮 k == stop { 震 "k" + 1 } 不然 {
+                艮 token != image { 震 "k" + 1 }
+            }
+        }
+        乾 "q" k
+        震 "q" - old
+    }
+    小畜 "果" q
+}
+
+# mode=-1 停队，0 已忽略，1 命中前缀，2 常规继续。返回改动后的 KV 表长度。
+益 "prefill_prepare_head" "head" "limit" "workload" {
+    召 "length" 【巽为风卦】 项 head 2
+    召 "cached" 【巽为风卦】 项 head 3
+    召 "size" 【巽为风卦】 项 head 5
+    召 "width" 【巽为风卦】 项 head 6
+    召 "forked" 【巽为风卦】 项 head 7
+    乾 "mode" 1
+    复 1 {
+        艮 size == 0 {
+            艮 length > limit {
+                召 native0 5 = "ack"
+                乾 "mode" 0
+            } 不然 {
+                召 read0 3 = "blocks"
+                召 read1 4 blocks = "can"
+                艮 can == 1 {
+                    乾 "mode" -1
+                    破
+                }
+                艮 can == 2 {
+                    召 native1 6 workload = "ack"
+                    乾 "mode" 0
+                }
+            }
+            艮 mode == 0 {
+                召 native0 9 = "ack"
+                召 native0 2 = "ack"
+            }
+            破
+        }
+        艮 forked == 0 {
+            乾 "mode" 2
+            破
+        }
+        艮 length > limit {
+            召 native0 7 = "ack"
+            召 native0 8 = "ack"
+            召 native0 9 = "ack"
+            召 native0 10 = "ack"
+            召 native0 2 = "ack"
+            乾 "mode" 0
+            破
+        }
+        cached 除 width = "reserve" "partial"
+        艮 reserve > size { 召 native1 24 reserve = "ack" }
+        召 read0 3 = "needed"
+        震 "needed" - reserve
+        召 read1 4 needed = "can"
+        艮 can == 2 { 召 native1 25 can = "ack" }
+        艮 can == 1 {
+            乾 "mode" -1
+            破
+        }
+        召 native0 8 = "ack"
+        召 native0 11 = "ack"
+        召 native1 12 needed = "ack"
+        乾 "index" reserve
+        艮 partial != 0 {
+            召 native1 13 index = "ack"
+            震 "index" + 1
+        }
+        复 {
+            艮 index >= size { 破 }
+            召 native1 14 index = "ack"
+            震 "index" + 1
+        }
+        召 read1 15 reserve = "size"
+    }
+    小畜 "果" mode size
+}
+
+益 "prefill_padded" "q" "align" {
+    乾 "budget" q
+    震 "budget" + align
+    震 "budget" - 1
+    budget 除 align = "果" "unused"
+    震 "果" * align
+}
+
+益 "N__schedule_prefill" "p" {
+    召 "engine" 【巽为风卦】 项 p 0
+    召 "current" 【巽为风卦】 项 p 1
+    召 "max_prompts" 【巽为风卦】 项 p 2
+    召 "limit" 【巽为风卦】 项 p 3
+    召 "k_budget" 【巽为风卦】 项 p 4
+    召 "lookahead" 【巽为风卦】 项 p 5
+    召 "max_batch" 【巽为风卦】 项 p 6
+    召 "align" 【巽为风卦】 项 p 7
+    召 "chunked_prefill" 【巽为风卦】 项 p 8
+    艮 engine == 1 { 乾 "current" 0 }
+    乾 "batched" 0
+    乾 "scheduled_empty" 1
+    乾 "has_output" 0
+    艮 engine != 0 { 乾 "has_output" 1 }
+    小畜 "dead" 5 9 8
+    复 {
+        召 native0 1 = "head"
+        召 "n" 【巽为风卦】 项数 head
+        艮 n == 0 { 破 }
+        召 "status" 【巽为风卦】 项 head 0
+        召 "already_dead" 【风雷益卦】 含 dead status
+        艮 already_dead == 1 {
+            召 native0 2 = "ack"
+            乾 "has_output" 1
+        } 不然 {
+            召 "schedulable" 【巽为风卦】 项 head 1
+            艮 schedulable == 0 { 破 }
+            召 "length" 【巽为风卦】 项 head 2
+            召 "cached" 【巽为风卦】 项 head 3
+            召 "inflight" 【巽为风卦】 项 head 4
+            乾 "start" cached
+            震 "start" + inflight
+            乾 "workload" length
+            震 "workload" - start
+            召 prefill_prepare_head head limit workload = "prepared"
+            召 "mode" 【巽为风卦】 项 prepared 0
+            艮 mode == -1 { 破 }
+            艮 mode == 0 { 乾 "has_output" 1 } 不然 {
+                召 "size" 【巽为风卦】 项 prepared 1
+                艮 current >= max_prompts { 破 }
+                艮 k_budget < length {
+                    召 native0 16 = "ack"
+                    破
+                }
+                震 "k_budget" - length
+                艮 mode == 2 {
+                    艮 start != 0 {
+                        艮 start < lookahead { 召 native1 26 start = "ack" }
+                    }
+                }
+                艮 workload < lookahead { 召 native1 27 workload = "ack" }
+                乾 "budget" max_batch
+                震 "budget" - batched
+                budget 除 align = "aligned" "unused"
+                震 "aligned" * align
+                乾 "q" workload
+                艮 q > aligned { 乾 "q" aligned }
+                乾 "new_workload" q
+                # 过期 checkpoint 与恰好命中的 checkpoint 在后续拒绝/异常前即出队。
+                复 {
+                    召 native0 17 = "point"
+                    召 "n" 【巽为风卦】 项数 point
+                    艮 n == 0 { 破 }
+                    召 "checkpoint" 【巽为风卦】 项 point 0
+                    艮 checkpoint <= start { 召 native0 18 = "ack" } 不然 {
+                        乾 "distance" checkpoint
+                        震 "distance" - start
+                        艮 q >= distance {
+                            乾 "q" distance
+                            召 native0 18 = "ack"
+                        }
+                        破
+                    }
+                }
+                召 read3 19 q start scheduled_empty = "adjusted"
+                召 prefill_padded adjusted align = "padded"
+                艮 padded > budget {
+                    召 read3 19 q start 0 = "adjusted"
+                    召 prefill_padded adjusted align = "padded"
+                }
+                乾 "q" adjusted
+                艮 q == 0 {
+                    艮 scheduled_empty == 1 {
+                        小畜 "diagnostic" start workload new_workload batched
+                        召 native_event 28 diagnostic = "ack"
+                    }
+                    破
+                }
+                乾 "chunked" 0
+                艮 q < workload {
+                    乾 "chunked" 1
+                    艮 chunked_prefill == 0 { 破 }
+                }
+                艮 q < lookahead { 破 }
+                艮 q < 1 { 破 }
+                震 "batched" + padded
+                艮 status != 0 { 召 native0 29 = "ack" }
+                艮 size == 0 { 召 native0 20 = "ack" }
+                艮 chunked == 0 {
+                    震 "current" + 1
+                    召 native0 21 = "ack"
+                }
+                召 native0 22 = "after"
+                召 "now_cached" 【巽为风卦】 项 after 0
+                召 "now_length" 【巽为风卦】 项 after 1
+                乾 "left" now_length
+                震 "left" - now_cached
+                震 "left" - inflight
+                震 "left" - q
+                艮 left < 0 { 召 native2 30 q inflight = "ack" }
+                乾 "counted" 0
+                艮 chunked == 1 { 乾 "counted" now_length } 不然 { 乾 "left" 0 }
+                召 native3 23 q left counted = "ack"
+                乾 "has_output" 1
+                乾 "scheduled_empty" 0
+                艮 chunked == 1 {
+                    艮 engine == 0 { 破 }
+                }
+            }
+        }
+    }
+    小畜 "果" has_output batched
+}
+
+益 "N__can_allocate_with_state" "p" {
+    召 "blocks" 【巽为风卦】 项 p 0
+    召 "has_state" 【巽为风卦】 项 p 1
+    召 read1 1 blocks = "status"
+    艮 status == 0 {
+        艮 has_state == 1 {
+            召 read0 2 = "state_status"
+            艮 state_status == 1 { 乾 "status" 1 }
+        }
+    }
+    小畜 "果" status
+}
+
+益 "N__clone_state" "p" {
+    召 "has_state" 【巽为风卦】 项 p 0
+    艮 has_state == 1 {
+        召 read0 1 = "fresh"
+        召 native1 2 fresh
+    }
+    小畜 "果"
+}
+
+益 "N_free_seq_nolock" "p" {
+    召 read0 1 = "state_id"
+    艮 state_id != -1 { 召 native0 2 }
+    召 native0 3
+    小畜 "果"
+}
+
+益 "N_free_seq" "p" {
+    召 native0 1
+    小畜 "果"
+}
+
+益 "N_free_finished_seqs" "p" {
+    召 "size" 【巽为风卦】 项 p 0
+    乾 "index" 0
+    复 size {
+        召 read1 1 index = "finished"
+        艮 finished == 1 { 召 native1 2 index }
+        震 "index" + 1
+    }
+    # remove_if 的第二遍保留相同请求次序。首个结束请求之后才移动 shared_ptr。
+    乾 "keep" 0
+    乾 "index" 0
+    复 size {
+        召 read1 1 index = "finished"
+        艮 finished == 0 {
+            艮 keep != index { 召 native2 3 keep index }
+            震 "keep" + 1
+        }
+        震 "index" + 1
+    }
+    召 native1 4 keep
+    小畜 "果"
+}
+
+益 "N__preempt" "p" {
+    召 "status" 【巽为风卦】 项 p 0
+    召 "stop" 【巽为风卦】 项 p 1
+    召 "so" 【巽为风卦】 项 p 2
+    艮 status != 1 { 召 native0 1 }
+    乾 "stopped" stop
+    艮 so != 0 { 乾 "stopped" 1 }
+    艮 stopped == 1 {
+        艮 stop == 0 { 召 native0 2 } 不然 { 召 native0 3 }
+        召 native1 5 7
+        召 native0 6
+        召 native0 7
+    } 不然 {
+        召 native0 4
+        召 native0 8
+        召 native0 9
+        召 native1 5 0
+        召 native0 6
+    }
+    召 native0 10
+    小畜 "果"
+}
+
+益 "N_allocate_mtp_info_slot" "p" {
+    召 "nextn" 【巽为风卦】 项 p 0
+    召 "engine_type" 【巽为风卦】 项 p 1
+    召 "slot" 【巽为风卦】 项 p 2
+    召 "size" 【巽为风卦】 项 p 3
+    复 1 {
+        艮 nextn == 0 { 破 }
+        艮 engine_type == 1 { 破 }
+        艮 slot != 0 { 破 }
+        艮 size == 0 { 召 native0 1 }
+        召 native0 2
+    }
+    小畜 "果"
+}
+
+益 "N_release_mtp_info_slot" "p" {
+    召 "slot" 【巽为风卦】 项 p 0
+    召 "limit" 【巽为风卦】 项 p 1
+    艮 slot != 0 {
+        艮 slot <= 0 { 召 native0 1 }
+        艮 slot > limit { 召 native0 2 }
+        召 native0 3
+    }
+    小畜 "果"
+}
+
+益 "N_get_num_used_mtp_info_slots" "p" {
+    召 "used" 【巽为风卦】 项 p 0
+    召 "available" 【巽为风卦】 项 p 1
+    震 "used" - available
+    小畜 "果" used
+}
+
+益 "N__append_slot" "p" {
+    召 "needed" 【巽为风卦】 项 p 0
+    召 "size" 【巽为风卦】 项 p 1
+    艮 size < needed {
+        乾 "last" 0
+        艮 size != 0 { 召 read0 1 = "last" }
+        召 read1 2 last = "size"
+    } 不然 {
+        艮 size > needed { 召 read0 3 = "size" }
+    }
+    艮 size != needed { 召 native0 4 }
+    小畜 "果"
+}
+
+益 "N__schedule_decode" "p" {
+    召 "limit" 【巽为风卦】 项 p 0
+    召 "has_state" 【巽为风卦】 项 p 1
+    召 "engine_type" 【巽为风卦】 项 p 2
+    召 "decode_step" 【巽为风卦】 项 p 3
+    召 read0 1 = "waiting_size"
+    乾 "index" 0
+    复 {
+        艮 index >= waiting_size { 破 }
+        召 read1 2 index = "finished"
+        艮 finished == 1 {
+            召 native1 3 index
+            震 "waiting_size" - 1
+        } 不然 {
+            震 "index" + 1
+        }
+    }
+
+    召 read0 5 = "running_size"
+    复 {
+        艮 running_size >= limit { 破 }
+        召 native0 4 = "head"
+        召 "present" 【巽为风卦】 项数 head
+        艮 present == 0 { 破 }
+        召 "status" 【巽为风卦】 项 head 0
+        召 "forked" 【巽为风卦】 项 head 1
+        艮 status == 5 {
+            召 native0 6
+        } 不然 {
+            艮 forked == 1 {
+                艮 has_state == 1 {
+                    召 read0 7 = "can_state"
+                    艮 can_state == 0 { 破 }
+                }
+                召 read0 8 = "can_block"
+                艮 can_block == 0 { 破 }
+                召 native0 9 = "cache"
+                召 "fresh" 【巽为风卦】 项 cache 0
+                召 "count" 【巽为风卦】 项 cache 1
+                召 "width" 【巽为风卦】 项 cache 2
+                召 "size" 【巽为风卦】 项 cache 3
+                震 "count" + width
+                震 "count" - 1
+                count 除 width = "blocks" "remainder"
+                艮 blocks > size { 召 native1 11 blocks }
+                乾 "index" blocks
+                震 "index" - 1
+                召 native2 10 index fresh
+                乾 "index" blocks
+                复 {
+                    艮 index >= size { 破 }
+                    召 native2 10 index 0
+                    震 "index" + 1
+                }
+                召 native2 12 blocks fresh
+            }
+            艮 status == 0 {
+                召 native0 13
+                震 "running_size" + 1
+            } 不然 {
+                召 native0 14
+                召 native0 6
+            }
+        }
+    }
+
+    # std::sort 的同长排序取调用端标准库的实际结果；道码决定 LCFS 的左右端和抢占顺序。
+    召 read0 15 = "right"
+    乾 "left" 0
+    乾 "count" 0
+    复 {
+        艮 left >= right { 破 }
+        艮 count >= limit { 破 }
+        乾 "index" right
+        震 "index" - 1
+        复 {
+            召 read0 8 = "can_block"
+            艮 can_block == 1 { 破 }
+            乾 "rest" right
+            震 "rest" - left
+            艮 rest <= 1 { 破 }
+            召 native1 16 left
+            震 "left" + 1
+        }
+        召 read0 8 = "can_block"
+        艮 can_block == 1 {
+            召 native1 17 index
+            震 "count" + 1
+        } 不然 {
+            召 native1 18 index
+        }
+        震 "right" - 1
+    }
+    艮 left != right {
+        乾 "rest" right
+        震 "rest" - left
+        召 native1 19 rest
+    }
+    召 native0 20
+    乾 "previous" 0
+    艮 engine_type == 2 { 乾 "previous" 1 }
+    艮 decode_step > 0 { 乾 "previous" 1 }
+    召 native1 21 previous = "seqlens_q"
+    乾 "num_batched_tokens" 0
+    巽 seqlens_q "q" { 震 "num_batched_tokens" + q }
+    小畜 "果" num_batched_tokens
+}
+
+益 "N_schedule" "p" {
+    召 "engine" 【巽为风卦】 项 p 0
+    召 "empty" 【巽为风卦】 项 p 1
+    艮 engine != 2 {
+        艮 empty == 0 {
+            召 native0 1 = "ignored"
+        }
+    }
+    召 native0 2 = "budget"
+    召 "tokens" 【巽为风卦】 项 budget 0
+    召 "maximum" 【巽为风卦】 项 budget 1
+    艮 tokens > maximum {
+        召 native0 3 = "ignored"
+    }
+    召 read0 4 = "prompt"
+    艮 prompt != 0 {
+        召 native0 5 = "ignored"
+    } 不然 {
+        召 read0 6 = "nextn"
+        艮 nextn > 0 {
+            召 native0 7 = "pool"
+            召 "used" 【巽为风卦】 项 pool 0
+            召 "running" 【巽为风卦】 项 pool 1
+            艮 used != running {
+                召 native0 8 = "ignored"
+            }
+        }
+    }
+    召 native0 9 = "setup"
+    召 "nextn" 【巽为风卦】 项 setup 0
+    乾 "max_q" nextn
+    震 "max_q" + 1
+    召 "stats" 【巽为风卦】 项 setup 1
+    召 "n" 【巽为风卦】 项 setup 2
+    艮 stats != 0 {
+        召 native0 10 = "ignored"
+    } 不然 {
+        召 native0 11 = "ignored"
+    }
+    乾 "i" 0
+    复 n {
+        召 native1 12 i = "item"
+        召 "q" 【巽为风卦】 项 item 0
+        召 "k" 【巽为风卦】 项 item 1
+        召 "inflight" 【巽为风卦】 项 item 2
+        召 "cap" 【巽为风卦】 项 item 3
+        震 "k" + inflight
+        震 "k" + q
+        乾 "position_end" k
+        乾 "queued" q
+        艮 prompt == 0 {
+            震 "position_end" - q
+            震 "position_end" + max_q
+            震 "position_end" + nextn
+            乾 "queued" max_q
+        }
+        艮 position_end > cap {
+            召 native2 13 position_end q = "ignored"
+        }
+        召 native2 14 q k = "aggregates"
+        召 "sum" 【巽为风卦】 项 aggregates 0
+        召 "largest" 【巽为风卦】 项 aggregates 1
+        召 "smallest" 【巽为风卦】 项 aggregates 2
+        乾 "product" q
+        震 "product" * k
+        震 "sum" + product
+        艮 largest < k {
+            乾 "largest" k
+        }
+        艮 smallest == 0 {
+            乾 "smallest" k
+        } 不然 {
+            艮 smallest > k {
+                乾 "smallest" k
+            }
+        }
+        召 native3 15 sum largest smallest = "ignored"
+        召 native2 16 i queued = "ignored"
+        震 "i" + 1
+    }
+    召 native0 17 = "final"
+    召 "engine" 【巽为风卦】 项 final 0
+    召 "prompt" 【巽为风卦】 项 final 1
+    艮 engine != 2 {
+        艮 prompt != 0 {
+            召 read0 18 = "empty"
+            艮 empty == 0 {
+                召 native0 19 = "ignored"
+            }
+        }
+    }
+    小畜 "果"
+}
+
+# 原生事件按入口局部编号。逐项读写原请求，队列与返回视图保持共享。
+
+益 "N__schedule_zos_prologue" "p" {
+    召 "n" 【巽为风卦】 项 p 0
+    召 "engine" 【巽为风卦】 项 p 1
+    召 "nextn" 【巽为风卦】 项 p 2
+    乾 "i" 0
+    复 n {
+        召 read1 1 i = "finished"
+        艮 finished == 1 {
+            召 native1 3 i = "ack"
+        } 不然 {
+            召 native1 2 i = "state"
+            召 "effective" 【巽为风卦】 项 state 0
+            召 "inflight" 【巽为风卦】 项 state 1
+            召 "length" 【巽为风卦】 项 state 2
+            召 "status" 【巽为风卦】 项 state 3
+            震 "effective" + inflight
+            艮 effective > length {
+                召 native2 6 i effective = "ack"
+            }
+            艮 effective == length {
+                艮 status != 1 {
+                    召 native1 7 i = "ack"
+                }
+                艮 engine == 0 {
+                    艮 nextn > 0 {
+                        召 native1 5 i = "ack"
+                    }
+                }
+                召 native1 3 i = "ack"
+            } 不然 {
+                艮 status != 0 {
+                    召 native1 8 i = "ack"
+                }
+                召 native1 4 i = "ack"
+            }
+        }
+        震 "i" + 1
+    }
+    召 native0 9 = "ack"
+    小畜 "果"
+}
+
+益 "N__check_stop" "p" {
+    召 "token" 【巽为风卦】 项 p 0
+    召 "ignore_eos" 【巽为风卦】 项 p 1
+    召 "eos" 【巽为风卦】 项 p 2
+    召 "max_model_len" 【巽为风卦】 项 p 3
+    召 "max_tokens" 【巽为风卦】 项 p 4
+    小畜 "果"
+    复 1 {
+        艮 ignore_eos == 0 {
+            艮 token == eos {
+                小畜 "果" 3
+                破
+            }
+        }
+        召 read0 1 = "length"
+        艮 length > max_model_len {
+            小畜 "果" 4
+            破
+        }
+        召 read0 2 = "output_len"
+        艮 output_len == max_tokens {
+            小畜 "果" 4
+        }
+    }
+}
+
+# 本次 forward 的每行先结束在途步，再按当下请求状态写回。
+益 "N_finish_output_row" "i" "offset" "has_draft" "reported" "prompt" "engine" "requeue" {
+    复 1 {
+        召 native1 7 i = "ack"
+        召 read1 8 i = "finished"
+        艮 finished == 1 {
+            召 native1 9 i = "ack"
+            召 native1 5 0 = "ack"
+            艮 requeue == 1 {
+                召 native1 10 i = "ack"
+            }
+            破
+        }
+        召 native1 11 i = "state"
+        召 "status" 【巽为风卦】 项 state 0
+        召 "empty_blocks" 【巽为风卦】 项 state 1
+        艮 status == 0 {
+            艮 empty_blocks == 1 {
+                召 native1 5 0 = "ack"
+                破
+            }
+        }
+        召 read1 12 i = "q"
+        召 native2 13 i q = "ack"
+        艮 reported == 1 {
+            召 native1 14 i = "ack"
+        }
+        召 native1 15 i = "sizes"
+        召 "cached" 【巽为风卦】 项 sizes 0
+        召 "length" 【巽为风卦】 项 sizes 1
+        召 "drafts" 【巽为风卦】 项 sizes 2
+        震 "drafts" + length
+        艮 cached > drafts {
+            召 native1 16 i = "ack"
+        }
+        艮 cached < length {
+            艮 prompt == 0 {
+                召 native1 17 i = "ack"
+            }
+            召 native1 5 0 = "ack"
+            艮 requeue == 1 {
+                召 read1 18 i = "status"
+                艮 status != 0 {
+                    召 native1 33 i = "ack"
+                }
+                召 native1 34 i = "ack"
+            }
+            破
+        }
+        艮 engine == 0 {
+            召 read1 18 i = "status"
+            艮 status != 1 {
+                召 native1 19 i = "ack"
+            }
+        }
+        艮 requeue == 1 {
+            召 native1 10 i = "ack"
+        }
+        小畜 "accepted_args" i
+        小畜 "tokens"
+        艮 has_draft == 1 {
+            乾 "unused" q
+            震 "unused" - 1
+            艮 unused > 0 {
+                乾 "position" offset
+                复 unused {
+                    召 read1 4 position = "token"
+                    艮 token == -1 {
+                        破
+                    }
+                    小畜 "accepted_args" token
+                    小畜 "tokens" token
+                    震 "position" + 1
+                }
+            }
+        }
+        召 native_event 20 accepted_args = "ack"
+        召 read1 21 i = "last_token"
+        小畜 "tokens" last_token
+        乾 "count" 0
+        召 read1 22 i = "so_status"
+        艮 so_status == -1 {
+            召 native1 23 i = "ack"
+            召 native2 24 i 0 = "ack"
+            召 native2 25 i 0 = "ack"
+            震 "count" + 1
+        } 不然 {
+            巽 tokens "token" {
+                召 native2 24 i token = "ack"
+                召 read2 26 i token = "compressed"
+                召 native2 25 i compressed = "ack"
+                震 "count" + 1
+                召 native1 27 i = "ack"
+                召 read1 8 i = "finished"
+                艮 finished == 1 {
+                    破
+                }
+            }
+        }
+        召 read1 8 i = "finished"
+        艮 finished == 1 {
+            召 native1 9 i = "ack"
+        }
+        召 native1 5 count = "ack"
+        艮 prompt == 0 {
+            召 native2 28 i count = "ack"
+        }
+        召 native1 29 i = "now"
+        召 "cached" 【巽为风卦】 项 now 0
+        召 "length" 【巽为风卦】 项 now 1
+        艮 cached > length {
+            召 native1 30 i = "ack"
+        }
+        召 read1 31 i = "output_len"
+        艮 output_len == 1 {
+            召 native1 32 i = "ack"
+        }
+    }
+    小畜 "果"
+}
+
+益 "N_process_outputs" "p" {
+    召 "step_id" 【巽为风卦】 项 p 0
+    召 "inflight_id" 【巽为风卦】 项 p 1
+    乾 "done" 0
+    艮 step_id != 0 {
+        艮 step_id == inflight_id {
+            召 native0 1 = "ack"
+        } 不然 {
+            乾 "done" 1
+        }
+    }
+    召 native0 2 = "shape"
+    召 "n" 【巽为风卦】 项 shape 0
+    召 "has_draft" 【巽为风卦】 项 shape 1
+    召 "reported" 【巽为风卦】 项 shape 2
+    召 "prompt" 【巽为风卦】 项 shape 3
+    召 "engine" 【巽为风卦】 项 shape 4
+    乾 "requeue" 0
+    艮 prompt == 1 {
+        艮 done == 0 {
+            乾 "requeue" 1
+        }
+    }
+    乾 "i" 0
+    乾 "offset" 0
+    复 n {
+        召 N_finish_output_row i offset has_draft reported prompt engine requeue = "ack"
+        艮 has_draft == 1 {
+            召 read1 12 i = "q"
+            震 "offset" + q
+        }
+        震 "i" + 1
+    }
+    召 read0 6 = "scheduled"
+    艮 n != scheduled {
+        召 native0 3 = "ack"
+    }
+    小畜 "果"
+}
+
+益 "N_process_MTPInfo" "p" {
+    召 "n" 【巽为风卦】 项 p 0
+    召 "use_nextn" 【巽为风卦】 项 p 1
+    召 "nextn" 【巽为风卦】 项 p 2
+    召 "has_confidence" 【巽为风卦】 项 p 3
+    召 "prompt" 【巽为风卦】 项 p 4
+    乾 "i" 0
+    复 n {
+        复 1 {
+            召 native1 1 i = "state"
+            召 "status" 【巽为风卦】 项 state 0
+            召 "empty_blocks" 【巽为风卦】 项 state 1
+            艮 status == 0 {
+                艮 empty_blocks == 1 {
+                    破
+                }
+            }
+            召 read1 2 i = "count"
+            震 "count" + 1
+            召 native2 3 i count = "ack"
+            召 read1 4 i = "finished"
+            艮 finished == 1 {
+                破
+            }
+            召 native1 5 i = "sizes"
+            召 "cached" 【巽为风卦】 项 sizes 0
+            召 "q" 【巽为风卦】 项 sizes 1
+            召 "length" 【巽为风卦】 项 sizes 2
+            召 "drafts" 【巽为风卦】 项 sizes 3
+            震 "cached" + q
+            震 "length" + drafts
+            艮 cached != length {
+                艮 drafts <= 0 {
+                    破
+                }
+            }
+            召 native1 6 i = "ack"
+            乾 "j" 0
+            复 nextn {
+                召 native2 7 i j = "ack"
+                震 "j" + 1
+            }
+            召 native1 8 i = "ack"
+            艮 has_confidence == 1 {
+                乾 "j" 0
+                乾 "rate" 1065353216
+                复 nextn {
+                    召 read2 9 i j = "bits"
+                    召 _mtp_f32_mul rate bits = "rate"
+                    召 native3 10 i rate bits = "ack"
+                    震 "j" + 1
+                }
+            }
+            艮 use_nextn == 1 {
+                艮 nextn > 0 {
+                    召 read1 11 i = "slot"
+                    艮 slot == 0 {
+                        召 native1 12 i = "ack"
+                    }
+                    艮 prompt == 0 {
+                        召 read1 13 i = "has_info"
+                        艮 has_info == 1 {
+                            召 native1 14 i = "ack"
+                        }
+                        召 native1 15 i = "ack"
+                    }
+                }
+            }
+        }
+        震 "i" + 1
+    }
+    小畜 "果"
+}
+
+益 "N_get_finished_seqs_info" "p" {
+    召 "n" 【巽为风卦】 项 p 0
+    乾 "i" 0
+    乾 "sum_output" 0
+    乾 "sum_prompt" 0
+    乾 "payload" 0
+    复 n {
+        召 native1 1 i = "sizes"
+        召 "output_len" 【巽为风卦】 项 sizes 0
+        召 "prompt_len" 【巽为风卦】 项 sizes 1
+        震 "sum_output" + output_len
+        震 "sum_prompt" + prompt_len
+        output_len 除 2 = "half" "remainder"
+        震 "half" + prompt_len
+        震 "half" * output_len
+        震 "payload" + half
+        震 "i" + 1
+    }
+    小畜 "果" n sum_output sum_prompt payload
+}
+
+益 "N_misc_bytes_equal" "left" "right" {
+    召 "n" 【巽为风卦】 项数 left
+    召 "m" 【巽为风卦】 项数 right
+    乾 "果" 0
+    艮 n == m {
+        乾 "果" 1
+        乾 "i" 0
+        复 n {
+            召 "x" 【巽为风卦】 项 left i
+            召 "y" 【巽为风卦】 项 right i
+            艮 x != y {
+                乾 "果" 0
+                破
+            }
+            震 "i" + 1
+        }
+    }
+}
+
+益 "N_Scheduler" "p" {
+    召 "block" 【巽为风卦】 项 p 0
+    召 "prefill" 【巽为风卦】 项 p 1
+    召 read0 1 = "limit"
+    召 native0 2 = "ignored"
+    召 read0 3 = "budget"
+    召 read0 4 = "n"
+    召 read0 5 = "stop"
+    召 read0 6 = "chunked"
+    召 read0 7 = "engine"
+    艮 engine == 2 {
+        艮 stop == 0 {
+            召 native0 31 = "ignored"
+        }
+    }
+    召 read0 8 = "interval"
+    艮 interval < 1 {
+        召 native0 32 = "ignored"
+    }
+    召 read0 9 = "interval"
+    艮 interval < 1 {
+        召 native0 33 = "ignored"
+    }
+    召 native0 10 = "ignored"
+    召 read0 11 = "present"
+    乾 "choice" 0
+    艮 present != 0 {
+        召 native0 12 = "bytes"
+        小畜 "auto_bytes" 97 117 116 111
+        小畜 "disable_bytes" 100 105 115 97 98 108 101
+        小畜 "simple_bytes" 115 105 109 112 108 101
+        小畜 "complex_bytes" 99 111 109 112 108 101 120
+        召 N_misc_bytes_equal bytes auto_bytes = "automatic"
+        召 N_misc_bytes_equal bytes disable_bytes = "disable"
+        召 N_misc_bytes_equal bytes simple_bytes = "simple"
+        召 N_misc_bytes_equal bytes complex_bytes = "complex"
+        艮 simple == 1 {
+            乾 "choice" 1
+        } 不然 {
+            艮 complex == 1 {
+                乾 "choice" 2
+            } 不然 {
+                震 "automatic" + disable
+                艮 automatic == 0 {
+                    召 native0 34 = "ignored"
+                }
+            }
+        }
+    }
+    召 native1 13 choice = "ignored"
+    召 native0 14 = "ignored"
+    艮 chunked == 0 {
+        艮 budget < limit {
+            乾 "limit" budget
+        }
+    }
+    召 native2 15 limit n = "ignored"
+    艮 budget < block {
+        召 native0 35 = "ignored"
+    }
+    召 read0 16 = "nextn"
+    艮 nextn < 0 {
+        乾 "nextn" 0
+    }
+    召 native1 17 nextn = "ignored"
+    艮 prefill < limit {
+        召 native0 36 = "ignored"
+    }
+    召 native0 18 = "ignored"
+    小畜 "slots"
+    乾 "slot" n
+    复 n {
+        小畜 "slots" slot
+        震 "slot" - 1
+    }
+    召 native_event 19 slots = "ignored"
+    召 native0 20 = "sizes"
+    召 "states" 【巽为风卦】 项 sizes 0
+    召 "blocks" 【巽为风卦】 项 sizes 1
+    乾 "clones" states
+    震 "clones" * 2
+    震 "blocks" * 2
+    召 native3 21 clones states blocks = "ignored"
+    小畜 "果"
+}
+
+益 "N_add_sequence" "p" {
+    召 native0 1 = "ignored"
+    召 "kind" 【巽为风卦】 项 p 0
+    艮 kind == 0 {
+        召 native0 2 = "ignored"
+    }
+    召 native0 3 = "ignored"
+    小畜 "果"
+}
+
+益 "N_abort_sequence" "p" {
+    召 "requests" 【巽为风卦】 项 p 0
+    召 "inflight" 【巽为风卦】 项 p 1
+    乾 "i" 0
+    复 inflight {
+        乾 "j" 0
+        复 requests {
+            召 read2 1 i j = "match"
+            艮 match == 1 {
+                召 native1 2 i = "ignored"
+            }
+            震 "j" + 1
+        }
+        震 "i" + 1
+    }
+    乾 "j" 0
+    复 requests {
+        乾 "k" 0
+        复 2 {
+            乾 "pos" k
+            震 "pos" + 2
+            召 "n" 【巽为风卦】 项 p pos
+            乾 "i" 0
+            复 n {
+                召 read3 3 k i j = "match"
+                艮 match == 1 {
+                    召 read2 4 k i = "finished"
+                    艮 finished == 0 {
+                        召 native2 5 k i = "ignored"
+                    }
+                }
+                震 "i" + 1
+            }
+            震 "k" + 1
+        }
+        震 "j" + 1
+    }
+    小畜 "果"
+}
+
+益 "N_has_unfinished_seqs" "p" {
+    召 "n" 【巽为风卦】 项 p 0
+    乾 "b" 0
+    艮 n > 0 {
+        乾 "b" 1
+    }
+    小畜 "果" b
+}
+
+益 "N_get_num_unfinished_seqs" "p" {
+    乾 "n" 0
+    巽 p "v" {
+        震 "n" + v
+    }
+    小畜 "果" n
+}
+
+益 "N_map_engram" "p" {
+    召 "token" 【巽为风卦】 项 p 0
+    召 "empty" 【巽为风卦】 项 p 1
+    艮 empty == 0 {
+        召 read1 1 token = "token"
+    }
+    小畜 "果" token
+}
+
+益 "N__block_table_capacity" "p" {
+    召 "length" 【巽为风卦】 项 p 0
+    召 "extension" 【巽为风卦】 项 p 1
+    召 "block" 【巽为风卦】 项 p 2
+    震 "length" + extension
+    震 "length" + block
+    震 "length" - 1
+    length 除 block = "capacity" "rest"
+    震 "capacity" + 1
+    小畜 "果" capacity
+}
+
+益 "N_get_gpu_cache_usage" "p" {
+    召 "total" 【巽为风卦】 项 p 0
+    召 "free" 【巽为风卦】 项 p 1
+    召 "extra" 【巽为风卦】 项 p 2
+    召 get_gpu_cache_usage total free extra = "bits"
+    小畜 "果" bits
+}
+
+益 "N_get_num_free_gpu_blocks" "p" {
+    乾 "果" p
+}
+
+益 "N_get_num_preempted_seqs" "p" {
+    乾 "果" p
+}
+
+益 "N_get_num_aborted_seqs" "p" {
+    乾 "果" p
+}
+
+益 "N_get_sum_prompt_len_running" "p" {
+    召 "n" 【巽为风卦】 项 p 0
+    乾 "i" 0
+    乾 "sum" 0
+    复 n {
+        召 read1 1 i = "len"
+        震 "sum" + len
+        震 "i" + 1
+    }
+    小畜 "果" n sum
+}
+
+益 "N_get_sum_prompt_len_waiting" "p" {
+    召 "n" 【巽为风卦】 项 p 0
+    乾 "i" 0
+    乾 "sum" 0
+    复 n {
+        召 read1 1 i = "len"
+        震 "sum" + len
+        震 "i" + 1
+    }
+    召 "prompted" 【巽为风卦】 项 p 1
+    震 "n" + prompted
+    小畜 "果" n sum
+}
+
+益 "N_get_sum_prompt_len_chunked" "p" {
+    乾 "count" 0
+    乾 "sum" 0
+    乾 "queue" 0
+    巽 p "n" {
+        乾 "i" 0
+        复 n {
+            召 read2 1 queue i = "rest"
+            艮 rest > 0 {
+                召 read2 2 queue i = "len"
+                震 "sum" + len
+                震 "count" + 1
+            }
+            震 "i" + 1
+        }
+        震 "queue" + 1
+    }
+    小畜 "果" count sum
+}
+
+益 "N_set_schedulable" "p" {
+    召 "n" 【巽为风卦】 项 p 0
+    乾 "i" 0
+    复 n {
+        召 read1 1 i = "match"
+        艮 match != 0 {
+            召 native1 2 i = "ignored"
+        }
+        震 "i" + 1
+    }
+    小畜 "果"
+}
+
+益 "N_fork_seq" "p" {
+    召 "cache" 【巽为风卦】 项 p 0
+    召 "replacement" 【巽为风卦】 项 p 1
+    艮 cache <= 0 {
+        召 native0 1 = "ignored"
+    }
+    召 read0 2 = "prompt_logprobs"
+    艮 prompt_logprobs != 0 {
+        召 native0 3 = "ignored"
+    }
+    召 native0 4 = "parent"
+    召 "cache" 【巽为风卦】 项 parent 0
+    召 "length" 【巽为风卦】 项 parent 1
+    震 "length" - 1
+    乾 "incomplete" 0
+    艮 cache < length {
+        乾 "incomplete" 1
+    }
+    召 read0 5 = "empty_compressed"
+    艮 replacement >= 0 {
+        召 native1 6 replacement = "ignored"
+        艮 empty_compressed == 0 {
+            召 native1 7 replacement = "ignored"
+        }
+    }
+    召 native0 8 = "ignored"
+    艮 incomplete == 0 {
+        召 native0 9 = "ignored"
+    }
+    召 read0 10 = "inherit_blocks"
+    艮 inherit_blocks == 1 {
+        召 native0 11 = "ignored"
+    } 不然 {
+        召 native0 12 = "ignored"
+    }
+    召 read0 13 = "no_blocks"
+    艮 no_blocks == 1 {
+        召 native0 14 = "ignored"
+    }
+    召 read0 15 = "no_matcher"
+    乾 "matcher_status" 0
+    艮 no_matcher == 0 {
+        艮 incomplete == 0 {
+            乾 "matcher_status" 1
+        }
+    }
+    召 native1 16 matcher_status = "ignored"
+    艮 no_matcher == 0 {
+        召 native0 17 = "ignored"
+    }
+    召 native0 18 = "child"
+    召 "cache" 【巽为风卦】 项 child 0
+    召 "length" 【巽为风卦】 项 child 1
+    震 "length" - 1
+    艮 length < cache {
+        乾 "cache" length
+    }
+    召 native1 19 cache = "bounds"
+    召 "length" 【巽为风卦】 项 bounds 0
+    召 "maximum" 【巽为风卦】 项 bounds 1
+    艮 length > maximum {
+        召 native0 20 = "ignored"
+    }
+    召 read0 21 = "has_state"
+    艮 has_state == 1 {
+        召 native0 22 = "ignored"
+    }
+    艮 incomplete == 1 {
+        召 native0 23 = "ignored"
+    } 不然 {
+        召 native0 24 = "ignored"
+    }
+    小畜 "果"
+}
+
+益 "N_clone_and_zero_states_and_blocks" "p" {
+    小畜 "command"
+    乾 "kind" 0
+    巽 p "rows" {
+        艮 rows > 0 {
+            召 read1 1 kind = "ndim"
+            艮 ndim != 2 {
+                召 native1 3 kind = "ignored"
+            }
+            召 read1 2 kind = "columns"
+            艮 columns != 2 {
+                召 native1 3 kind = "ignored"
+            }
+            召 read1 4 kind = "count"
+            艮 count <= 0 {
+                召 native1 6 kind = "ignored"
+            }
+            召 read1 5 kind = "contiguous"
+            艮 contiguous == 0 {
+                召 native1 6 kind = "ignored"
+            }
+            召 read1 7 kind = "bytes"
+            bytes 除 count = "stride" "remainder"
+            乾 "i" 0
+            复 rows {
+                召 native2 8 kind i = "pair"
+                召 "src" 【巽为风卦】 项 pair 0
+                召 "dst" 【巽为风卦】 项 pair 1
+                乾 "copy" 1
+                艮 kind == 1 {
+                    艮 dst == 0 {
+                        乾 "copy" 0
+                    }
+                }
+                艮 copy == 1 {
+                    乾 "dst_offset" dst
+                    震 "dst_offset" * stride
+                    乾 "src_offset" src
+                    震 "src_offset" * stride
+                    清空 "command"
+                    小畜 "command" kind dst_offset src_offset stride
+                    召 native_event 9 command = "ignored"
+                }
+                召 native2 10 kind src = "ignored"
+                震 "i" + 1
+            }
+        }
+        震 "kind" + 1
+    }
+    召 read0 11 = "n"
+    艮 n > 0 {
+        召 read0 12 = "ndim"
+        艮 ndim != 1 {
+            召 native0 13 = "ignored"
+        }
+        乾 "i" 0
+        复 n {
+            召 native1 14 i = "ignored"
+            震 "i" + 1
+        }
+    }
+    小畜 "果"
+}
+
+艮 篇终

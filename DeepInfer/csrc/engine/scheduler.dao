@@ -1,0 +1,2612 @@
+震 篇首 展
+
+# args 保存宿主传入的构造参数、ProcessGroup 属性及已解析的环境值，config 对应 scheduler_config。
+# error 标识首个失败条件，成功时返回初始字段和需要为原生向量预留的元素数。
+益 "Scheduler" "args" "config" {
+    乾 "error" ""
+    复 1 {
+        小畜 "required" "max_model_len" "runtime_max_model_len" "max_num_batched_tokens" "max_num_seqs" "stop_preempted_request" "chunked_prefill" "engine_type"
+        巽 required "key" {
+            召 "v" 【巽为风卦】 名取 config key 备 "missing"
+            艮 v == "missing" {
+                召 "error" 【离为火卦】 拼 "attr:" key
+                破
+            }
+            坎籍 "state" key v
+        }
+        艮 error != "" {
+            破
+        }
+        召 "kind" 【巽为风卦】 名取 state "engine_type"
+        召 "stop" 【巽为风卦】 名取 state "stop_preempted_request"
+        艮 kind == 2 {
+            艮 stop == 0 {
+                乾 "error" "completion"
+                破
+            }
+        }
+        小畜 "intervals" "prefill_attempt_interval" "prefill_any_attempt_interval"
+        巽 intervals "key" {
+            召 "v" 【巽为风卦】 名取 config key 备 "missing"
+            艮 v == "missing" {
+                召 "error" 【离为火卦】 拼 "attr:" key
+                破
+            }
+            艮 v < 1 {
+                乾 "error" key
+                破
+            }
+            坎籍 "state" key v
+        }
+        艮 error != "" {
+            破
+        }
+        召 "backend" 【巽为风卦】 名取 args "backend"
+        乾 "cpu" 0
+        艮 backend == "gloo" {
+            乾 "cpu" 1
+        }
+        坎籍 "state" "use_cpu_dp_group" cpu
+        召 "algorithm" 【巽为风卦】 名取 config "mtp_dp_sync_algorithm" 备 "auto"
+        艮 algorithm == "auto" {
+            乾 "algorithm" "disable"
+        }
+        小畜 "allowed" "disable" "simple" "complex"
+        召 "valid" 【风雷益卦】 含 allowed algorithm
+        艮 valid == 0 {
+            乾 "error" "mtp_dp_sync_algorithm"
+            破
+        }
+        坎籍 "state" "mtp_dp_sync_algorithm" algorithm
+        召 "limit" 【巽为风卦】 名取 state "max_model_len"
+        召 "chunked" 【巽为风卦】 名取 state "chunked_prefill"
+        召 "budget" 【巽为风卦】 名取 state "max_num_batched_tokens"
+        艮 chunked == 0 {
+            艮 budget < limit {
+                乾 "limit" budget
+            }
+        }
+        坎籍 "state" "prompt_limit" limit
+        召 "block" 【巽为风卦】 名取 args "block_size"
+        艮 budget < block {
+            乾 "error" "max_num_batched_tokens"
+            破
+        }
+        召 "nextn" 【巽为风卦】 名取 args "env_nextn" 备 5
+        艮 nextn < 0 {
+            乾 "nextn" 0
+        }
+        坎籍 "state" "nextn" nextn
+        召 "prefill" 【巽为风卦】 名取 args "prefill_max_sum_seqlen_k"
+        艮 prefill < limit {
+            乾 "error" "prefill_max_sum_seqlen_k"
+            破
+        }
+        召 "n" 【巽为风卦】 名取 state "max_num_seqs"
+        艮 n < 0 {
+            乾 "error" "reserve"
+            破
+        }
+        坎籍 "state" "max_num_prompts" n
+        小畜 "slots"
+        乾 "slot" n
+        复 n {
+            小畜 "slots" slot
+            震 "slot" - 1
+        }
+        坎籍 "state" "free_mtp_info_slots" slots
+        小畜 "pass" "dp_size" "dp_rank" "eos_token_id" "block_size" "truncate_len" "lookahead_tokens" "prefill_max_sum_seqlen_k" "log_stats" "engram_lookup_table"
+        巽 pass "key" {
+            召 "v" 【巽为风卦】 名取 args key
+            坎籍 "state" key v
+        }
+        召 "align" 【巽为风卦】 名取 args "cp_size"
+        艮 align > 1 {
+            震 "align" * 2
+        } 不然 {
+            乾 "align" 1
+        }
+        坎籍 "state" "cp_align" align
+        召 "vocab" 【巽为风卦】 名取 args "vocab_size"
+        乾 "pad" vocab
+        震 "pad" - 1
+        坎籍 "state" "_nextn_pad_token_id" pad
+        震 "vocab" + 1
+        坎籍 "state" "MM_TOKEN_IMAGE_PAD" vocab
+        震 "vocab" + 1
+        坎籍 "state" "MM_TOKEN_IMAGE" vocab
+        小畜 "counters" "last_step_num_batched_tokens" "last_step_cached_tokens" "num_aborted" "num_preempted" "schedule_counter" "decode_step" "_prefill_inflight_step_id"
+        巽 counters "key" {
+            坎籍 "state" key 0
+        }
+        小畜 "empty"
+        小畜 "queues" "waiting" "prompted" "running" "_prefill_inflight" "clone_states" "clone_blocks" "zero_states"
+        巽 queues "key" {
+            坎籍 "state" key empty
+        }
+        召 "num_states" 【巽为风卦】 名取 args "state_blocks" 备 0
+        召 "num_blocks" 【巽为风卦】 名取 args "num_blocks"
+        乾 "clones" num_states
+        震 "clones" * 2
+        震 "num_blocks" * 2
+        小畜 "reserves" n n clones num_states num_blocks
+        坎籍 "state" "reserve" reserves
+        乾 "果" state
+    }
+    坎籍 "果" "error" error
+}
+
+# seqs 用稳定的字符串引用保留多个队列中的同一对象。reserve 字段记录宿主需要的容量下限。
+益 "_block_table_capacity" "state" "seq" {
+    召 "n" 【巽为风卦】 名取 seq "token_count"
+    召 "max_tokens" 【巽为风卦】 名取 seq "max_tokens"
+    召 "block_size" 【巽为风卦】 名取 state "block_size"
+    震 "n" + max_tokens
+    震 "n" + block_size
+    震 "n" - 1
+    n 除 block_size = "capacity" "remainder"
+    震 "capacity" + 1
+    乾 "果" capacity
+}
+
+益 "add_sequence" "state" "ref" "arrival_time" {
+    召 "seqs" 【巽为风卦】 名取 state "seqs"
+    召 "seq" 【巽为风卦】 名取 seqs ref
+    坎籍 "seq" "arrival_time" arrival_time
+    召 "type" 【巽为风卦】 名取 state "engine_type"
+    艮 type == 0 {
+        召 "max_tokens" 【巽为风卦】 名取 seq "max_tokens"
+        小畜 "kinds" "token" "compressed"
+        巽 kinds "kind" {
+            召 "count_key" 【离为火卦】 拼 kind "_count"
+            召 "cap_key" 【离为火卦】 拼 kind "_capacity"
+            召 "count" 【巽为风卦】 名取 seq count_key
+            召 "current" 【巽为风卦】 名取 seq cap_key
+            震 "count" + max_tokens
+            艮 count > current {
+                坎籍 "seq" cap_key count
+            }
+        }
+        召 _block_table_capacity state seq = "required"
+        召 "current" 【巽为风卦】 名取 seq "block_capacity"
+        艮 required > current {
+            坎籍 "seq" "block_capacity" required
+        }
+    }
+    坎籍 "seqs" ref seq
+    坎籍 "state" "seqs" seqs
+    召 "waiting" 【巽为风卦】 名取 state "waiting"
+    小畜 "waiting" ref
+    坎籍 "state" "waiting" waiting
+    乾 "果" state
+}
+
+益 "set_schedulable" "state" "request_id" {
+    召 "waiting" 【巽为风卦】 名取 state "waiting"
+    召 "seqs" 【巽为风卦】 名取 state "seqs"
+    巽 waiting "ref" {
+        召 "seq" 【巽为风卦】 名取 seqs ref
+        召 "id" 【巽为风卦】 名取 seq "request_id"
+        艮 id == request_id {
+            坎籍 "seq" "schedulable" 1
+            坎籍 "seqs" ref seq
+        }
+    }
+    坎籍 "state" "seqs" seqs
+    乾 "果" state
+}
+
+# error 非空时调用方按源异常结束本次 abort。先逐项查在途队列，再改变任何请求。
+益 "abort_sequence" "state" "request_ids" {
+    召 "seqs" 【巽为风卦】 名取 state "seqs"
+    召 "inflight" 【巽为风卦】 名取 state "_prefill_inflight"
+    乾 "error" ""
+    巽 inflight "ref" {
+        召 "seq" 【巽为风卦】 名取 seqs ref
+        召 "id" 【巽为风卦】 名取 seq "request_id"
+        召 "hit" 【风雷益卦】 含 request_ids id
+        艮 hit == 1 {
+            召 "error" 【离为火卦】 拼 "Flush in-flight prefill before aborting request " id
+            破
+        }
+    }
+    小畜 "aborted"
+    艮 error == "" {
+        召 "num_aborted" 【巽为风卦】 名取 state "num_aborted"
+        小畜 "queues" "running" "waiting"
+        巽 request_ids "request_id" {
+            巽 queues "name" {
+                召 "queue" 【巽为风卦】 名取 state name
+                巽 queue "ref" {
+                    召 "seq" 【巽为风卦】 名取 seqs ref
+                    召 "id" 【巽为风卦】 名取 seq "request_id"
+                    艮 id == request_id {
+                        召 "status" 【巽为风卦】 名取 seq "status"
+                        # FINISHED_STOPPED=3 开始均为终态。FINISHED_ABORTED=5。
+                        艮 status < 3 {
+                            坎籍 "seq" "status" 5
+                            坎籍 "seqs" ref seq
+                            小畜 "aborted" ref
+                            震 "num_aborted" + 1
+                        }
+                    }
+                }
+            }
+        }
+        坎籍 "state" "num_aborted" num_aborted
+        坎籍 "state" "seqs" seqs
+    }
+    坎籍 "果" "state" state
+    坎籍 "果" "aborted" aborted
+    坎籍 "果" "error" error
+}
+
+益 "get_num_unfinished_seqs" "state" {
+    乾 "果" 0
+    小畜 "names" "waiting" "running" "prompted" "_prefill_inflight"
+    巽 names "key" {
+        召 "queue" 【巽为风卦】 名取 state key
+        召 "size" 【巽为风卦】 项数 queue
+        震 "果" + size
+    }
+}
+益 "has_unfinished_seqs" "state" {
+    召 get_num_unfinished_seqs state = "n"
+    乾 "果" 0
+    艮 n > 0 {
+        乾 "果" 1
+    }
+}
+益 "get_sum_prompt_len_running" "state" {
+    召 "seqs" 【巽为风卦】 名取 state "seqs"
+    召 "running" 【巽为风卦】 名取 state "running"
+    召 "n" 【巽为风卦】 项数 running
+    乾 "sum" 0
+    巽 running "ref" {
+        召 "seq" 【巽为风卦】 名取 seqs ref
+        召 "prompt_len" 【巽为风卦】 名取 seq "prompt_len"
+        震 "sum" + prompt_len
+    }
+    小畜 "果" n sum
+}
+
+益 "get_sum_prompt_len_waiting" "state" {
+    召 "seqs" 【巽为风卦】 名取 state "seqs"
+    召 "waiting" 【巽为风卦】 名取 state "waiting"
+    召 "prompted" 【巽为风卦】 名取 state "prompted"
+    召 "n" 【巽为风卦】 项数 waiting
+    召 "m" 【巽为风卦】 项数 prompted
+    震 "n" + m
+    乾 "sum" 0
+    巽 waiting "ref" {
+        召 "seq" 【巽为风卦】 名取 seqs ref
+        召 "prompt_len" 【巽为风卦】 名取 seq "prompt_len"
+        震 "sum" + prompt_len
+    }
+    小畜 "果" n sum
+}
+
+益 "get_sum_prompt_len_chunked" "state" {
+    召 "seqs" 【巽为风卦】 名取 state "seqs"
+    小畜 "queues" "waiting" "_prefill_inflight"
+    乾 "n" 0
+    乾 "sum" 0
+    巽 queues "key" {
+        召 "queue" 【巽为风卦】 名取 state key
+        巽 queue "ref" {
+            召 "seq" 【巽为风卦】 名取 seqs ref
+            召 "rest" 【巽为风卦】 名取 seq "chunked_rest_len"
+            艮 rest > 0 {
+                召 "prompt_len" 【巽为风卦】 名取 seq "prompt_len"
+                震 "sum" + prompt_len
+                震 "n" + 1
+            }
+        }
+    }
+    小畜 "果" n sum
+}
+
+益 "get_num_preempted_seqs" "state" {
+    召 "果" 【巽为风卦】 名取 state "num_preempted"
+}
+
+益 "get_num_aborted_seqs" "state" {
+    召 "果" 【巽为风卦】 名取 state "num_aborted"
+}
+
+益 "get_num_free_gpu_blocks" "state" {
+    召 "果" 【巽为风卦】 名取 state "free_blocks"
+}
+
+# 两个图像哨兵值来自 Scheduler 的 vocab_size 与 MMTokenOffset。
+益 "_is_inside_image_pad_region" "k_len" "token_ids" "MM_TOKEN_IMAGE" "MM_TOKEN_IMAGE_PAD" {
+    乾 "果" 0
+    召 "token" 【巽为风卦】 项 token_ids k_len
+    艮 token == MM_TOKEN_IMAGE_PAD {
+        乾 "i" k_len
+        复 {
+            艮 i == 0 {
+                破
+            }
+            震 "i" - 1
+            召 "token" 【巽为风卦】 项 token_ids i
+            艮 token == MM_TOKEN_IMAGE {
+                乾 "果" 1
+                破
+            }
+            艮 token != MM_TOKEN_IMAGE_PAD {
+                破
+            }
+        }
+    }
+}
+
+益 "_adjust_chunk_size" "q_len" "old_k_len" "token_ids" "make_larger" "MM_TOKEN_IMAGE" "MM_TOKEN_IMAGE_PAD" {
+    乾 "果" q_len
+    乾 "k_len" q_len
+    震 "k_len" + old_k_len
+    召 "length" 【巽为风卦】 项数 token_ids
+    艮 k_len < length {
+        召 _is_inside_image_pad_region k_len token_ids MM_TOKEN_IMAGE MM_TOKEN_IMAGE_PAD = "inside"
+        艮 inside == 1 {
+            艮 make_larger == 1 {
+                复 {
+                    艮 k_len >= length {
+                        破
+                    }
+                    召 "token" 【巽为风卦】 项 token_ids k_len
+                    艮 token != MM_TOKEN_IMAGE_PAD {
+                        破
+                    }
+                    震 "k_len" + 1
+                }
+            } 不然 {
+                复 {
+                    艮 k_len <= old_k_len {
+                        破
+                    }
+                    乾 "previous" k_len
+                    震 "previous" - 1
+                    召 "token" 【巽为风卦】 项 token_ids previous
+                    艮 token != MM_TOKEN_IMAGE_PAD {
+                        艮 token == MM_TOKEN_IMAGE {
+                            震 "k_len" - 1
+                        }
+                        破
+                    }
+                    震 "k_len" - 1
+                }
+            }
+            乾 "果" k_len
+            震 "果" - old_k_len
+        }
+    }
+}
+
+益 "_cp_padded_tokens" "q" "cp_align" {
+    乾 "rounded" q
+    震 "rounded" + cp_align
+    震 "rounded" - 1
+    rounded 除 cp_align = "果" "remainder"
+    震 "果" * cp_align
+}
+
+# 原 _schedule_prefill 在队列、KV 容量与 K 总预算检查后的连续决策块。
+# 返回 [动作, 本次实际选入的 q, 更新后批量 token 数, 余下的 checkpoint]。
+益 "_plan_prefill_chunk" "token_ids" "start_offset" "chunk_checkpoints" "settings" {
+    召 "max_num_batched_tokens" 【巽为风卦】 名取 settings "max_num_batched_tokens"
+    召 "num_batched_tokens" 【巽为风卦】 名取 settings "num_batched_tokens"
+    召 "lookahead_tokens" 【巽为风卦】 名取 settings "lookahead_tokens"
+    召 "chunked_prefill" 【巽为风卦】 名取 settings "chunked_prefill"
+    召 "cp_align" 【巽为风卦】 名取 settings "cp_align"
+    召 "scheduled_empty" 【巽为风卦】 名取 settings "scheduled_empty"
+    召 "image" 【巽为风卦】 名取 settings "MM_TOKEN_IMAGE"
+    召 "pad" 【巽为风卦】 名取 settings "MM_TOKEN_IMAGE_PAD"
+    召 "seq_workload" 【巽为风卦】 项数 token_ids
+    震 "seq_workload" - start_offset
+    乾 "action" "break"
+    乾 "selected_q" 0
+    乾 "remaining" chunk_checkpoints
+    复 1 {
+        艮 seq_workload < lookahead_tokens {
+            乾 "action" "error_lookahead"
+            破
+        }
+        乾 "budget" max_num_batched_tokens
+        震 "budget" - num_batched_tokens
+        budget 除 cp_align = "groups" "remainder"
+        震 "groups" * cp_align
+        乾 "seqlen_q" seq_workload
+        艮 seqlen_q > groups {
+            乾 "seqlen_q" groups
+        }
+
+        乾 "consumed" 0
+        乾 "end" start_offset
+        震 "end" + seqlen_q
+        巽 chunk_checkpoints "checkpoint" {
+            艮 checkpoint <= start_offset {
+                震 "consumed" + 1
+            } 不然 {
+                艮 checkpoint <= end {
+                    乾 "seqlen_q" checkpoint
+                    震 "seqlen_q" - start_offset
+                    震 "consumed" + 1
+                }
+                破
+            }
+        }
+        召 "remaining" 【巽为风卦】 跳 chunk_checkpoints consumed
+        召 _adjust_chunk_size seqlen_q start_offset token_ids scheduled_empty image pad = "new_seqlen_q"
+        召 _cp_padded_tokens new_seqlen_q cp_align = "padded"
+        艮 padded > budget {
+            召 _adjust_chunk_size seqlen_q start_offset token_ids 0 image pad = "new_seqlen_q"
+            召 _cp_padded_tokens new_seqlen_q cp_align = "padded"
+        }
+        艮 new_seqlen_q == 0 {
+            艮 scheduled_empty == 1 {
+                乾 "action" "error_empty_batch"
+            }
+            破
+        }
+        艮 new_seqlen_q < seq_workload {
+            艮 chunked_prefill == 0 {
+                破
+            }
+        }
+        艮 new_seqlen_q < lookahead_tokens {
+            破
+        }
+        乾 "selected_q" new_seqlen_q
+        震 "num_batched_tokens" + padded
+        乾 "action" "schedule"
+    }
+    小畜 "果" action selected_q num_batched_tokens remaining
+}
+
+# 持锁宿主承接块检查、分配、释放、状态克隆和 MTP 槽；道码保存每次决策的队列及序列状态。
+益 "_prefill_native" "op" "args" {
+    小畜 "request" op args
+    召 "wire" 【山火贲卦】 序列化 request
+    召 【水风井卦】 倾诉 wire "\n"
+    召 "reply" 【水风井卦】 汲水
+    召 "果" 【山火贲卦】 反序列化 reply
+}
+
+益 "_prefill_call_id" "op" "id" {
+    小畜 "args" id
+    召 _prefill_native op args = "果"
+}
+
+益 "_prefill_fork_blocks" "table" "num_reserve_blocks" "partial" "new_blocks" {
+    乾 "index" num_reserve_blocks
+    小畜 "pairs"
+    艮 partial != 0 {
+        召 "src" 【巽为风卦】 项 table index
+        召 "dst" 【巽为风卦】 项 new_blocks 0
+        小畜 "pairs" src dst
+        震 "index" + 1
+    }
+    召 "rest" 【巽为风卦】 跳 table index
+    巽 rest "src" { 小畜 "pairs" src 0 }
+    留首 "table" num_reserve_blocks
+    巽 new_blocks "dst" { 小畜 "table" dst }
+    小畜 "果" table pairs
+}
+
+益 "_schedule_prefill" "case" {
+    召 "settings" 【巽为风卦】 名取 case "settings"
+    召 "waiting" 【巽为风卦】 名取 case "waiting"
+    召 "seqs" 【巽为风卦】 名取 case "seqs"
+    召 "num_curr_seqs" 【巽为风卦】 名取 case "running_count"
+    召 "tokens_chunked_prefill_remaining" 【巽为风卦】 名取 case "tokens_chunked_prefill_remaining"
+    召 "engine_type" 【巽为风卦】 名取 settings "engine_type"
+    艮 engine_type == 1 { 乾 "num_curr_seqs" 0 }
+    召 "max_num_prompts" 【巽为风卦】 名取 settings "max_num_prompts"
+    召 "prompt_limit" 【巽为风卦】 名取 settings "prompt_limit"
+    召 "k_budget" 【巽为风卦】 名取 settings "prefill_max_sum_seqlen_k"
+    召 "lookahead" 【巽为风卦】 名取 settings "lookahead_tokens"
+    乾 "num_batched_tokens" 0
+    乾 "error" ""
+    乾 "head" 0
+    小畜 "scheduled"
+    小畜 "ignored"
+    小畜 "finished"
+    小畜 "seqlens_q"
+    小畜 "clone_blocks"
+    小畜 "clone_states"
+    小畜 "args"
+    小畜 "dead" 5 9 8
+    巽 waiting "id" {
+        召 "seq" 【巽为风卦】 名取 seqs id
+        召 "status" 【巽为风卦】 名取 seq "status"
+        召 "schedulable" 【巽为风卦】 名取 seq "schedulable"
+        召 "already_dead" 【风雷益卦】 含 dead status
+        艮 already_dead == 1 {
+            小畜 "ignored" id
+            震 "head" + 1
+        } 不然 {
+            艮 schedulable == 0 { 破 }
+            召 "tokens" 【巽为风卦】 名取 seq "token_ids"
+            召 "length" 【巽为风卦】 项数 tokens
+            召 "table" 【巽为风卦】 名取 seq "block_table"
+            召 "size" 【巽为风卦】 项数 table
+            召 "branch" 【巽为风卦】 名取 seq "branch_id"
+            召 "tag" 【离为火卦】 截 branch 0 1
+            召 "blocks" 【巽为风卦】 名取 seq "num_blocks"
+            召 "cached" 【巽为风卦】 名取 seq "num_tokens"
+            召 "inflight" 【巽为风卦】 名取 seq "total_inflight_tokens"
+            乾 "start" cached
+            震 "start" + inflight
+            乾 "prefix_hit" 0
+            乾 "discard" 0
+            艮 size == 0 {
+                乾 "prefix_hit" 1
+                艮 length > prompt_limit {
+                    乾 "discard" 1
+                } 不然 {
+                    清空 "args"
+                    小畜 "args" id blocks
+                    召 _prefill_native "can_allocate" args = "can"
+                    艮 can == 1 { 破 }
+                    艮 can == 2 { 乾 "discard" 1 }
+                }
+            } 不然 {
+                艮 tag == "_" {
+                    乾 "prefix_hit" 1
+                    艮 length > prompt_limit {
+                        召 "branch" 【离为火卦】 截 branch 1
+                        坎籍 "seq" "branch_id" branch
+                        坎籍 "seq" "status" 6
+                        召 _prefill_call_id "free_seq" id = "freed"
+                        召 "table" 【巽为风卦】 项 freed 0
+                        召 "slot" 【巽为风卦】 项 freed 1
+                        坎籍 "seq" "block_table" table
+                        坎籍 "seq" "info_slot" slot
+                        乾 "discard" 1
+                    } 不然 {
+                        召 "width" 【巽为风卦】 名取 seq "block_size"
+                        cached 除 width = "reserve" "partial"
+                        艮 reserve > size {
+                            乾 "error" "reserve_blocks"
+                            破
+                        }
+                        乾 "required" blocks
+                        震 "required" - reserve
+                        清空 "args"
+                        小畜 "args" id required
+                        召 _prefill_native "can_allocate" args = "can"
+                        艮 can == 2 {
+                            乾 "error" "fork_never"
+                            破
+                        }
+                        艮 can == 1 { 破 }
+                        召 "branch" 【离为火卦】 截 branch 1
+                        坎籍 "seq" "branch_id" branch
+                        召 _prefill_call_id "clone_state" id = "cloned"
+                        召 "state" 【巽为风卦】 项 cloned 0
+                        召 "states" 【巽为风卦】 项 cloned 1
+                        巽 states "index" { 小畜 "clone_states" index }
+                        坎籍 "seq" "state_id" state
+                        召 _prefill_native "allocate_blocks" args = "new_blocks"
+                        召 _prefill_fork_blocks table reserve partial new_blocks = "fork"
+                        召 "table" 【巽为风卦】 项 fork 0
+                        召 "pairs" 【巽为风卦】 项 fork 1
+                        巽 pairs "n" { 小畜 "clone_blocks" n }
+                        坎籍 "seq" "block_table" table
+                        坎籍 "seqs" id seq
+                    }
+                }
+            }
+            艮 discard == 1 {
+                坎籍 "seq" "status" 6
+                坎籍 "seqs" id seq
+                小畜 "ignored" id
+                震 "head" + 1
+            } 不然 {
+                艮 num_curr_seqs >= max_num_prompts { 破 }
+                艮 k_budget < length { 破 }
+                震 "k_budget" - length
+                艮 prefix_hit == 0 {
+                    艮 start != 0 {
+                        艮 start < lookahead {
+                            乾 "error" "cached_lookahead"
+                            破
+                        }
+                    }
+                }
+                坎籍 "settings" "num_batched_tokens" num_batched_tokens
+                召 "n_scheduled" 【巽为风卦】 项数 scheduled
+                乾 "empty" 0
+                艮 n_scheduled == 0 { 乾 "empty" 1 }
+                坎籍 "settings" "scheduled_empty" empty
+                召 "checkpoints" 【巽为风卦】 名取 seq "chunk_checkpoints"
+                召 _plan_prefill_chunk tokens start checkpoints settings = "decision"
+                召 "checkpoints" 【巽为风卦】 项 decision 3
+                坎籍 "seq" "chunk_checkpoints" checkpoints
+                坎籍 "seqs" id seq
+                召 "action" 【巽为风卦】 项 decision 0
+                艮 action != "schedule" {
+                    艮 action != "break" { 乾 "error" action }
+                    破
+                }
+                召 "q" 【巽为风卦】 项 decision 1
+                召 "num_batched_tokens" 【巽为风卦】 项 decision 2
+                艮 status != 0 {
+                    乾 "error" "status"
+                    破
+                }
+                召 "size" 【巽为风卦】 项数 table
+                艮 size == 0 {
+                    清空 "args"
+                    小畜 "args" id blocks
+                    召 _prefill_native "allocate_seq" args = "allocation"
+                    召 "table" 【巽为风卦】 项 allocation 0
+                    召 "state" 【巽为风卦】 项 allocation 1
+                    坎籍 "seq" "block_table" table
+                    坎籍 "seq" "state_id" state
+                }
+                乾 "left" length
+                震 "left" - start
+                震 "left" - q
+                艮 left == 0 {
+                    震 "num_curr_seqs" + 1
+                    坎籍 "seq" "status" 1
+                    召 _prefill_call_id "allocate_mtp_info_slot" id = "slot"
+                    坎籍 "seq" "info_slot" slot
+                } 不然 {
+                    震 "tokens_chunked_prefill_remaining" + length
+                }
+                小畜 "scheduled" id
+                小畜 "seqlens_q" q
+                坎籍 "seq" "chunked_rest_len" left
+                坎籍 "seqs" id seq
+                震 "head" + 1
+                艮 left > 0 {
+                    艮 engine_type == 0 { 破 }
+                }
+            }
+        }
+    }
+    召 "waiting" 【巽为风卦】 跳 waiting head
+    坎籍 "outputs"
+    乾 "has_output" engine_type
+    召 "n" 【巽为风卦】 项数 scheduled
+    震 "has_output" + n
+    召 "n" 【巽为风卦】 项数 ignored
+    震 "has_output" + n
+    艮 error == "" {
+        艮 has_output > 0 {
+            坎籍 "outputs" "scheduled_seqs" scheduled
+            坎籍 "outputs" "finished_seqs" finished
+            坎籍 "outputs" "ignored_seqs" ignored
+            坎籍 "outputs" "seqlens_q" seqlens_q
+            坎籍 "outputs" "num_batched_tokens" num_batched_tokens
+            坎籍 "outputs" "num_cached_tokens_gpu" 0
+            坎籍 "outputs" "prompt_run" 1
+        }
+    }
+    坎籍 "果" "outputs" outputs
+    坎籍 "果" "seqs" seqs
+    坎籍 "果" "waiting" waiting
+    坎籍 "果" "clone_blocks" clone_blocks
+    坎籍 "果" "clone_states" clone_states
+    坎籍 "果" "tokens_chunked_prefill_remaining" tokens_chunked_prefill_remaining
+    坎籍 "果" "error" error
+}
+
+# 请求由持锁调用方执行的原语，序列和块表由宿主持有；整数句柄仅在本次调用有效。
+益 "_decode_native" "op" "args" {
+    小畜 "request" op args
+    召 "wire" 【山火贲卦】 序列化 request
+    召 【水风井卦】 倾诉 wire "\n"
+    召 "reply" 【水风井卦】 汲水
+    召 "果" 【山火贲卦】 反序列化 reply
+}
+
+益 "_decode_one" "op" "value" {
+    小畜 "args" value
+    召 _decode_native op args = "果"
+}
+
+# 对应 _schedule_decode 中 forked 提示队列的写时复制。外部 clone_state、allocate 先于边界检查。
+# 分配、回收 MTP 槽位。槽号 0 表示当前序列没有占用槽位。
+益 "allocate_mtp_info_slot" "id" "settings" {
+    召 "nextn" 【巽为风卦】 名取 settings "nextn"
+    召 "type" 【巽为风卦】 名取 settings "engine_type"
+    复 1 {
+        艮 nextn == 0 { 破 }
+        艮 type == 1 { 破 }
+        召 _decode_one "slot_id" id = "slot"
+        艮 slot != 0 { 破 }
+        小畜 "empty"
+        召 _decode_native "free_slots" empty = "pool"
+        召 "size" 【巽为风卦】 项数 pool
+        讼 size > 0
+        召 "slot" 【巽为风卦】 尾 pool
+        小畜 "binding" id slot
+        召 _decode_native "bind_slot" binding
+        召 _decode_native "pop_slot" empty
+    }
+}
+
+益 "release_mtp_info_slot" "id" "settings" {
+    召 _decode_one "slot_id" id = "slot"
+    艮 slot != 0 {
+        召 "cap" 【巽为风卦】 名取 settings "max_num_seqs"
+        讼 slot > 0
+        讼 slot <= cap
+        召 _decode_one "return_slot" slot
+        召 _decode_one "clear_info_slot" id
+    }
+}
+
+益 "get_num_used_mtp_info_slots" "settings" {
+    召 "果" 【巽为风卦】 名取 settings "max_num_seqs"
+    小畜 "empty"
+    召 _decode_native "free_slots" empty = "slots"
+    召 "available" 【巽为风卦】 项数 slots
+    震 "果" - available
+}
+
+益 "_clone_state" "id" "settings" {
+    召 "has_state" 【巽为风卦】 名取 settings "has_state_manager"
+    艮 has_state == 1 {
+        小畜 "empty"
+        召 _decode_native "allocate_state" empty = "fresh"
+        召 _decode_one "state_id" id = "original"
+        小畜 "binding" id original fresh
+        召 _decode_native "commit_state" binding
+    }
+}
+
+益 "free_seq_nolock" "id" "settings" {
+    召 release_mtp_info_slot id settings
+    召 _decode_one "state_id" id = "old"
+    艮 old != -1 {
+        小畜 "states" old
+        召 _decode_one "free_states" states = "rc"
+        讼 rc == 0
+    }
+    召 _decode_one "block_table" id = "blocks"
+    召 _decode_one "free_blocks" blocks = "rc"
+    讼 rc == 0
+    清空 "blocks"
+    小畜 "binding" id blocks
+    召 _decode_native "replace_table" binding
+}
+
+益 "free_finished_seqs" "settings" {
+    小畜 "empty"
+    召 _decode_native "running" empty = "running"
+    小畜 "finished"
+    小畜 "retained"
+    巽 running "id" {
+        召 _decode_one "is_finished" id = "done"
+        艮 done == 1 {
+            召 release_mtp_info_slot id settings
+            小畜 "finished" id
+        } 不然 {
+            小畜 "retained" id
+        }
+    }
+    召 _decode_one "replace_running" retained
+    乾 "果" finished
+}
+
+# 原 _preempt 追加 ignored_seqs 的效果以返回 1 表示，调用点立即追加同一序列。
+益 "_preempt" "id" "settings" {
+    召 _decode_one "status" id = "status"
+    讼 status == 1
+    召 "stop" 【巽为风卦】 名取 settings "stop_preempted_request"
+    召 _decode_one "so_status" id = "so"
+    乾 "stopped" stop
+    艮 so != 0 { 乾 "stopped" 1 }
+    艮 stopped == 1 {
+        乾 "reason" 0
+        艮 stop == 0 { 乾 "reason" 1 }
+        小畜 "warning" id reason
+        召 _decode_native "warn_preempt" warning
+        小畜 "binding" id 7
+        召 _decode_native "set_status" binding
+        召 free_seq_nolock id settings
+    } 不然 {
+        小畜 "warning" id 2
+        召 _decode_native "warn_preempt" warning
+        召 _decode_one "reset_for_recompute" id
+        召 _decode_one "push_waiting_front" id
+        小畜 "binding" id 0
+        召 _decode_native "set_status" binding
+        召 free_seq_nolock id settings
+    }
+    小畜 "empty"
+    召 _decode_native "count_preemption" empty
+    乾 "果" stopped
+}
+
+益 "_append_slot" "id" {
+    召 _decode_one "needed_blocks" id = "needed"
+    召 _decode_one "block_table" id = "blocks"
+    召 "n" 【巽为风卦】 项数 blocks
+    艮 n < needed {
+        乾 "last" 0
+        艮 n > 0 { 召 "last" 【巽为风卦】 尾 blocks }
+        召 _decode_one "allocate_next" last = "fresh"
+        小畜 "blocks" fresh
+        小畜 "binding" id blocks
+        召 _decode_native "replace_table" binding
+        震 "n" + 1
+    } 不然 {
+        艮 n > needed {
+            小畜 "redundant"
+            乾 "i" needed
+            复 {
+                艮 i >= n { 破 }
+                召 "block" 【巽为风卦】 项 blocks i
+                小畜 "redundant" block
+                震 "i" + 1
+            }
+            召 _decode_one "free_blocks" redundant
+            留首 "blocks" needed
+            小畜 "binding" id blocks
+            召 _decode_native "replace_table" binding
+            乾 "n" needed
+        }
+    }
+    讼 n == needed
+}
+
+益 "_decode_fork" "id" "settings" {
+    召 _clone_state id settings
+    小畜 "none"
+    召 _decode_native "allocate_block" none = "new_block"
+    召 _decode_one "cache" id = "cache"
+    召 "count" 【巽为风卦】 项 cache 0
+    召 "width" 【巽为风卦】 项 cache 1
+    召 "table" 【巽为风卦】 项 cache 2
+    震 "count" + width
+    震 "count" - 1
+    count 除 width = "blocks" "remainder"
+    召 "size" 【巽为风卦】 项数 table
+    讼 blocks <= size
+    乾 "last" blocks
+    震 "last" - 1
+    召 "old" 【巽为风卦】 项 table last
+    小畜 "clone" old new_block
+    乾 "i" blocks
+    复 {
+        艮 i >= size { 破 }
+        召 "old" 【巽为风卦】 项 table i
+        小畜 "clone" old 0
+        震 "i" + 1
+    }
+    留首 "table" last
+    小畜 "table" new_block
+    小畜 "args" id clone table
+    召 _decode_native "commit_blocks" args
+}
+
+益 "_schedule_decode" "settings" {
+    召 "max_seqs" 【巽为风卦】 名取 settings "max_num_seqs"
+    召 "has_state" 【巽为风卦】 名取 settings "has_state_manager"
+    召 "engine_type" 【巽为风卦】 名取 settings "engine_type"
+    召 "decode_step" 【巽为风卦】 名取 settings "decode_step"
+    小畜 "none"
+    召 free_finished_seqs settings = "finished"
+    小畜 "ignored"
+    召 _decode_native "waiting" none = "waiting"
+    巽 waiting "id" {
+        召 _decode_one "is_finished" id = "done"
+        艮 done == 1 {
+            小畜 "ignored" id
+            召 _decode_one "erase_waiting" id
+        }
+    }
+
+    召 _decode_native "prompted" none = "prompted"
+    巽 prompted "pair" {
+        召 _decode_native "running_size" none = "size"
+        艮 size >= max_seqs { 破 }
+        召 "id" 【巽为风卦】 项 pair 0
+        召 "forked" 【巽为风卦】 项 pair 1
+        召 _decode_one "status" id = "status"
+        艮 status == 5 {
+            小畜 "finished" id
+        } 不然 {
+            艮 forked == 1 {
+                艮 has_state == 1 {
+                    召 _decode_native "can_state" none = "yes"
+                    艮 yes == 0 { 破 }
+                }
+                召 _decode_native "can_block" none = "yes"
+                艮 yes == 0 { 破 }
+                召 _decode_fork id settings
+            }
+            艮 status == 0 {
+                召 _decode_one "set_running_status" id
+                召 allocate_mtp_info_slot id settings
+                召 _decode_one "append_running" id
+            } 不然 {
+                召 _decode_one "is_finished" id = "done"
+                讼 done == 1
+                小畜 "finished" id
+            }
+        }
+        召 _decode_native "pop_prompted" none
+    }
+
+    # 原 std::sort 对等长请求不规定次序。两次排序交回原生宿主，沿用调用方标准库的实际顺序。
+    召 _decode_native "sort_running_by_output_len" none = "running"
+    乾 "l" 0
+    召 "r" 【巽为风卦】 项数 running
+    小畜 "scheduled"
+    复 {
+        艮 l >= r { 破 }
+        召 "count" 【巽为风卦】 项数 scheduled
+        艮 count >= max_seqs { 破 }
+        乾 "index" r
+        震 "index" - 1
+        召 "id" 【巽为风卦】 项 running index
+        复 {
+            召 _decode_native "can_block" none = "yes"
+            艮 yes == 1 { 破 }
+            乾 "rest" r
+            震 "rest" - l
+            艮 rest <= 1 { 破 }
+            召 "victim" 【巽为风卦】 项 running l
+            召 _preempt victim settings = "stopped"
+            艮 stopped == 1 { 小畜 "ignored" victim }
+            震 "l" + 1
+        }
+        召 _decode_native "can_block" none = "yes"
+        艮 yes == 1 {
+            召 _append_slot id
+            召 _decode_one "move_running_out" index
+            小畜 "scheduled" id
+        } 不然 {
+            召 _preempt id settings = "stopped"
+            艮 stopped == 1 { 小畜 "ignored" id }
+        }
+        震 "r" - 1
+    }
+    讼 l == r
+    召 _decode_native "clear_running" none
+    召 _decode_one "sort_scheduled_by_len" scheduled = "scheduled"
+    乾 "previous" 0
+    艮 engine_type == 2 { 乾 "previous" 1 }
+    艮 decode_step > 0 { 乾 "previous" 1 }
+    小畜 "args" scheduled previous
+    召 _decode_native "mtp_schedule" args = "seqlens_q"
+    乾 "num_batched_tokens" 0
+    巽 seqlens_q "q" { 震 "num_batched_tokens" + q }
+    坎籍 "果" "scheduled" scheduled
+    坎籍 "果" "finished" finished
+    坎籍 "果" "ignored" ignored
+    坎籍 "果" "seqlens_q" seqlens_q
+    坎籍 "果" "num_batched_tokens" num_batched_tokens
+    坎籍 "果" "prompt_run" 0
+    坎籍 "果" "num_cached_tokens_gpu" 0
+}
+
+益 "free_seq" "id" "settings" {
+    召 "has_state" 【巽为风卦】 名取 settings "has_state_manager"
+    小畜 "none"
+    艮 has_state == 1 { 召 _decode_native "lock_state" none }
+    召 _decode_native "lock_block" none
+    乾 "ok" 1
+    蹇 {
+        召 free_seq_nolock id settings
+    } 化 "error" {
+        乾 "ok" 0
+    } 终 {
+        召 _decode_native "unlock_block" none
+        艮 has_state == 1 { 召 _decode_native "unlock_state" none }
+    }
+    讼 ok == 1
+}
+
+# 时长可使用 16 位十六进制的 binary64 位串交给宿主，保留有符号零和非有限值。
+益 "update_mtp_runtime" "num_seqs" "graph_size" "forward_ms" "sampler_ms" {
+    小畜 "args" num_seqs graph_size forward_ms sampler_ms
+    召 _decode_native "mtp_update_runtime" args = "rc"
+    讼 rc == 0
+}
+
+# 队列按对象编号引用 sequences，同一对象在不同队列中共享更新后的草稿和状态。
+益 "_schedule_zos_prologue" "st" {
+    召 "seqs" 【巽为风卦】 名取 st "sequences"
+    召 "inflight" 【巽为风卦】 名取 st "_prefill_inflight"
+    召 "running" 【巽为风卦】 名取 st "running"
+    召 "waiting" 【巽为风卦】 名取 st "waiting"
+    小畜 "front"
+    小畜 "draft"
+    乾 "error" ""
+    巽 inflight "id" {
+        召 "seq" 【巽为风卦】 名取 seqs id
+        召 "status" 【巽为风卦】 名取 seq "status"
+        艮 status >= 3 {
+            小畜 "running" id
+        } 不然 {
+            召 "effective" 【巽为风卦】 名取 seq "num_tokens"
+            召 "delta" 【巽为风卦】 名取 seq "last_inflight_tokens"
+            震 "effective" + delta
+            召 "tokens" 【巽为风卦】 名取 seq "token_ids"
+            召 "length" 【巽为风卦】 项数 tokens
+            艮 effective > length {
+                乾 "error" "effective_num_tokens <= seq.input.tokens.get_len()"
+                破
+            }
+            艮 effective == length {
+                艮 status != 1 {
+                    乾 "error" "seq.schedule.status == SequenceStatus::RUNNING"
+                    破
+                }
+                召 "type" 【巽为风卦】 名取 st "engine_type"
+                艮 type == 0 {
+                    召 "nextn" 【巽为风卦】 名取 st "nextn"
+                    艮 nextn > 0 {
+                        召 "pad" 【巽为风卦】 名取 st "_nextn_pad_token_id"
+                        清空 "draft"
+                        复 nextn {
+                            小畜 "draft" pad
+                        }
+                        坎籍 "seq" "draft_tokens" draft
+                        坎籍 "seqs" id seq
+                    }
+                }
+                小畜 "running" id
+            } 不然 {
+                艮 status != 0 {
+                    乾 "error" "seq.schedule.status == SequenceStatus::WAITING"
+                    破
+                }
+                小畜 "front" id
+            }
+        }
+    }
+    艮 error == "" {
+        清空 "inflight"
+        坎籍 "st" "_prefill_inflight" inflight
+        坎籍 "st" "_prefill_inflight_step_id" 0
+    }
+    # 每次 push_front 等价于已处理的中间块倒序排在原 waiting 之前。
+    # 错误出口也要交付已经入队的前缀，不反复复制旧队列。
+    召 "count" 【巽为风卦】 项数 front
+    艮 count > 0 {
+        召 "queued" 【巽为风卦】 反转 front
+        巽 waiting "prior" {
+            小畜 "queued" prior
+        }
+        乾 "waiting" queued
+    }
+    坎籍 "st" "running" running
+    坎籍 "st" "waiting" waiting
+    坎籍 "st" "sequences" seqs
+    坎籍 "st" "error" error
+    乾 "果" st
+}
+
+益 "_check_stop" "st" "id" {
+    召 "seqs" 【巽为风卦】 名取 st "sequences"
+    召 "seq" 【巽为风卦】 名取 seqs id
+    召 "eos" 【巽为风卦】 名取 st "eos_token_id"
+    召 "max_len" 【巽为风卦】 名取 st "max_model_len"
+    召 _stop_status seq eos max_len = "status"
+    坎籍 "seq" "status" status
+    坎籍 "seqs" id seq
+    坎籍 "st" "sequences" seqs
+    乾 "果" st
+}
+
+益 "_stop_status" "seq" "eos" "max_len" {
+    召 "tokens" 【巽为风卦】 名取 seq "token_ids"
+    召 "last" 【巽为风卦】 尾 tokens
+    召 "ignore" 【巽为风卦】 名取 seq "ignore_eos"
+    召 "status" 【巽为风卦】 名取 seq "status"
+    乾 "stop" 0
+    艮 ignore == 0 {
+        艮 last == eos {
+            乾 "stop" 1
+        }
+    }
+    艮 stop == 1 {
+        乾 "status" 3
+    } 不然 {
+        召 "length" 【巽为风卦】 项数 tokens
+        艮 length > max_len {
+            乾 "status" 4
+        } 不然 {
+            召 "prompt_len" 【巽为风卦】 名取 seq "prompt_len"
+            召 "max_tokens" 【巽为风卦】 名取 seq "max_tokens"
+            震 "length" - prompt_len
+            艮 length == max_tokens {
+                乾 "status" 4
+            }
+        }
+    }
+    乾 "果" status
+}
+
+# 数组在 CPU 已就绪。返回整个账本；成功时 process_result 中的两列按本次调用取值。
+益 "process_outputs" "st" "outputs" "accepted_token_ids" "output_token_ids" "so_status" "timestamp_ms" {
+    召 "sequences" 【巽为风卦】 名取 st "sequences"
+    召 "running" 【巽为风卦】 名取 st "running"
+    召 "waiting" 【巽为风卦】 名取 st "waiting"
+    召 "slots" 【巽为风卦】 名取 st "free_mtp_info_slots"
+    召 "capacity" 【巽为风卦】 名取 st "max_num_seqs"
+    召 "engine" 【巽为风卦】 名取 st "engine_type"
+    召 "eos" 【巽为风卦】 名取 st "eos_token_id"
+    召 "max_len" 【巽为风卦】 名取 st "max_model_len"
+    召 "lookup" 【巽为风卦】 名取 st "engram_lookup_table"
+    召 "step" 【巽为风卦】 名取 outputs "prefill_inflight_step_id"
+    召 "scheduled" 【巽为风卦】 名取 outputs "scheduled_seqs"
+    召 "qs" 【巽为风卦】 名取 outputs "seqlens_q"
+    召 "prompt" 【巽为风卦】 名取 outputs "prompt_run"
+    乾 "prologue_done" 0
+    艮 step != 0 {
+        召 "inflight_step" 【巽为风卦】 名取 st "_prefill_inflight_step_id"
+        艮 inflight_step == step {
+            小畜 "empty"
+            坎籍 "st" "_prefill_inflight" empty
+            坎籍 "st" "_prefill_inflight_step_id" 0
+        } 不然 {
+            乾 "prologue_done" 1
+        }
+    }
+    召 "accepted_size" 【巽为风卦】 项数 accepted_token_ids
+    召 "so_count" 【巽为风卦】 项数 so_status
+    小畜 "latencies"
+    小畜 "pushed"
+    小畜 "to_front"
+    小畜 "accepted"
+    乾 "i" 0
+    乾 "offset" 0
+    乾 "error" ""
+    巽 output_token_ids "emitted" {
+        召 "id" 【巽为风卦】 项 scheduled i
+        召 "seq" 【巽为风卦】 名取 sequences id
+        召 "q" 【巽为风卦】 项 qs i
+        召 "total" 【巽为风卦】 名取 seq "total_inflight_tokens"
+        召 "last" 【巽为风卦】 名取 seq "last_inflight_tokens"
+        艮 total == last {
+            乾 "total" 0
+            乾 "last" 0
+        } 不然 {
+            乾 "total" last
+        }
+        坎籍 "seq" "total_inflight_tokens" total
+        坎籍 "seq" "last_inflight_tokens" last
+        召 "status" 【巽为风卦】 名取 seq "status"
+        复 1 {
+            艮 status >= 3 {
+                召 _process_release seq slots capacity = "release"
+                召 "error" 【巽为风卦】 项 release 2
+                艮 error != "" {
+                    破
+                }
+                召 "seq" 【巽为风卦】 项 release 0
+                召 "slots" 【巽为风卦】 项 release 1
+                小畜 "pushed" 0
+                艮 prompt == 1 {
+                    艮 prologue_done == 0 {
+                        小畜 "running" id
+                    }
+                }
+                破
+            }
+            艮 status == 0 {
+                召 "blocks" 【巽为风卦】 名取 seq "block_table"
+                召 "blocks_len" 【巽为风卦】 项数 blocks
+                艮 blocks_len == 0 {
+                    小畜 "pushed" 0
+                    破
+                }
+            }
+            召 "prev" 【巽为风卦】 名取 seq "num_tokens"
+            乾 "cached" prev
+            震 "cached" + q
+            坎籍 "seq" "previous_num_tokens" prev
+            坎籍 "seq" "num_tokens" cached
+            艮 so_count > 0 {
+                召 "reported" 【巽为风卦】 项 so_status i
+                坎籍 "seq" "so_status" reported
+            }
+            召 "tokens" 【巽为风卦】 名取 seq "token_ids"
+            召 "length" 【巽为风卦】 项数 tokens
+            召 "draft" 【巽为风卦】 名取 seq "draft_tokens"
+            召 "allowed" 【巽为风卦】 项数 draft
+            震 "allowed" + length
+            艮 cached > allowed {
+                乾 "error" "seq.cache.num_tokens <= seq.input.tokens.get_len() + seq.get_nextn_len()"
+                破
+            }
+            艮 cached < length {
+                艮 prompt == 0 {
+                    乾 "error" "scheduler_outputs.prompt_run || prefill_finish_or_is_decode"
+                    破
+                }
+                小畜 "pushed" 0
+                艮 prologue_done == 0 {
+                    艮 status != 0 {
+                        乾 "error" "seq_ptr->schedule.status == SequenceStatus::WAITING"
+                        破
+                    }
+                    小畜 "to_front" id
+                }
+                破
+            }
+            艮 engine == 0 {
+                艮 status != 1 {
+                    乾 "error" "seq_ptr->schedule.status == SequenceStatus::RUNNING"
+                    破
+                }
+            }
+            艮 prompt == 1 {
+                艮 prologue_done == 0 {
+                    小畜 "running" id
+                }
+            }
+            清空 "accepted"
+            艮 accepted_size > 0 {
+                乾 "nd" q
+                震 "nd" - 1
+                乾 "j" offset
+                复 nd {
+                    召 "token" 【巽为风卦】 项 accepted_token_ids j
+                    艮 token == -1 {
+                        破
+                    }
+                    小畜 "accepted" token
+                    震 "j" + 1
+                }
+            }
+            坎籍 "seq" "accepted_tokens" accepted
+            坎籍 "seq" "last_output_token" emitted
+            召 "compressed" 【巽为风卦】 名取 seq "compressed_token_ids"
+            召 "so" 【巽为风卦】 名取 seq "so_status"
+            乾 "count" 0
+            艮 so == -1 {
+                乾 "status" 8
+                坎籍 "seq" "status" status
+                小畜 "tokens" 0
+                小畜 "compressed" 0
+                坎籍 "seq" "token_ids" tokens
+                乾 "count" 1
+            } 不然 {
+                乾 "candidates" accepted
+                小畜 "candidates" emitted
+                巽 candidates "token" {
+                    小畜 "tokens" token
+                    坎籍 "seq" "token_ids" tokens
+                    召 map_engram lookup token = "mapped"
+                    小畜 "compressed" mapped
+                    震 "count" + 1
+                    召 _stop_status seq eos max_len = "status"
+                    坎籍 "seq" "status" status
+                    艮 status >= 3 {
+                        破
+                    }
+                }
+            }
+            坎籍 "seq" "compressed_token_ids" compressed
+            艮 status >= 3 {
+                召 _process_release seq slots capacity = "release"
+                召 "error" 【巽为风卦】 项 release 2
+                艮 error != "" {
+                    破
+                }
+                召 "seq" 【巽为风卦】 项 release 0
+                召 "slots" 【巽为风卦】 项 release 1
+            }
+            小畜 "pushed" count
+            艮 prompt == 0 {
+                乾 "cached" prev
+                震 "cached" + count
+                坎籍 "seq" "num_tokens" cached
+            }
+            召 "length" 【巽为风卦】 项数 tokens
+            艮 cached > length {
+                乾 "error" "seq.cache.num_tokens <= seq.input.tokens.get_len()"
+                破
+            }
+            召 "prefix_len" 【巽为风卦】 名取 seq "prompt_len"
+            乾 "generated" length
+            震 "generated" - prefix_len
+            艮 generated == 1 {
+                召 "arrival" 【巽为风卦】 名取 seq "arrival_time"
+                乾 "elapsed" timestamp_ms
+                震 "elapsed" - arrival
+                小畜 "latencies" elapsed
+            }
+        }
+        坎籍 "sequences" id seq
+        艮 error != "" {
+            破
+        }
+        艮 accepted_size > 0 {
+            震 "offset" + q
+        }
+        震 "i" + 1
+    }
+    召 "front_count" 【巽为风卦】 项数 to_front
+    艮 front_count > 0 {
+        召 "queued" 【巽为风卦】 反转 to_front
+        巽 waiting "prior" {
+            小畜 "queued" prior
+        }
+        乾 "waiting" queued
+    }
+    艮 error == "" {
+        召 "output_count" 【巽为风卦】 项数 output_token_ids
+        召 "seqs_count" 【巽为风卦】 项数 scheduled
+        艮 output_count != seqs_count {
+            乾 "error" "num_output_tokens == static_cast<ssize_t>(scheduler_outputs.scheduled_seqs.size())"
+        }
+    }
+    坎籍 "st" "sequences" sequences
+    坎籍 "st" "free_mtp_info_slots" slots
+    坎籍 "st" "running" running
+    坎籍 "st" "waiting" waiting
+    坎籍 "st" "error" error
+    艮 error == "" {
+        小畜 "result" latencies pushed
+        坎籍 "st" "process_result" result
+    }
+    乾 "果" st
+}
+
+益 "_process_release" "seq" "slots" "max_num_seqs" {
+    召 "slot" 【巽为风卦】 名取 seq "info_slot"
+    乾 "error" ""
+    艮 slot != 0 {
+        艮 slot < 0 {
+            乾 "error" "seq.mtp.info_slot > 0"
+        } 不然 {
+            艮 slot > max_num_seqs {
+                乾 "error" "seq.mtp.info_slot <= max_num_seqs"
+            } 不然 {
+                小畜 "slots" slot
+                坎籍 "seq" "info_slot" 0
+                坎籍 "seq" "has_draft_info" 0
+            }
+        }
+    }
+    小畜 "果" seq slots error
+}
+
+# waiting[i] 是该请求的 schedule.schedulable。只查队首。
+益 "_has_prefill_waiting" "waiting" {
+    乾 "果" 0
+    召 "size" 【巽为风卦】 项数 waiting
+    艮 size > 0 {
+        召 "果" 【巽为风卦】 项 waiting 0
+    }
+}
+
+# 0 表示本步不投票，1 是 ALL 尝试点，2 是 ANY 尝试点。
+益 "_schedule_vote_point" "decode_step" "prefill_attempt_interval" "prefill_any_attempt_interval" {
+    乾 "果" 0
+    乾 "all_remainder" decode_step
+    震 "all_remainder" % prefill_attempt_interval
+    艮 all_remainder == 0 {
+        乾 "果" 1
+    }
+    艮 decode_step != 0 {
+        乾 "any_remainder" decode_step
+        震 "any_remainder" % prefill_any_attempt_interval
+        艮 any_remainder == 0 {
+            乾 "果" 2
+        }
+    }
+}
+
+# 公开炉按原 getter 返回 binary32 位样。0x3f666666 是源中的 0.9f。
+益 "_cache_allows_prefill" "total" "free" {
+    召 get_gpu_cache_usage total free 0 = "bits"
+    乾 "果" 0
+    艮 bits <= 1063675494 {
+        乾 "果" 1
+    } 不然 {
+        艮 bits >= 2147483648 {
+            艮 bits <= 4286578688 { 乾 "果" 1 }
+        }
+    }
+}
+
+# 缺省由 frame 供对端贡献。live_min=1 时发出本 rank 操作数，同步等候各 rank 的 MIN。
+益 "_schedule_reduce_min" "frame" "round" "local" {
+    召 "live" 【巽为风卦】 名取 frame "live_min" 备 0
+    艮 live == 1 {
+        小畜 "message" "min" round local
+        召 "wire" 【山火贲卦】 序列化 message
+        召 【水风井卦】 倾诉 wire "\n"
+        召 "line" 【水风井卦】 汲水
+        召 "果" 【山火贲卦】 反序列化 line
+        讼 果 >= 0
+        讼 果 <= 1
+    } 不然 {
+        召 "key" 【离为火卦】 拼 "peer_vote" round
+        召 "peer" 【巽为风卦】 名取 frame key
+        乾 "果" local
+        艮 peer < local {
+            乾 "果" peer
+        }
+    }
+}
+
+# 可重放的单 rank 调度决定。peer_vote 是其余 rank 对该次 MIN 的贡献，
+# 单 rank 取中性值 1。prefill_result 表示本地实际排队操作能否给出输出。
+# 三个借用向量的重置由返回的字段传出，GIL、块锁、队列执行和通信仍在宿主。
+
+# 在持锁宿主支持的连续运行中，取实际预填返回值参加第二轮投票。
+益 "_schedule_prefill_at_dispatch" "frame" {
+    坎籍 "phase"
+    召 "live" 【巽为风卦】 名取 frame "live_prefill" 备 0
+    艮 live == 1 {
+        召 "settings" 【巽为风卦】 名取 frame "prefill_settings"
+        召 "engine" 【巽为风卦】 名取 frame "engine_type"
+        召 "budget" 【巽为风卦】 名取 frame "max_num_batched_tokens"
+        坎籍 "settings" "engine_type" engine
+        坎籍 "settings" "max_num_batched_tokens" budget
+        召 "waiting" 【巽为风卦】 名取 frame "waiting_ids"
+        召 "seqs" 【巽为风卦】 名取 frame "sequences"
+        召 "running" 【巽为风卦】 名取 frame "running"
+        召 "count" 【巽为风卦】 项数 running
+        坎籍 "case" "settings" settings
+        坎籍 "case" "waiting" waiting
+        坎籍 "case" "seqs" seqs
+        坎籍 "case" "running_count" count
+        坎籍 "case" "tokens_chunked_prefill_remaining" 0
+        召 _schedule_prefill case = "phase"
+        召 "out" 【巽为风卦】 名取 phase "outputs"
+        召 "keys" 【巽为风卦】 项数 out
+        乾 "present" 0
+        艮 keys > 0 { 乾 "present" 1 }
+    } 不然 {
+        召 "present" 【巽为风卦】 名取 frame "prefill_result"
+    }
+    小畜 "果" present phase
+}
+
+益 "_schedule" "frame" {
+    坎籍 "phase"
+    小畜 "events"
+    小畜 "empty"
+    坎籍 "果" "clone_states" empty
+    坎籍 "果" "zero_states" empty
+    坎籍 "果" "clone_blocks" empty
+    坎籍 "果" "tokens_chunked_prefill_remaining" 0
+    召 "engine_type" 【巽为风卦】 名取 frame "engine_type"
+    乾 "mode" "decode"
+    复 1 {
+        艮 engine_type == 1 {
+            乾 "mode" "prefill"
+            小畜 "events" "prefill"
+            召 _schedule_prefill_at_dispatch frame = "attempt"
+            召 "outputs" 【巽为风卦】 项 attempt 0
+            召 "phase" 【巽为风卦】 项 attempt 1
+            召 "failure" 【巽为风卦】 名取 phase "error" 备 ""
+            艮 failure != "" {
+                乾 "mode" "prefill_error"
+                破
+            }
+            艮 outputs == 0 {
+                乾 "mode" "null"
+            }
+            破
+        }
+        艮 engine_type == 2 {
+            破
+        }
+        讼 engine_type == 0
+
+        召 "decode_step" 【巽为风卦】 名取 frame "decode_step"
+        召 "all_interval" 【巽为风卦】 名取 frame "prefill_attempt_interval"
+        召 "any_interval" 【巽为风卦】 名取 frame "prefill_any_attempt_interval"
+        召 _schedule_vote_point decode_step all_interval any_interval = "point"
+        艮 point == 0 {
+            破
+        }
+
+        小畜 "events" "cache"
+        召 "total" 【巽为风卦】 名取 frame "total_blocks"
+        召 "free" 【巽为风卦】 名取 frame "free_blocks"
+        召 _cache_allows_prefill total free = "want"
+        艮 want == 1 {
+            召 "waiting" 【巽为风卦】 名取 frame "waiting"
+            召 _has_prefill_waiting waiting = "want"
+        }
+        乾 "operand" want
+        艮 point == 2 {
+            乾 "operand" 1
+            震 "operand" - want
+        }
+        召 "event" 【离为火卦】 拼 "min" operand
+        小畜 "events" event
+        召 _schedule_reduce_min frame 1 operand = "vote"
+        艮 point == 2 {
+            艮 vote != 0 {
+                破
+            }
+        } 不然 {
+            艮 vote != 1 {
+                破
+            }
+        }
+
+        乾 "outputs" 0
+        艮 want == 1 {
+            小畜 "events" "prefill"
+            召 _schedule_prefill_at_dispatch frame = "attempt"
+            召 "outputs" 【巽为风卦】 项 attempt 0
+            召 "phase" 【巽为风卦】 项 attempt 1
+            召 "failure" 【巽为风卦】 名取 phase "error" 备 ""
+            艮 failure != "" {
+                乾 "mode" "prefill_error"
+                破
+            }
+        }
+        乾 "operand" 1
+        震 "operand" - outputs
+        召 "event" 【离为火卦】 拼 "min" operand
+        小畜 "events" event
+        召 _schedule_reduce_min frame 2 operand = "vote"
+        艮 vote == 0 {
+            艮 outputs == 1 {
+                乾 "mode" "prefill"
+            } 不然 {
+                乾 "mode" "idle_prefill"
+                小畜 "events" "idle_prefill"
+            }
+        }
+    }
+    艮 mode == "decode" {
+        小畜 "events" "decode"
+    }
+    召 "keys" 【巽为风卦】 项数 phase
+    艮 keys > 0 { 坎籍 "果" "prefill_phase" phase }
+    坎籍 "果" "mode" mode
+    坎籍 "果" "events" events
+}
+
+# schedule 的状态以请求 ID 共享。phase_outputs 由当步的 prefill/decode 后端提供。
+# golden_result 是 Sequence::mtp.next_golden_tokens 的外部返回值。池分配的参数按调用顺序收录。
+# 句柄只在同一次 decode 内有效，宿主按句柄次序返回稳定的请求 ID。
+益 "_decode_request_ids" "handles" "ids" {
+    小畜 "果"
+    巽 handles "handle" {
+        召 "id" 【巽为风卦】 项 ids handle
+        小畜 "果" id
+    }
+}
+
+# 进入阶段时用外层的队列及序列同步宿主。结束时回读同一宿主上已提交的资源状态。
+益 "_schedule_decode_phase" "st" {
+    坎籍 "initial"
+    小畜 "keys" "sequences" "running" "waiting" "prompted" "clone_states" "clone_blocks"
+    小畜 "keys" "free_mtp_info_slots" "free_blocks" "free_state_blocks" "num_preempted"
+    小畜 "keys" "engine_type" "decode_step" "max_num_seqs" "nextn" "decode_settings"
+    巽 keys "key" {
+        召 "value" 【巽为风卦】 名取 st key
+        坎籍 "initial" key value
+    }
+    小畜 "args" initial
+    召 _decode_native "decode_begin" args = "ids"
+    召 "cfg" 【巽为风卦】 名取 st "decode_settings"
+    小畜 "shared" "engine_type" "decode_step" "max_num_seqs" "nextn"
+    巽 shared "key" {
+        召 "value" 【巽为风卦】 名取 st key
+        坎籍 "cfg" key value
+    }
+    乾 "error" ""
+    坎籍 "out"
+    蹇 {
+        召 _schedule_decode cfg = "plan"
+        小畜 "lists" "scheduled" "finished" "ignored"
+        巽 lists "key" {
+            召 "handles" 【巽为风卦】 名取 plan key
+            召 _decode_request_ids handles ids = "requests"
+            召 "name" 【离为火卦】 拼 key "_seqs"
+            坎籍 "out" name requests
+        }
+        小畜 "fields" "seqlens_q" "num_batched_tokens" "num_cached_tokens_gpu" "prompt_run"
+        巽 fields "key" {
+            召 "value" 【巽为风卦】 名取 plan key
+            坎籍 "out" key value
+        }
+    } 化 "message" {
+        乾 "error" "decode_check"
+    }
+    小畜 "empty"
+    召 _decode_native "decode_commit" empty = "effects"
+    坎籍 "果" "effects" effects
+    坎籍 "果" "outputs" out
+    坎籍 "果" "error" error
+}
+
+益 "schedule" "st" {
+    召 "had_output" 【巽为风卦】 有实 st "outputs"
+    艮 had_output == 1 {
+        召 "previous_fields" 【巽为风卦】 诸名 st
+        乾 "nulls" "{\"outputs\":null"
+        小畜 "values"
+        巽 previous_fields "key" {
+            艮 key != "outputs" {
+                召 "real" 【巽为风卦】 有实 st key
+                艮 real == 1 { 小畜 "values" key } 不然 {
+                    召 "quoted" 【山火贲卦】 序列化 key
+                    召 "nulls" 【离为火卦】 拼 nulls "," quoted ":null"
+                }
+            }
+        }
+        召 "nulls" 【离为火卦】 拼 nulls "}"
+        召 "fresh" 【山火贲卦】 反序列化 nulls
+        巽 values "key" {
+            召 "value" 【巽为风卦】 名取 st key
+            坎籍 "fresh" key value
+        }
+        乾 "st" fresh
+    }
+    召 "engine" 【巽为风卦】 名取 st "engine_type"
+    召 "inflight" 【巽为风卦】 名取 st "_prefill_inflight"
+    召 "inflight_count" 【巽为风卦】 项数 inflight
+    坎籍 "st" "error" ""
+    复 1 {
+        艮 engine != 2 {
+            艮 inflight_count > 0 {
+                召 _schedule_zos_prologue st = "st"
+                召 "failure" 【巽为风卦】 名取 st "error"
+                艮 failure != "" {
+                    破
+                }
+            }
+        }
+        召 "seqs" 【巽为风卦】 名取 st "sequences"
+        召 "waiting" 【巽为风卦】 名取 st "waiting"
+        小畜 "flags"
+        巽 waiting "id" {
+            召 "seq" 【巽为风卦】 名取 seqs id
+            召 "flag" 【巽为风卦】 名取 seq "schedulable"
+            小畜 "flags" flag
+        }
+        乾 "frame" st
+        坎籍 "frame" "waiting" flags
+        坎籍 "frame" "waiting_ids" waiting
+        召 _schedule frame = "choice"
+        小畜 "cleared" "clone_states" "clone_blocks" "zero_states" "tokens_chunked_prefill_remaining"
+        巽 cleared "key" {
+            召 "value" 【巽为风卦】 名取 choice key
+            坎籍 "st" key value
+        }
+        召 "events" 【巽为风卦】 名取 choice "events"
+        坎籍 "st" "dispatch_events" events
+        召 "mode" 【巽为风卦】 名取 choice "mode"
+        乾 "used_prefill" 0
+        召 "live" 【巽为风卦】 名取 st "live_prefill" 备 0
+        艮 live == 1 {
+            召 "used_prefill" 【风雷益卦】 含 events "prefill"
+            艮 used_prefill == 1 {
+                召 "phase" 【巽为风卦】 名取 choice "prefill_phase"
+                召 "seqs" 【巽为风卦】 名取 phase "seqs"
+                坎籍 "st" "sequences" seqs
+                小畜 "effects" "waiting" "clone_blocks" "clone_states" "tokens_chunked_prefill_remaining"
+                巽 effects "key" {
+                    召 "value" 【巽为风卦】 名取 phase key
+                    坎籍 "st" key value
+                }
+                召 "paired" 【巽为风卦】 名取 st "live_decode" 备 0
+                召 "sync_resources" 【巽为风卦】 名取 st "sync_prefill_resources" 备 paired
+                艮 sync_resources == 1 {
+                    小畜 "empty_args"
+                    召 _prefill_native "prefill_resources" empty_args = "resources"
+                    小畜 "resource_keys" "free_blocks" "free_state_blocks" "free_mtp_info_slots"
+                    巽 resource_keys "key" {
+                        召 "value" 【巽为风卦】 名取 resources key
+                        坎籍 "st" key value
+                    }
+                }
+                艮 mode == "prefill_error" {
+                    召 "failure" 【巽为风卦】 名取 phase "error"
+                    坎籍 "st" "error" failure
+                    破
+                }
+            }
+        }
+        艮 mode == "idle_prefill" {
+            小畜 "empty"
+            坎籍 "out" "scheduled_seqs" empty
+            坎籍 "out" "seqlens_q" empty
+            坎籍 "out" "num_batched_tokens" 0
+            坎籍 "out" "num_cached_tokens_gpu" 0
+            坎籍 "out" "prompt_run" 1
+        } 不然 {
+            乾 "take_actual" 0
+            艮 mode == "prefill" { 乾 "take_actual" used_prefill }
+            艮 take_actual == 1 {
+                召 "out" 【巽为风卦】 名取 phase "outputs"
+            } 不然 {
+                乾 "take_decode" 0
+                艮 mode == "decode" {
+                    召 "take_decode" 【巽为风卦】 名取 st "live_decode" 备 0
+                }
+                艮 take_decode == 1 {
+                    召 _schedule_decode_phase st = "phase"
+                    召 "effects" 【巽为风卦】 名取 phase "effects"
+                    小畜 "keys" "sequences" "running" "waiting" "prompted" "clone_states" "clone_blocks"
+                    小畜 "keys" "free_mtp_info_slots" "free_blocks" "free_state_blocks" "num_preempted"
+                    巽 keys "key" {
+                        召 "value" 【巽为风卦】 名取 effects key
+                        坎籍 "st" key value
+                    }
+                    召 "seqs" 【巽为风卦】 名取 st "sequences"
+                    召 "failure" 【巽为风卦】 名取 phase "error"
+                    艮 failure != "" {
+                        坎籍 "st" "error" failure
+                        破
+                    }
+                    召 "out" 【巽为风卦】 名取 phase "outputs"
+                } 不然 {
+                    召 "plans" 【巽为风卦】 名取 st "phase_outputs"
+                    召 "out" 【巽为风卦】 名取 plans mode
+                }
+            }
+        }
+        # 持有多个调度器的宿主用稳定句柄访问属于该实例的三列借用存储。
+        召 "bind_storage" 【巽为风卦】 有实 st "storage_owner"
+        艮 bind_storage == 1 {
+            召 "owner" 【巽为风卦】 名取 st "storage_owner"
+            小畜 "missing_rows"
+            小畜 "queue_names" "finished_seqs" "ignored_seqs"
+            巽 queue_names "queue_name" {
+                召 "present" 【巽为风卦】 有实 out queue_name
+                艮 present == 0 { 坎籍 "out" queue_name missing_rows }
+            }
+            召 _make_outputs owner out = "out"
+        }
+        召 "batched" 【巽为风卦】 名取 out "num_batched_tokens"
+        召 "budget" 【巽为风卦】 名取 st "max_num_batched_tokens"
+        艮 batched > budget {
+            坎籍 "st" "error" "batch_budget"
+            破
+        }
+        召 "counter" 【巽为风卦】 名取 st "schedule_counter"
+        震 "counter" + 1
+        坎籍 "st" "schedule_counter" counter
+        召 "prompt" 【巽为风卦】 名取 out "prompt_run"
+        召 "scheduled" 【巽为风卦】 名取 out "scheduled_seqs"
+        召 "nextn" 【巽为风卦】 名取 st "nextn"
+        召 "count" 【巽为风卦】 项数 scheduled
+        艮 prompt == 1 {
+            坎籍 "st" "decode_step" 0
+        } 不然 {
+            坎籍 "st" "running" scheduled
+            召 "step" 【巽为风卦】 名取 st "decode_step"
+            震 "step" + 1
+            艮 step == 4294967296 {
+                乾 "step" 0
+            }
+            坎籍 "st" "decode_step" step
+            艮 nextn > 0 {
+                召 "slots" 【巽为风卦】 名取 st "free_mtp_info_slots"
+                召 "free" 【巽为风卦】 项数 slots
+                召 "used" 【巽为风卦】 名取 st "max_num_seqs"
+                震 "used" - free
+                艮 used != count {
+                    坎籍 "st" "error" "mtp_slots"
+                    破
+                }
+            }
+        }
+        召 "lengths" 【巽为风卦】 名取 out "seqlens_q"
+        召 "limit" 【巽为风卦】 名取 st "runtime_max_model_len"
+        召 "pool" 【巽为风卦】 名取 st "pool_allocations"
+        乾 "max_q" nextn
+        震 "max_q" + 1
+        乾 "sum_qk" 0
+        乾 "min_k" 0
+        乾 "max_k" 0
+        乾 "i" 0
+        小畜 "record"
+        巽 scheduled "id" {
+            召 "seq" 【巽为风卦】 名取 seqs id
+            召 "cnt" 【巽为风卦】 名取 seq "schedule_cnt"
+            震 "cnt" + 1
+            坎籍 "seq" "schedule_cnt" cnt
+            坎籍 "seqs" id seq
+            召 "q" 【巽为风卦】 项 lengths i
+            召 "k" 【巽为风卦】 名取 seq "num_tokens"
+            召 "total" 【巽为风卦】 名取 seq "total_inflight_tokens"
+            震 "k" + total
+            震 "k" + q
+            乾 "end" k
+            乾 "reserve" q
+            艮 prompt == 0 {
+                震 "end" - q
+                震 "end" + max_q
+                震 "end" + nextn
+                乾 "reserve" max_q
+            }
+            艮 end > limit {
+                坎籍 "st" "error" "position_end"
+                破
+            }
+            召 "golden" 【巽为风卦】 名取 seq "golden_result"
+            清空 "record"
+            小畜 "record" id prompt q k golden
+            小畜 "pool" record
+            乾 "product" q
+            震 "product" * k
+            震 "sum_qk" + product
+            艮 k > max_k {
+                乾 "max_k" k
+            }
+            艮 min_k == 0 {
+                乾 "min_k" k
+            } 不然 {
+                艮 min_k > k {
+                    乾 "min_k" k
+                }
+            }
+            震 "total" + reserve
+            坎籍 "seq" "total_inflight_tokens" total
+            坎籍 "seq" "last_inflight_tokens" reserve
+            坎籍 "seqs" id seq
+            震 "i" + 1
+        }
+        坎籍 "st" "pool_allocations" pool
+        坎籍 "st" "sequences" seqs
+        召 "failure" 【巽为风卦】 名取 st "error"
+        艮 failure != "" {
+            破
+        }
+        坎籍 "out" "sum_seqlen_qxk" sum_qk
+        坎籍 "out" "min_seqlen_k" min_k
+        坎籍 "out" "max_seqlen_k" max_k
+        召 "log_stats" 【巽为风卦】 名取 st "log_stats"
+        乾 "estimator" 0
+        艮 log_stats == 1 {
+            召 "estimator" 【巽为风卦】 名取 st "flops_estimator"
+        }
+        坎籍 "out" "flops_estimator" estimator
+        坎籍 "st" "last_step_num_batched_tokens" batched
+        召 "cached" 【巽为风卦】 名取 out "num_cached_tokens_gpu"
+        坎籍 "st" "last_step_cached_tokens" cached
+        坎籍 "out" "prefill_inflight_step_id" 0
+        艮 engine != 2 {
+            艮 prompt == 1 {
+                艮 count > 0 {
+                    坎籍 "out" "prefill_inflight_step_id" counter
+                    坎籍 "st" "_prefill_inflight_step_id" counter
+                    坎籍 "st" "_prefill_inflight" scheduled
+                }
+            }
+        }
+        坎籍 "st" "outputs" out
+    }
+    乾 "果" st
+}
+
+# 输入为本步输出与共享请求表。这里只按当前完成队列取长度，不依赖设备张量。
+益 "get_finished_seqs_info" "outputs" "sequences" {
+    召 "finished" 【巽为风卦】 名取 outputs "finished_seqs"
+    召 "count" 【巽为风卦】 项数 finished
+    乾 "sum_output_len" 0
+    乾 "sum_prompt_len" 0
+    乾 "payload_len_X" 0
+    巽 finished "id" {
+        召 "seq" 【巽为风卦】 名取 sequences id
+        召 "tokens" 【巽为风卦】 名取 seq "token_ids"
+        召 "output_len" 【巽为风卦】 项数 tokens
+        召 "prompt_len" 【巽为风卦】 名取 seq "prompt_len"
+        震 "output_len" - prompt_len
+        震 "sum_output_len" + output_len
+        震 "sum_prompt_len" + prompt_len
+        output_len 除 2 = "half" "remainder"
+        震 "half" + prompt_len
+        震 "half" * output_len
+        震 "payload_len_X" + half
+    }
+    小畜 "果" count sum_output_len sum_prompt_len payload_len_X
+}
+
+益 "is_empty" "outputs" {
+    召 "seqs" 【巽为风卦】 名取 outputs "scheduled_seqs"
+    召 "count" 【巽为风卦】 项数 seqs
+    乾 "果" 0
+    艮 count == 0 { 乾 "果" 1 }
+}
+
+益 "has_clone_or_zero" "storage" {
+    小畜 "names" "clone_states" "clone_blocks" "zero_states"
+    乾 "果" 0
+    巽 names "name" {
+        召 "refs" 【巽为风卦】 名取 storage name
+        召 "n" 【巽为风卦】 项数 refs
+        艮 n > 0 {
+            乾 "果" 1
+            破
+        }
+    }
+}
+
+# 调用方与 C++ 一致，负责保证 token_id 在非空表的索引范围内。
+益 "map_engram" "lookup" "token_id" {
+    召 "len" 【巽为风卦】 项数 lookup
+    乾 "果" token_id
+    艮 len > 0 {
+        召 "果" 【巽为风卦】 项 lookup token_id
+    }
+}
+
+# 在一次调用内登记要交给设备后端的操作。offset、size 单位都是字节。
+# add 只向批中登记复制。宿主在 submit 时提交批，然后依记录顺序发出 zero。
+益 "clone_and_zero_states_and_blocks" "states" "blocks" "clone_states" "clone_blocks" "zero_states" {
+    小畜 "events"
+    小畜 "release_states"
+    小畜 "release_blocks"
+    小畜 "kinds" "states" "blocks"
+    小畜 "event"
+    乾 "error" ""
+    巽 kinds "kind" {
+        乾 "pairs" clone_states
+        乾 "buffer" states
+        艮 kind == "blocks" {
+            乾 "pairs" clone_blocks
+            乾 "buffer" blocks
+        }
+        召 "shape" 【巽为风卦】 名取 pairs "shape"
+        召 "n" 【巽为风卦】 项 shape 0
+        艮 n > 0 {
+            召 "ndim" 【巽为风卦】 项数 shape
+            艮 ndim != 2 {
+                召 "error" 【离为火卦】 拼 kind "_shape"
+                破
+            }
+            召 "columns" 【巽为风卦】 项 shape 1
+            艮 columns != 2 {
+                召 "error" 【离为火卦】 拼 kind "_shape"
+                破
+            }
+            召 "rows" 【巽为风卦】 名取 buffer "rows"
+            召 "contiguous" 【巽为风卦】 名取 buffer "contiguous"
+            艮 rows <= 0 {
+                召 "error" 【离为火卦】 拼 kind "_storage"
+                破
+            }
+            艮 contiguous == 0 {
+                召 "error" 【离为火卦】 拼 kind "_storage"
+                破
+            }
+            召 "nbytes" 【巽为风卦】 名取 buffer "nbytes"
+            nbytes 除 rows = "width" "rest"
+            召 "entries" 【巽为风卦】 名取 pairs "values"
+            巽 entries "pair" {
+                召 "src" 【巽为风卦】 项 pair 0
+                召 "dst" 【巽为风卦】 项 pair 1
+                乾 "keep" 1
+                艮 kind == "states" {
+                    小畜 "release_states" src
+                } 不然 {
+                    小畜 "release_blocks" src
+                    艮 dst == 0 { 乾 "keep" 0 }
+                }
+                艮 keep == 1 {
+                    乾 "src_offset" src
+                    震 "src_offset" * width
+                    乾 "dst_offset" dst
+                    震 "dst_offset" * width
+                    清空 "event"
+                    小畜 "event" "add" kind src_offset dst_offset width
+                    小畜 "events" event
+                }
+            }
+        }
+    }
+    艮 error == "" {
+        小畜 "submit" "submit"
+        小畜 "events" submit
+        召 "shape" 【巽为风卦】 名取 zero_states "shape"
+        召 "n" 【巽为风卦】 项 shape 0
+        艮 n > 0 {
+            召 "ndim" 【巽为风卦】 项数 shape
+            艮 ndim != 1 {
+                乾 "error" "zero_shape"
+            } 不然 {
+                召 "indices" 【巽为风卦】 名取 zero_states "values"
+                巽 indices "index" {
+                    清空 "event"
+                    小畜 "event" "zero" index
+                    小畜 "events" event
+                }
+            }
+        }
+    }
+    坎籍 "果" "events" events
+    坎籍 "果" "error" error
+    艮 error == "" {
+        小畜 "release" release_states release_blocks
+        坎籍 "果" "release" release
+    }
+}
+
+# Tensor 边界以 uint32 原位样传输 float32。相乘时，两个 24 位有效数的乘积可以用 48 位整数精确保存。
+益 "_mtp_f32_mul" "left" "right" {
+    left 除 2147483648 = "ls" "lm"
+    right 除 2147483648 = "rs" "rm"
+    lm 除 8388608 = "le" "lf"
+    rm 除 8388608 = "re" "rf"
+    乾 "sign" 0
+    艮 ls != rs {
+        乾 "sign" 2147483648
+    }
+    乾 "果" sign
+    复 1 {
+        # NaN 保留负号与 payload，并将 signaling NaN 转为 quiet NaN。
+        # 两个都是 NaN 时先选 signaling，再选当前 token 的位样（与本机 C++ 的指令选数一致）。
+        小畜 "values" right left right left
+        乾 "index" 0
+        乾 "chosen" 0
+        巽 values "bits" {
+            bits 除 2147483648 = "ns" "nm"
+            nm 除 8388608 = "ne" "nf"
+            艮 ne == 255 {
+                艮 nf > 0 {
+                    艮 nf < 4194304 {
+                        乾 "chosen" bits
+                        震 "chosen" + 4194304
+                        破
+                    }
+                    艮 index >= 2 {
+                        乾 "chosen" bits
+                        破
+                    }
+                }
+            }
+            震 "index" + 1
+        }
+        艮 chosen != 0 {
+            乾 "果" chosen
+            破
+        }
+        艮 le == 255 {
+            艮 rm == 0 {
+                乾 "果" 2143289344
+            } 不然 {
+                震 "果" + 2139095040
+            }
+            破
+        }
+        艮 re == 255 {
+            艮 lm == 0 {
+                乾 "果" 2143289344
+            } 不然 {
+                震 "果" + 2139095040
+            }
+            破
+        }
+        艮 lm == 0 {
+            破
+        }
+        艮 rm == 0 {
+            破
+        }
+        艮 le == 0 {
+            乾 "le" 1
+        } 不然 {
+            震 "lf" + 8388608
+        }
+        艮 re == 0 {
+            乾 "re" 1
+        } 不然 {
+            震 "rf" + 8388608
+        }
+        乾 "product" lf
+        震 "product" * rf
+        乾 "scale" le
+        震 "scale" + re
+        震 "scale" - 300
+        乾 "width" 0
+        乾 "hi" product
+        复 {
+            艮 hi < 2 {
+                破
+            }
+            hi 除 2 = "hi" "unused"
+            震 "width" + 1
+        }
+        乾 "top" scale
+        震 "top" + width
+        乾 "unit" top
+        震 "unit" - 23
+        艮 unit < -149 {
+            乾 "unit" -149
+        }
+        乾 "shift" unit
+        震 "shift" - scale
+        艮 shift > 48 {
+            破
+        }
+        乾 "mant" product
+        艮 shift > 0 {
+            乾 "divisor" 1
+            复 shift {
+                震 "divisor" * 2
+            }
+            product 除 divisor = "mant" "remainder"
+            震 "remainder" * 2
+            艮 remainder > divisor {
+                震 "mant" + 1
+            } 不然 {
+                艮 remainder == divisor {
+                    乾 "parity" mant
+                    震 "parity" % 2
+                    震 "mant" + parity
+                }
+            }
+        } 不然 {
+            乾 "places" 0
+            震 "places" - shift
+            复 places {
+                震 "mant" * 2
+            }
+        }
+        艮 mant == 16777216 {
+            乾 "mant" 8388608
+            震 "top" + 1
+        }
+        艮 top > 127 {
+            震 "果" + 2139095040
+            破
+        }
+        艮 top > -126 {
+            震 "top" + 126
+            震 "top" * 8388608
+            震 "果" + top
+        }
+        震 "果" + mant
+    }
+}
+
+益 "process_MTPInfo" "scheduler_outputs" "use_nextn" "next_n_token_ids" "next_n_token_confidence_rates" {
+    召 "seqs" 【巽为风卦】 名取 scheduler_outputs "sequences"
+    召 "scheduled" 【巽为风卦】 名取 scheduler_outputs "scheduled_seqs"
+    召 "qlens" 【巽为风卦】 名取 scheduler_outputs "seqlens_q"
+    召 "prompt" 【巽为风卦】 名取 scheduler_outputs "prompt_run"
+    召 "nextn" 【巽为风卦】 名取 next_n_token_ids "width"
+    召 "tokens" 【巽为风卦】 名取 next_n_token_ids "rows"
+    召 "has_confidence" 【巽为风卦】 名取 next_n_token_confidence_rates "present"
+    乾 "error" ""
+    艮 has_confidence == 1 {
+        召 "width" 【巽为风卦】 名取 next_n_token_confidence_rates "width"
+        艮 width != nextn {
+            乾 "error" "nextn == next_n_token_confidence_rates_tensor.size(1)"
+        }
+        召 "confidence" 【巽为风卦】 名取 next_n_token_confidence_rates "rows"
+    }
+    乾 "i" 0
+    小畜 "empty"
+    小畜 "accept_rates"
+    巽 scheduled "ref" {
+        艮 error != "" {
+            破
+        }
+        召 "seq" 【巽为风卦】 名取 seqs ref
+        召 "status" 【巽为风卦】 名取 seq "status"
+        召 "blocks" 【巽为风卦】 名取 seq "block_table"
+        召 "nblocks" 【巽为风卦】 项数 blocks
+        复 1 {
+            艮 status == 0 {
+                艮 nblocks == 0 {
+                    破
+                }
+            }
+            召 "count" 【巽为风卦】 名取 seq "process_cnt"
+            震 "count" + 1
+            坎籍 "seq" "process_cnt" count
+            艮 status >= 3 {
+                破
+            }
+            召 "cached" 【巽为风卦】 名取 seq "num_tokens"
+            召 "q" 【巽为风卦】 项 qlens i
+            震 "cached" + q
+            召 "input" 【巽为风卦】 名取 seq "token_ids"
+            召 "length" 【巽为风卦】 项数 input
+            召 "draft" 【巽为风卦】 名取 seq "draft_tokens"
+            召 "draftn" 【巽为风卦】 项数 draft
+            艮 draftn == 0 {
+                艮 cached != length {
+                    破
+                }
+            }
+            召 "new_draft" 【巽为风卦】 项 tokens i
+            坎籍 "seq" "draft_tokens" new_draft
+            召 "old_rates" 【巽为风卦】 名取 seq "accept_rates"
+            召 "old_raw" 【巽为风卦】 名取 seq "confidence_raw"
+            坎籍 "seq" "prev_accept_rates" old_rates
+            坎籍 "seq" "prev_confidence_raw" old_raw
+            清空 "accept_rates"
+            坎籍 "seq" "confidence_raw" empty
+            艮 has_confidence == 1 {
+                召 "raw" 【巽为风卦】 项 confidence i
+                乾 "accept_rate" 1065353216
+                巽 raw "bits" {
+                    召 _mtp_f32_mul accept_rate bits = "accept_rate"
+                    小畜 "accept_rates" accept_rate
+                }
+                坎籍 "seq" "confidence_raw" raw
+            }
+            坎籍 "seq" "accept_rates" accept_rates
+            艮 use_nextn == 1 {
+                艮 nextn > 0 {
+                    召 "slot" 【巽为风卦】 名取 seq "info_slot"
+                    艮 slot == 0 {
+                        乾 "error" "mtp.info_slot != 0"
+                        破
+                    }
+                    艮 prompt == 0 {
+                        召 "has" 【巽为风卦】 名取 seq "has_draft_info"
+                        艮 has != 0 {
+                            乾 "error" "Previous draft info was not consumed before publishing new draft info"
+                            破
+                        }
+                        坎籍 "seq" "has_draft_info" 1
+                    }
+                }
+            }
+        }
+        坎籍 "seqs" ref seq
+        震 "i" + 1
+    }
+    坎籍 "scheduler_outputs" "sequences" seqs
+    坎籍 "scheduler_outputs" "error" error
+    乾 "果" scheduler_outputs
+}
+
+# py::object 用宿主句柄表示。失败的外部调用会停止分叉，保留此前已增加的引用计数。
+益 "_fork_host" "op" "value" {
+    小畜 "message" op value
+    召 "line" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 line "\n"
+    召 "line" 【水风井卦】 汲水
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "ok" 【巽为风卦】 项 reply 0
+    讼 ok == 1
+    召 "果" 【巽为风卦】 项 reply 1
+}
+
+益 "fork_seq" "state" "parent" "args" {
+    召 "cached" 【巽为风卦】 名取 parent "num_tokens"
+    讼 cached > 0
+    召 "params" 【巽为风卦】 名取 args "sampling_params"
+    召 _fork_host "prompt_logprobs" params = "requested"
+    讼 requested == 0
+    召 "tokens" 【巽为风卦】 名取 parent "tokens"
+    召 "compressed" 【巽为风卦】 名取 parent "compressed"
+    召 "length" 【巽为风卦】 项数 tokens
+    召 "compressed_len" 【巽为风卦】 项数 compressed
+    乾 "last" length
+    震 "last" - 1
+    乾 "incomplete" 0
+    艮 cached < last { 乾 "incomplete" 1 }
+    召 "replace" 【巽为风卦】 名取 args "replace_last_token_id"
+    艮 replace >= 0 {
+        弃尾 "tokens" 1
+        小畜 "tokens" replace
+        艮 compressed_len > 0 {
+            召 "lookup" 【巽为风卦】 名取 state "engram_lookup_table"
+            召 map_engram lookup replace = "mapped"
+            弃尾 "compressed" 1
+            小畜 "compressed" mapped
+        }
+    }
+    召 "request" 【巽为风卦】 名取 parent "request"
+    召 "seq_id" 【巽为风卦】 名取 args "seq_id"
+    召 "arrival" 【巽为风卦】 名取 args "arrival_time"
+    坎籍 "request" "seq_id" seq_id
+    坎籍 "request" "arrival_time" arrival
+    召 "multimodal" 【巽为风卦】 名取 parent "multi_modal_data"
+    小畜 "golden"
+    艮 incomplete == 0 {
+        召 "sp" 【巽为风卦】 名取 args "sp_token"
+        小畜 "golden" sp
+    }
+    召 "width" 【巽为风卦】 名取 state "block_size"
+    召 "hit" 【巽为风卦】 名取 parent "hit_tokens"
+    召 "blocks_arg" 【巽为风卦】 名取 args "blocks"
+    召 "blocks" 【巽为风卦】 名取 parent "block_table"
+    艮 blocks_arg != 0 { 召 _fork_host "blocks_buffer" blocks_arg = "blocks" }
+    召 "count" 【巽为风卦】 项数 blocks
+    讼 count > 0
+    召 "branch" 【巽为风卦】 名取 args "target_branch_id"
+    召 "matcher" 【巽为风卦】 名取 args "so_matcher"
+    乾 "so_status" 0
+    乾 "copy" 0
+    艮 matcher != 0 {
+        艮 incomplete == 0 { 乾 "so_status" 1 }
+        召 _fork_host "copy_matcher" matcher = "copy"
+    }
+    召 _fork_host "capture_params" params = "sampling"
+    召 "max_tokens" 【巽为风卦】 名取 sampling "max_tokens"
+    乾 "last_token" -1
+    艮 length > 0 { 召 "last_token" 【巽为风卦】 尾 tokens }
+    艮 cached > last { 乾 "cached" last }
+    乾 "status" 0
+    召 "limit" 【巽为风卦】 名取 state "max_model_len"
+    艮 length > limit { 乾 "status" 4 }
+    坎籍 "child" "token_count" length
+    坎籍 "child" "max_tokens" max_tokens
+    召 _block_table_capacity state child = "block_capacity"
+    # reserve 只要求容量下限；宿主以原有向量容量为下界。
+    召 _fork_host "reserve_blocks" block_capacity
+    乾 "token_capacity" length
+    震 "token_capacity" + max_tokens
+    乾 "compressed_capacity" compressed_len
+    震 "compressed_capacity" + max_tokens
+    小畜 "reserves" token_capacity compressed_capacity
+    召 _fork_host "reserve_tokens" reserves
+    坎籍 "child" "request" request
+    坎籍 "child" "tokens" tokens
+    坎籍 "child" "compressed" compressed
+    坎籍 "child" "compressed_count" compressed_len
+    坎籍 "child" "multi_modal_data" multimodal
+    坎籍 "child" "sampling_params" params
+    坎籍 "child" "sampling" sampling
+    坎籍 "child" "golden_tokens" golden
+    坎籍 "child" "last_output_token" last_token
+    坎籍 "child" "num_tokens" cached
+    坎籍 "child" "previous_num_tokens" cached
+    坎籍 "child" "block_size" width
+    坎籍 "child" "hit_tokens" hit
+    坎籍 "child" "block_table" blocks
+    坎籍 "child" "status" status
+    坎籍 "child" "schedulable" 1
+    坎籍 "child" "branch_id" branch
+    坎籍 "child" "so_status" so_status
+    坎籍 "child" "matcher" copy
+    召 _fork_host "pin_blocks" blocks
+    乾 "state_id" -1
+    召 "has_state" 【巽为风卦】 名取 state "has_state_manager"
+    艮 has_state == 1 {
+        召 "state_id" 【巽为风卦】 名取 parent "state_id"
+        召 _fork_host "pin_state" state_id
+    }
+    坎籍 "child" "state_id" state_id
+    艮 incomplete == 1 {
+        召 _fork_host "waiting_front" child
+    } 不然 {
+        召 _fork_host "prompted_back_forked" child
+    }
+    乾 "果" child
+}
+
+# live_alloc=1 时向持锁宿主逐次询问底层 can_allocate_nolock，缺省从 frame 取受控响应。
+益 "_allocation_pool_status" "frame" "pool" "n" {
+    召 "live" 【巽为风卦】 名取 frame "live_alloc" 备 0
+    艮 live == 1 {
+        小畜 "call" "can_allocate_nolock" pool n
+        召 "wire" 【山火贲卦】 序列化 call
+        召 【水风井卦】 倾诉 wire "\n"
+        召 "line" 【水风井卦】 汲水
+        召 "果" 【山火贲卦】 反序列化 line
+    } 不然 {
+        召 "key" 【离为火卦】 拼 pool "_status"
+        召 "果" 【巽为风卦】 名取 frame key
+    }
+}
+
+# AllocStatus 的 OK=0、LATER=1、NEVER=2 取自 block_manager.hpp。
+益 "_can_allocate_with_state" "frame" "num_blocks" {
+    召 _allocation_pool_status frame "block" num_blocks = "果"
+    艮 果 == 0 {
+        召 "present" 【巽为风卦】 名取 frame "has_state"
+        艮 present == 1 {
+            召 _allocation_pool_status frame "state" 1 = "state_status"
+            艮 state_status == 1 {
+                乾 "果" 1
+            }
+        }
+    }
+}
+
+# 四舍六入，恰好半格取偶。sig、twice_remainder 和 denominator 都是整数。
+益 "_cache_round_even" "sig" "twice_remainder" "denominator" {
+    乾 "果" sig
+    艮 twice_remainder > denominator {
+        震 "果" + 1
+    } 不然 {
+        艮 twice_remainder == denominator {
+            乾 "low" sig
+            震 "low" % 2
+            震 "果" + low
+        }
+    }
+}
+
+# 以 float 的 32 位 IEEE 754 位样传输，宿主按 binary32 解读；没有 JSON 非有限数丢失。
+# 原方法先做 int 加减，再 double 除法，最后窄化 float。以下有效域为原 int 运算未溢出的输入。
+益 "get_gpu_cache_usage" "total_num_gpu_blocks" "num_free_gpu_blocks" "num_gpu_blocks_to_use" {
+    乾 "n" total_num_gpu_blocks
+    震 "n" - num_free_gpu_blocks
+    震 "n" + num_gpu_blocks_to_use
+    乾 "d" total_num_gpu_blocks
+    乾 "sign" 0
+    艮 n < 0 {
+        乾 "sign" 2147483648
+        震 "n" * -1
+    }
+    艮 d < 0 {
+        乾 "reverse" 2147483648
+        震 "reverse" - sign
+        乾 "sign" reverse
+        震 "d" * -1
+    }
+    乾 "果" sign
+    复 1 {
+        艮 d == 0 {
+            艮 n == 0 {
+                # 本机 arm64 的无效浮点操作产生正的 quiet NaN。
+                乾 "果" 2143289344
+            } 不然 {
+                震 "果" + 2139095040
+            }
+            破
+        }
+        艮 n == 0 {
+            破
+        }
+        乾 "e" 127
+        复 32 {
+            艮 n >= d {
+                破
+            }
+            震 "n" * 2
+            震 "e" - 1
+        }
+        复 32 {
+            乾 "two_d" d
+            震 "two_d" * 2
+            艮 n < two_d {
+                破
+            }
+            乾 "d" two_d
+            震 "e" + 1
+        }
+        # n/d ∈ [1, 2)。除出 binary64 的 53 位有效数字，再按余数舍入。
+        乾 "rem" n
+        震 "rem" - d
+        乾 "sig" 1
+        复 52 {
+            震 "sig" * 2
+            震 "rem" * 2
+            艮 rem >= d {
+                震 "sig" + 1
+                震 "rem" - d
+            }
+        }
+        震 "rem" * 2
+        召 _cache_round_even sig rem d = "sig"
+        # 窄化至 24 位。上一次舍入若进位为 2，仍由下面的 sig24 进位统一处理。
+        sig 除 536870912 = "sig24" "lost"
+        震 "lost" * 2
+        召 _cache_round_even sig24 lost 536870912 = "sig24"
+        艮 sig24 == 16777216 {
+            震 "e" + 1
+            乾 "sig24" 8388608
+        }
+        震 "sig24" - 8388608
+        震 "e" * 8388608
+        震 "果" + e
+        震 "果" + sig24
+    }
+}
+
+# 宿主逐项执行张量和 Work 的操作，返回张量句柄或值。每条请求占一行。
+益 "_dp_tensor_call" "args" {
+    召 "wire" 【山火贲卦】 序列化 args
+    召 【水风井卦】 倾诉 wire "\n"
+    召 "line" 【水风井卦】 汲水
+    召 "果" 【山火贲卦】 反序列化 line
+}
+
+益 "_dp_allreduce" "ctx" "value" "op" {
+    召 "size" 【巽为风卦】 名取 ctx "dp_size"
+    乾 "果" value
+    艮 size != 1 {
+        召 "kind" 【巽为风卦】 名取 ctx "kind"
+        乾 "dtype" "i32"
+        艮 kind == "double" {
+            乾 "dtype" "f32"
+        }
+        艮 kind == "vdouble" {
+            乾 "dtype" "f32"
+        }
+        召 "on_cpu" 【巽为风卦】 名取 ctx "use_cpu_dp_group"
+        乾 "device" "cpu"
+        艮 on_cpu == 0 {
+            小畜 "def" "default_device"
+            召 _dp_tensor_call def = "device"
+        }
+        小畜 "create" "tensor" kind dtype device value
+        召 _dp_tensor_call create = "tensor"
+        小畜 "reduce" "allreduce" tensor op
+        召 _dp_tensor_call reduce = "work"
+        小畜 "wait" "wait" work
+        召 _dp_tensor_call wait = "done"
+        艮 kind == "vdouble" {
+            小畜 "cpu" "cpu" tensor
+            召 _dp_tensor_call cpu = "host_tensor"
+            召 "length" 【巽为风卦】 项数 value
+            小畜 "copy" "copy" host_tensor "f32" length kind
+            召 _dp_tensor_call copy = "果"
+        } 不然 {
+            小畜 "item" "item" tensor kind
+            召 _dp_tensor_call item = "果"
+        }
+    }
+}
+
+益 "_dp_allgather" "ctx" "value" {
+    召 "size" 【巽为风卦】 名取 ctx "dp_size"
+    乾 "果" value
+    艮 size != 1 {
+        召 "kind" 【巽为风卦】 名取 ctx "kind"
+        召 "dtype" 【巽为风卦】 名取 ctx "scalar_type"
+        召 "on_cpu" 【巽为风卦】 名取 ctx "use_cpu_dp_group"
+        乾 "device" "cpu"
+        艮 on_cpu == 0 {
+            小畜 "def" "default_device"
+            召 _dp_tensor_call def = "device"
+        }
+        小畜 "create" "tensor" kind dtype device value
+        召 _dp_tensor_call create = "input"
+        召 "length" 【巽为风卦】 项数 value
+        震 "length" * size
+        小畜 "alloc" "empty" dtype device length
+        召 _dp_tensor_call alloc = "output"
+        小畜 "gather" "allgather" output input
+        召 _dp_tensor_call gather = "work"
+        小畜 "wait" "wait" work
+        召 _dp_tensor_call wait = "done"
+        艮 on_cpu == 0 {
+            小畜 "cpu" "cpu" output
+            召 _dp_tensor_call cpu = "output"
+        }
+        小畜 "numel" "numel" output
+        召 _dp_tensor_call numel = "length"
+        小畜 "copy" "copy" output dtype length kind
+        召 _dp_tensor_call copy = "果"
+    }
+}
+
+# 构造七个按值字段。请求列存共享请求表的 ID，owner 是创建该输出的调度器 ID。
+益 "SchedulerOutputs" "fields" "owner" {
+    坎籍 "out" "storage_owner" owner
+    小畜 "owned" "scheduled_seqs" "prompt_run" "num_batched_tokens" "finished_seqs" "ignored_seqs" "seqlens_q" "num_cached_tokens_gpu"
+    巽 owned "key" {
+        召 "value" 【巽为风卦】 名取 fields key
+        坎籍 "out" key value
+    }
+    小畜 "zeroed" "sum_seqlen_qxk" "max_seqlen_k" "min_seqlen_k" "attn_tflops" "total_tflops" "flops_estimator" "prefill_inflight_step_id"
+    巽 zeroed "key" {
+        坎籍 "out" key 0
+    }
+    乾 "果" out
+}
+
+益 "_make_outputs" "owner" "fields" {
+    召 SchedulerOutputs fields owner = "果"
+}
+
+# owners 按调度器 ID 存当前账本。每次取用重新查三个向量，调用者负责所有者在读时仍在。
+益 "read_output_storage" "outputs" "owners" {
+    召 "owner" 【巽为风卦】 名取 outputs "storage_owner"
+    召 "live" 【巽为风卦】 名取 owners owner
+    小畜 "keys" "clone_states" "clone_blocks" "zero_states"
+    巽 keys "key" {
+        召 "values" 【巽为风卦】 名取 live key
+        坎籍 "storage" key values
+    }
+    乾 "果" storage
+}
+
+艮 篇终

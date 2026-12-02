@@ -1,0 +1,275 @@
+震 卷首 展
+家人 "scheduler" "_scheduler_native.dao"
+离 "N_is_empty" scheduler "N_is_empty"
+离 "N_has_clone_or_zero" scheduler "N_has_clone_or_zero"
+离 "N__dp_allreduce" scheduler "N__dp_allreduce"
+离 "N__dp_allgather" scheduler "N__dp_allgather"
+离 "N__has_prefill_waiting" scheduler "N__has_prefill_waiting"
+离 "N__schedule" scheduler "N__schedule"
+离 "N__is_inside_image_pad_region" scheduler "N__is_inside_image_pad_region"
+离 "N__adjust_chunk_size" scheduler "N__adjust_chunk_size"
+离 "N__schedule_prefill" scheduler "N__schedule_prefill"
+离 "N__can_allocate_with_state" scheduler "N__can_allocate_with_state"
+离 "N__clone_state" scheduler "N__clone_state"
+离 "N_free_seq_nolock" scheduler "N_free_seq_nolock"
+离 "N_free_seq" scheduler "N_free_seq"
+离 "N_free_finished_seqs" scheduler "N_free_finished_seqs"
+离 "N__preempt" scheduler "N__preempt"
+离 "N_allocate_mtp_info_slot" scheduler "N_allocate_mtp_info_slot"
+离 "N_release_mtp_info_slot" scheduler "N_release_mtp_info_slot"
+离 "N_get_num_used_mtp_info_slots" scheduler "N_get_num_used_mtp_info_slots"
+离 "N__append_slot" scheduler "N__append_slot"
+离 "N__schedule_decode" scheduler "N__schedule_decode"
+离 "N_schedule" scheduler "N_schedule"
+离 "N__schedule_zos_prologue" scheduler "N__schedule_zos_prologue"
+离 "N__check_stop" scheduler "N__check_stop"
+离 "N_process_outputs" scheduler "N_process_outputs"
+离 "N_process_MTPInfo" scheduler "N_process_MTPInfo"
+离 "N_get_finished_seqs_info" scheduler "N_get_finished_seqs_info"
+离 "N_Scheduler" scheduler "N_Scheduler"
+离 "N_add_sequence" scheduler "N_add_sequence"
+离 "N_abort_sequence" scheduler "N_abort_sequence"
+离 "N_has_unfinished_seqs" scheduler "N_has_unfinished_seqs"
+离 "N_get_num_unfinished_seqs" scheduler "N_get_num_unfinished_seqs"
+离 "N_map_engram" scheduler "N_map_engram"
+离 "N__block_table_capacity" scheduler "N__block_table_capacity"
+离 "N_get_gpu_cache_usage" scheduler "N_get_gpu_cache_usage"
+离 "N_get_num_free_gpu_blocks" scheduler "N_get_num_free_gpu_blocks"
+离 "N_get_num_preempted_seqs" scheduler "N_get_num_preempted_seqs"
+离 "N_get_num_aborted_seqs" scheduler "N_get_num_aborted_seqs"
+离 "N_get_sum_prompt_len_running" scheduler "N_get_sum_prompt_len_running"
+离 "N_get_sum_prompt_len_waiting" scheduler "N_get_sum_prompt_len_waiting"
+离 "N_get_sum_prompt_len_chunked" scheduler "N_get_sum_prompt_len_chunked"
+离 "N_set_schedulable" scheduler "N_set_schedulable"
+离 "N_fork_seq" scheduler "N_fork_seq"
+离 "N_clone_and_zero_states_and_blocks" scheduler "N_clone_and_zero_states_and_blocks"
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "frame" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 frame 0
+    召 "args" 【巽为风卦】 跳 frame 1
+    召 "out" 【山火贲卦】 反序列化 "[0]"
+    复 1 {
+        艮 name == "is_empty" {
+            召 N_is_empty args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "has_clone_or_zero" {
+            召 N_has_clone_or_zero args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_dp_allreduce" {
+            召 N__dp_allreduce args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_dp_allgather" {
+            召 N__dp_allgather args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_has_prefill_waiting" {
+            召 N__has_prefill_waiting args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_schedule" {
+            召 N__schedule args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_is_inside_image_pad_region" {
+            召 N__is_inside_image_pad_region args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_adjust_chunk_size" {
+            召 N__adjust_chunk_size args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_schedule_prefill" {
+            召 N__schedule_prefill args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_can_allocate_with_state" {
+            召 N__can_allocate_with_state args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_clone_state" {
+            召 N__clone_state args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "free_seq_nolock" {
+            召 N_free_seq_nolock args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "free_seq" {
+            召 N_free_seq args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "free_finished_seqs" {
+            召 N_free_finished_seqs args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_preempt" {
+            召 N__preempt args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "allocate_mtp_info_slot" {
+            召 N_allocate_mtp_info_slot args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "release_mtp_info_slot" {
+            召 N_release_mtp_info_slot args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "get_num_used_mtp_info_slots" {
+            召 N_get_num_used_mtp_info_slots args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_append_slot" {
+            召 N__append_slot args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_schedule_decode" {
+            召 N__schedule_decode args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "schedule" {
+            召 N_schedule args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_schedule_zos_prologue" {
+            召 N__schedule_zos_prologue args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_check_stop" {
+            召 N__check_stop args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "process_outputs" {
+            召 N_process_outputs args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "process_MTPInfo" {
+            召 N_process_MTPInfo args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "get_finished_seqs_info" {
+            召 N_get_finished_seqs_info args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "Scheduler" {
+            召 N_Scheduler args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "add_sequence" {
+            召 N_add_sequence args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "abort_sequence" {
+            召 N_abort_sequence args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "has_unfinished_seqs" {
+            召 N_has_unfinished_seqs args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "get_num_unfinished_seqs" {
+            召 N_get_num_unfinished_seqs args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "map_engram" {
+            召 N_map_engram args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "_block_table_capacity" {
+            召 N__block_table_capacity args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "get_gpu_cache_usage" {
+            召 N_get_gpu_cache_usage args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "get_num_free_gpu_blocks" {
+            召 N_get_num_free_gpu_blocks args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "get_num_preempted_seqs" {
+            召 N_get_num_preempted_seqs args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "get_num_aborted_seqs" {
+            召 N_get_num_aborted_seqs args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "get_sum_prompt_len_running" {
+            召 N_get_sum_prompt_len_running args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "get_sum_prompt_len_waiting" {
+            召 N_get_sum_prompt_len_waiting args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "get_sum_prompt_len_chunked" {
+            召 N_get_sum_prompt_len_chunked args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "set_schedulable" {
+            召 N_set_schedulable args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "fork_seq" {
+            召 N_fork_seq args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        艮 name == "clone_and_zero_states_and_blocks" {
+            召 N_clone_and_zero_states_and_blocks args = "result"
+            巽 result "item" { 小畜 "out" item }
+            破
+        }
+        召 "out" 【山火贲卦】 反序列化 "[-1]"
+    }
+    召 "wire" 【山火贲卦】 序列化 out
+    召 【水风井卦】 倾诉 wire "\n"
+}
+艮 卷终
