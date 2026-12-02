@@ -1,0 +1,160 @@
+震 卷首 展
+家人 "attn" "attn.dao"
+离 "_get_kv_stream" attn "_get_kv_stream"
+离 "V4AttentionBase____init__" attn "V4AttentionBase____init__"
+离 "V4AttentionBase__get_max_ag_bytes_per_rank" attn "V4AttentionBase__get_max_ag_bytes_per_rank"
+离 "V4AttentionBase___init_q_norms" attn "V4AttentionBase___init_q_norms"
+离 "V4AttentionBase___permute_q_b_proj_for_fused" attn "V4AttentionBase___permute_q_b_proj_for_fused"
+离 "V4AttentionBase___init_wv_o_proj" attn "V4AttentionBase___init_wv_o_proj"
+离 "V4AttentionBase___q_b_norm_rope" attn "V4AttentionBase___q_b_norm_rope"
+离 "V4AttentionBase___fused_norm_rope_cast_kwargs" attn "V4AttentionBase___fused_norm_rope_cast_kwargs"
+离 "V4AttentionBase___wv_and_o_proj" attn "V4AttentionBase___wv_and_o_proj"
+离 "V4Attention____init__" attn "V4Attention____init__"
+离 "V4Attention___init_q_projections" attn "V4Attention___init_q_projections"
+离 "V4Attention___init_compressor_and_indexer" attn "V4Attention___init_compressor_and_indexer"
+离 "V4Attention__get_max_ag_bytes_per_rank" attn "V4Attention__get_max_ag_bytes_per_rank"
+离 "V4Attention___project_q_and_swa" attn "V4Attention___project_q_and_swa"
+离 "V4Attention___prepare_swa_kv" attn "V4Attention___prepare_swa_kv"
+离 "V4Attention___project_q_b" attn "V4Attention___project_q_b"
+离 "V4Attention___resolve_shared_hidden" attn "V4Attention___resolve_shared_hidden"
+离 "V4Attention___project_current_hidden_inputs" attn "V4Attention___project_current_hidden_inputs"
+离 "V4Attention___store_main_kv" attn "V4Attention___store_main_kv"
+离 "V4Attention___compute_kv_ca_index" attn "V4Attention___compute_kv_ca_index"
+离 "V4Attention___get_prefill_kv_index" attn "V4Attention___get_prefill_kv_index"
+离 "V4Attention___prefill_attention" attn "V4Attention___prefill_attention"
+离 "V4Attention___decode_attention" attn "V4Attention___decode_attention"
+离 "V4Attention___store_yoco_full_kv" attn "V4Attention___store_yoco_full_kv"
+离 "V4Attention___prepare_prefill_kv" attn "V4Attention___prepare_prefill_kv"
+离 "V4Attention__forward" attn "V4Attention__forward"
+离 "DFlashAttention____init__" attn "DFlashAttention____init__"
+离 "DFlashAttention__update_main_cache" attn "DFlashAttention__update_main_cache"
+离 "DFlashAttention__forward_drafts" attn "DFlashAttention__forward_drafts"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "_get_kv_stream" {
+        召 _get_kv_stream debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4AttentionBase.__init__" {
+        召 V4AttentionBase____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4AttentionBase.get_max_ag_bytes_per_rank" {
+        召 V4AttentionBase__get_max_ag_bytes_per_rank debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4AttentionBase._init_q_norms" {
+        召 V4AttentionBase___init_q_norms debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4AttentionBase._permute_q_b_proj_for_fused" {
+        召 V4AttentionBase___permute_q_b_proj_for_fused debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4AttentionBase._init_wv_o_proj" {
+        召 V4AttentionBase___init_wv_o_proj debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4AttentionBase._q_b_norm_rope" {
+        召 V4AttentionBase___q_b_norm_rope debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4AttentionBase._fused_norm_rope_cast_kwargs" {
+        召 V4AttentionBase___fused_norm_rope_cast_kwargs debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4AttentionBase._wv_and_o_proj" {
+        召 V4AttentionBase___wv_and_o_proj debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention.__init__" {
+        召 V4Attention____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._init_q_projections" {
+        召 V4Attention___init_q_projections debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._init_compressor_and_indexer" {
+        召 V4Attention___init_compressor_and_indexer debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention.get_max_ag_bytes_per_rank" {
+        召 V4Attention__get_max_ag_bytes_per_rank debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._project_q_and_swa" {
+        召 V4Attention___project_q_and_swa debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._prepare_swa_kv" {
+        召 V4Attention___prepare_swa_kv debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._project_q_b" {
+        召 V4Attention___project_q_b debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._resolve_shared_hidden" {
+        召 V4Attention___resolve_shared_hidden debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._project_current_hidden_inputs" {
+        召 V4Attention___project_current_hidden_inputs debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._store_main_kv" {
+        召 V4Attention___store_main_kv debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._compute_kv_ca_index" {
+        召 V4Attention___compute_kv_ca_index debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._get_prefill_kv_index" {
+        召 V4Attention___get_prefill_kv_index debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._prefill_attention" {
+        召 V4Attention___prefill_attention debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._decode_attention" {
+        召 V4Attention___decode_attention debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._store_yoco_full_kv" {
+        召 V4Attention___store_yoco_full_kv debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention._prepare_prefill_kv" {
+        召 V4Attention___prepare_prefill_kv debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "V4Attention.forward" {
+        召 V4Attention__forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlashAttention.__init__" {
+        召 DFlashAttention____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlashAttention.update_main_cache" {
+        召 DFlashAttention__update_main_cache debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DFlashAttention.forward_drafts" {
+        召 DFlashAttention__forward_drafts debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

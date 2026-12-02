@@ -1,6 +1,7 @@
-"""Build, install and relocate the Python portion of the release, then call its scheduler, sequence and MTP programs."""
+"""Install and relocate the Python part of the release and exercise its packaged Dao programs."""
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,9 @@ ENTRYPOINTS = {
     "DEEPINFER_DAO_MTP_HOST": "_mtp_host.py",
 }
 PROGRAMS = (*ENTRYPOINTS.values(), "_scheduler_native.dao", "scheduler.dao", "sequence.dao", "_mtp_driver.dao", "mtp_varlen.dao")
+ATTENTION_PACKAGE = "deepinfer.model_executor.models.v4_modules"
+ATTENTION_DIR = Path(*ATTENTION_PACKAGE.split("."))
+ATTENTION_FILES = ("attn.py", "_attn_runtime.py", "_attn_driver.dao", "attn.dao")
 HEADERS = ("scheduler.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
 
 
@@ -67,7 +71,23 @@ def probe(installed, binary, expected):
     assert response.stdout.splitlines() == ["ok", "ok", curve, "ok"], response.stdout
 
 
-def check(root, tmp, native):
+def probe_attention_install(installed):
+    from importlib.resources import files
+
+    if sys.platform == "darwin" and not hasattr(os, "sched_getaffinity"):
+        os.sched_getaffinity = lambda pid: {0}
+    sys.path.insert(0, str(installed))
+    directory = installed / ATTENTION_DIR
+    for module in ("attn", "_attn_runtime"):
+        spec = importlib.util.find_spec(f"{ATTENTION_PACKAGE}.{module}")
+        assert spec is not None and Path(spec.origin).resolve() == directory / f"{module}.py"
+    package = files(ATTENTION_PACKAGE)
+    for filename in ATTENTION_FILES:
+        resource = Path(package.joinpath(filename))
+        assert resource.is_file() and resource.resolve() == directory / filename
+
+
+def check(root, tmp, native, attention_original):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -85,12 +105,19 @@ def check(root, tmp, native):
     unpacked, = extract.iterdir()
     for name in (*PROGRAMS, *HEADERS):
         assert (unpacked / "csrc/engine" / name).read_bytes() == (root / "csrc/engine" / name).read_bytes()
+    attention_hashes = {}
+    for name in ATTENTION_FILES:
+        source_bytes = (root / ATTENTION_DIR / name).read_bytes()
+        assert (unpacked / ATTENTION_DIR / name).read_bytes() == source_bytes
+        attention_hashes[name] = hashlib.sha256(source_bytes).hexdigest()
     run(*python, this, "build", unpacked, "bdist_wheel", dist, cwd=tmp)
     wheel, = dist.glob("*.whl")
     with zipfile.ZipFile(wheel) as archive:
         assert {n for n in archive.namelist() if n.startswith("deepinfer/_dao/")} == {"deepinfer/_dao/" + n for n in PROGRAMS}
         for name in PROGRAMS:
             assert archive.read("deepinfer/_dao/" + name) == (root / "csrc/engine" / name).read_bytes()
+        for name, expected in attention_hashes.items():
+            assert hashlib.sha256(archive.read((ATTENTION_DIR / name).as_posix())).hexdigest() == expected
     installed = tmp / "installed"
     run(*python, "-m", "pip", "--disable-pip-version-check", "install", "--no-deps", "--no-index", "--no-compile", "--target", installed, wheel, cwd=tmp)
     relocated = tmp / "relocated"
@@ -158,23 +185,52 @@ int main() {
         installed_runtime = {key: evidence[key] for key in (
             "driver_starts", "driver_sha256", "mtp_host_starts", "mtp_host_sha256",
         )}
-    print(json.dumps({"installed_native_cases": native_cases, "wheel_resources": {name: hashlib.sha256((driver.parent / name).read_bytes()).hexdigest() for name in PROGRAMS},
-                      "installed_sequence_cases": sequence_cases, "sdist_headers": list(HEADERS),
-                      "installed_runtime": installed_runtime,
-                      "source_and_relocated_wheel_dispatches": [6, 6], "sequence_dispatches_per_probe": 3,
-                      "mtp_curve_per_probe": [[4, 1.25], [6, 2.5]],
-                      "explicit_overrides": list(ENTRYPOINTS), "explicit_override": True}))
+    result = {
+        "installed_native_cases": native_cases,
+        "wheel_resources": {name: hashlib.sha256((programs / name).read_bytes()).hexdigest() for name in PROGRAMS},
+        "installed_sequence_cases": sequence_cases,
+        "sdist_headers": list(HEADERS),
+        "installed_runtime": installed_runtime,
+        "source_and_relocated_wheel_dispatches": [6, 6],
+        "sequence_dispatches_per_probe": 3,
+        "mtp_curve_per_probe": [[4, 1.25], [6, 2.5]],
+        "explicit_overrides": list(ENTRYPOINTS),
+        "explicit_override": True,
+        "attention_files_sha256": attention_hashes,
+    }
+    if attention_original:
+        run(*python, this, "probe-attention", relocated, cwd=tmp, env=env)
+        attention_dir = relocated / ATTENTION_DIR
+        report = tmp / "installed-attention.json"
+        run(*python, root / "scripts/check_attention.py", "--project", relocated, "--original", attention_original,
+            "--implementation-dir", attention_dir, "--report", report, cwd=tmp, env=env)
+        evidence = json.loads(report.read_bytes())
+        execution = evidence["execution"]
+        for field, name in (("implementation_path", "attn.py"), ("host_path", "_attn_runtime.py"),
+                            ("driver_path", "_attn_driver.dao")):
+            assert Path(execution[field]).resolve() == attention_dir / name, execution[field]
+        assert execution["furnace_starts"] > 0 and execution["driver_sha256"] == attention_hashes["_attn_driver.dao"]
+        result["installed_attention"] = evidence
+    return result
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["build"]:
         build(Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4]))
+    elif sys.argv[1:2] == ["probe-attention"]:
+        probe_attention_install(Path(sys.argv[2]).resolve())
     elif sys.argv[1:2] == ["probe"]:
         probe(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve(), [Path(arg).resolve() for arg in sys.argv[4:]])
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
         parser.add_argument("--native", action="store_true", help="also run the CPU pybind regressions using all three relocated components")
+        parser.add_argument("--attention-original", type=Path, help="also run the attention regression from the relocated wheel against this original DeepInfer tree")
+        parser.add_argument("--report", type=Path, help="write the packaging observations to a JSON file")
         args = parser.parse_args()
         with tempfile.TemporaryDirectory(prefix="deepinfer-scheduler-wheel-", dir=os.environ.get("RUNNER_TEMP", "/tmp")) as path:
-            check(args.root.resolve(), Path(path).resolve(), args.native)
+            result = check(args.root.resolve(), Path(path).resolve(), args.native,
+                           args.attention_original.resolve() if args.attention_original else None)
+        if args.report:
+            args.report.write_text(json.dumps(result, indent=2) + "\n")
+        print(json.dumps(result))
