@@ -152,6 +152,14 @@ def compare_decoder_checkout(checkout, installed, root, relocated):
         assert normalize(expected, root) == normalize(actual, relocated), f"Relocation changed calls in {label}"
 
 
+def verify_decoder_reference(evidence, original, resource_hashes):
+    # The standalone Worker and ModelRunner fixtures use the original decoder as a controlled dependency.
+    decoder = DEEPSEEK_DIR / "decoder_layer.py"
+    reference_hash = hashlib.sha256((original / decoder).read_bytes()).hexdigest()
+    assert evidence["source_sha256"][decoder.as_posix()] == reference_hash
+    assert reference_hash != resource_hashes[decoder]
+
+
 def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None,
           sampling_original=None, dflash_original=None, worker_original=None, runner_original=None, deepseek_original=None,
           decoder_layer_original=None, decoder_layer_checkout=None):
@@ -386,6 +394,7 @@ int main() {
             "--native-source", tmp / "retired-sdist", "--report", report, cwd=tmp, env=env)
         evidence = json.loads(report.read_bytes())
         verify_worker_components(evidence, "worker=dao/sampling=dao", relocated, resource_hashes)
+        verify_decoder_reference(evidence, worker_original, resource_hashes)
         assert Path(evidence["native"]["ring_source"]).resolve() == tmp / "retired-sdist"
         assert Path(evidence["native"]["zos_source"]).resolve() == worker_original
         assert evidence["verification_ok"]
@@ -397,6 +406,7 @@ int main() {
         evidence = json.loads(report.read_bytes())
         verify_worker_components(evidence, "worker=dao/model_runner=dao/sampling=dao", relocated, resource_hashes,
                                  extra_components=(("model_runner", WORKER_DIR, RUNNER_FILES),))
+        verify_decoder_reference(evidence, runner_original, resource_hashes)
         assert Path(evidence["native"]["native_source"]).resolve() == tmp / "retired-sdist"
         assert Path(evidence["native"]["original"]).resolve() == runner_original
         assert evidence["verification_ok"]
