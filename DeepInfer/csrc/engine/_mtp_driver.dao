@@ -1,0 +1,106 @@
+震 卷首 展
+家人 "m" "mtp_varlen.dao"
+离 "new_state" m "MTPVarlen"
+离 "set_algo" m "set_dp_sync_algorithm"
+离 "set_curve" m "set_decode_perf_curve"
+离 "get_curve" m "get_decode_perf_curve"
+离 "update" m "update_runtime"
+离 "choose" m "schedule_with_updates"
+离 "get_estimates" m "get_estimates"
+离 "get_sample" m "sampler_get"
+离 "push_sample" m "sampler_update"
+离 "get_forward" m "forward_get"
+离 "push_forward" m "forward_update"
+召 new_state = "st"
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "op" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 op 0
+    艮 name == "quit" { 破 }
+    乾 "value" 1
+    复 1 {
+        艮 name == "new" {
+            召 new_state = "st"
+            破
+        }
+        艮 name == "dump" {
+            乾 "value" st
+            破
+        }
+        艮 name == "load" {
+            召 "st" 【巽为风卦】 项 op 1
+            破
+        }
+        艮 name == "curve" {
+            召 "curve" 【巽为风卦】 项 op 1
+            召 set_curve st curve = "st"
+            破
+        }
+        艮 name == "algo" {
+            召 "algorithm" 【巽为风卦】 项 op 1
+            召 set_algo st algorithm = "st"
+            破
+        }
+        艮 name == "get" {
+            召 get_curve st = "value"
+            破
+        }
+        艮 name == "update" {
+            召 "n" 【巽为风卦】 项 op 1
+            召 "graph" 【巽为风卦】 项 op 2
+            召 "forward" 【巽为风卦】 项 op 3
+            召 "sample" 【巽为风卦】 项 op 4
+            召 update st n graph forward sample = "st"
+            破
+        }
+        艮 name == "est_sampler_update" {
+            召 "ms" 【巽为风卦】 项 op 1
+            召 "sampler" 【巽为风卦】 名取 st "sampler_time_fallback"
+            召 push_sample sampler ms = "sampler"
+            坎籍 "st" "sampler_time_fallback" sampler
+            破
+        }
+        艮 name == "est_sampler_get" {
+            召 "sampler" 【巽为风卦】 名取 st "sampler_time_fallback"
+            召 get_sample sampler = "value"
+            破
+        }
+        艮 name == "est_forward_update" {
+            召 "g" 【巽为风卦】 项 op 1
+            召 "residual" 【巽为风卦】 项 op 2
+            召 "forward" 【巽为风卦】 名取 st "forward_time_slope"
+            召 push_forward forward g residual = "forward"
+            坎籍 "st" "forward_time_slope" forward
+            破
+        }
+        艮 name == "est_forward_get" {
+            召 "forward" 【巽为风卦】 名取 st "forward_time_slope"
+            召 get_forward forward = "value"
+            破
+        }
+        艮 name == "estimates" {
+            召 "n" 【巽为风卦】 项 op 1
+            召 get_estimates st n = "value"
+            破
+        }
+        讼 name == "schedule"
+        召 "previous" 【巽为风卦】 项 op 1
+        召 "requests" 【巽为风卦】 项 op 2
+        召 choose st requests previous = "scheduled"
+        召 "changed" 【巽为风卦】 有实 scheduled "_mtp_state"
+        艮 changed == 1 {
+            召 "st" 【巽为风卦】 名取 scheduled "_mtp_state"
+        }
+        召 "value" 【山火贲卦】 反序列化 "{}"
+        召 "lengths" 【巽为风卦】 名取 scheduled "seqlens_q"
+        召 "failure" 【巽为风卦】 名取 scheduled "error"
+        坎籍 "value" "seqlens_q" lengths
+        坎籍 "value" "error" failure
+    }
+    召 "reply" 【山火贲卦】 反序列化 "[\"result\"]"
+    小畜 "reply" value
+    召 "wire" 【山火贲卦】 序列化 reply
+    召 【水风井卦】 倾诉 wire "\n"
+}
+艮 卷终

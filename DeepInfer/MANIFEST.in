@@ -2,3 +2,4 @@ include requirements.txt
 recursive-include csrc *.h *.hpp *.cpp *.asc
 include csrc/engine/scheduler.dao csrc/engine/_scheduler_native.dao csrc/engine/_scheduler_driver.dao
 include csrc/engine/sequence.dao csrc/engine/_sequence_driver.dao
+include csrc/engine/_mtp_host.py csrc/engine/_mtp_driver.dao csrc/engine/mtp_varlen.dao

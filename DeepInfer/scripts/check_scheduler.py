@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shlex
 import shutil
 import subprocess
@@ -28,6 +29,7 @@ ENGINE = Path("csrc/engine")
 PROGRAMS = {
     "scheduler": ("_scheduler_driver.dao", "_scheduler_native.dao", "scheduler.dao"),
     "sequence": ("_sequence_driver.dao", "sequence.dao"),
+    "mtp": ("_mtp_driver.dao", "mtp_varlen.dao", "_mtp_host.py"),
 }
 UNITS = (
     "input_metadata/block_load_plan.cpp", "input_metadata/prepare_tensor_input_base.cpp",
@@ -259,11 +261,88 @@ def sequence_trajectory(engine, project):
         dist.destroy_process_group()
 
 
-def run(project, mode, work, driver, sequence_mode, sequence_driver):
+def mtp_trajectory(engine):
+    from deepinfer.sampling_params import SamplingParams
+    import torch.distributed as dist
+
+    os.environ["DEEPINFER_USE_NEXTN_DECODE"] = "2"
+    config = SimpleNamespace(max_model_len=64, runtime_max_model_len=80, max_num_batched_tokens=16,
+                             max_num_seqs=4, stop_preempted_request=False, chunked_prefill=True, engine_type=0,
+                             prefill_attempt_interval=1, prefill_any_attempt_interval=1, mtp_dp_sync_algorithm="disable")
+    dist.init_process_group("gloo", store=dist.HashStore(), rank=0, world_size=1)
+    try:
+        group = dist.distributed_c10d._get_default_group()
+        pool = engine.SequenceMetadataPool()
+        scheduler = engine.Scheduler(4, engine.BlockManager(32), None, 2, group, config, 0, 0, 128, None, [], 1, 128, False)
+        curve = [(2, 1.0), (3, 1.8), (6, 6.0)]
+        scheduler.decode_perf_curve = curve
+        assert [size for size, _ in scheduler.decode_perf_curve] == [2, 3, 6]
+        for key, prompt in ((1, [1, 2, 3]), (2, [7, 8])):
+            params = SamplingParams(max_tokens=20, ignore_eos=True, seq_seed=456 + key)
+            params.eos_id = 2
+            tokens = np.array(prompt, dtype=np.int32)
+            scheduler.add_sequence(engine.Sequence(key, tokens, tokens, None, 4, str(key), "cpu", params, 0.0, []))
+
+        rates = {1: [0.5, 0.25], 2: [0.75, 0.5]}
+        steps = {}
+        def step(name, flipped=False):
+            rows, out = scheduler.schedule(pool)
+            assert out.prompt_run == (name == "prefill")
+            assert {m.seq_id for m in rows} == {1, 2}
+            feedback = [rates[3 - m.seq_id if flipped else m.seq_id] for m in rows]
+            proposal = [[10*m.seq_id + 1, 10*m.seq_id + 2] for m in rows]
+            sample = torch.tensor([10*m.seq_id for m in rows], dtype=torch.int32)
+            engine.process_MTPInfo(out, True, torch.tensor(proposal, dtype=torch.int32),
+                                   torch.tensor(feedback, dtype=torch.float32))
+            pushed = scheduler.process_outputs(out, sample[:0], sample, None)[1].tolist()
+            steps[name] = {"q_by_request": {str(m.seq_id): m.seqlen_q for m in rows},
+                           "feedback_by_request": {str(m.seq_id): row for m, row in zip(rows, feedback, strict=True)},
+                           "batched_tokens": out.num_batched_tokens, "pushed": pushed}
+            pool.release(rows)
+
+        step("prefill")
+        step("first_decode")
+        step("cold")
+        for _ in range(5):
+            scheduler.update_mtp_runtime(2, 2, 1.0, 50.0)
+        step("high_sampler_cost")
+        for _ in range(10):
+            scheduler.update_mtp_runtime(2, 2, 101.0, 50.0)
+        step("high_forward_cost", flipped=True)
+        step("swapped_confidence", flipped=True)
+        expected = {"cold": {"1": 1, "2": 1}, "high_sampler_cost": {"1": 3, "2": 3},
+                    "high_forward_cost": {"1": 1, "2": 2}, "swapped_confidence": {"1": 2, "2": 1}}
+        for name, lengths in expected.items():
+            assert steps[name]["q_by_request"] == lengths, (name, steps)
+        return {"curve": scheduler.decode_perf_curve, "steps": steps}
+    finally:
+        dist.destroy_process_group()
+
+
+def observe_host(work):
+    # The public native header spawns python3 -I -B /absolute/path/to/_mtp_host.py.
+    # Preserve its interpreter and arguments while recording the actual script before exec.
+    observer = work / "host-observer"
+    observer.mkdir()
+    starts = observer / "starts"
+    python = shutil.which("python3")
+    shim = observer / "python3"
+    shim.write_text(f"#!{sys.executable}\nimport os, sys\nfrom pathlib import Path\n"
+                    "if len(sys.argv) == 4 and sys.argv[1:3] == ['-I', '-B'] and Path(sys.argv[3]).name == '_mtp_host.py':\n"
+                    f"    with open({str(starts)!r}, 'a') as f: print(sys.argv[3], file=f)\n"
+                    f"os.execv({python!r}, [{python!r}, *sys.argv[1:]])\n")
+    shim.chmod(0o755)
+    os.environ["PATH"] = str(observer) + os.pathsep + os.environ["PATH"]
+    return starts
+
+
+def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, mtp_host):
     sources = build(project, work)
     if sequence_mode is None:
         sequence_mode = "dao" if (project / ENGINE / PROGRAMS["sequence"][0]).is_file() else "source"
-    modes = {"scheduler": mode, "sequence": sequence_mode}
+    if mtp_mode is None:
+        mtp_mode = "dao" if (project / ENGINE / PROGRAMS["mtp"][0]).is_file() else "source"
+    modes = {"scheduler": mode, "sequence": sequence_mode, "mtp": mtp_mode}
     overrides = {"scheduler": driver, "sequence": sequence_driver}
     for role, path in overrides.items():
         env = f"DEEPINFER_DAO_{role.upper()}_DRIVER"
@@ -271,6 +350,11 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver):
             os.environ.pop(env, None)
         else:
             os.environ[env] = str(path.resolve())
+    if mtp_host is None:
+        os.environ.pop("DEEPINFER_DAO_MTP_HOST", None)
+    else:
+        os.environ["DEEPINFER_DAO_MTP_HOST"] = str(mtp_host.resolve())
+    host_log = observe_host(work)
     # Each invocation records the actual driver and execs the unchanged furnace with the same descriptors.
     log = work/"starts"
     wrapper = work/"furnace-observer"
@@ -316,9 +400,25 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver):
         raise RuntimeError(f"native regression failed: pytest={code}, cases={outcomes}")
     requests = trajectory(engine)
     draft_results = sequence_trajectory(engine, project)
+    mtp_results = mtp_trajectory(engine)
+    distributed_check = Path(__file__).with_name("check_mtp_distributed.py")
+    distributed = runpy.run_path(str(distributed_check))["run_distributed"](project, work)
     starts = Counter(Path(line).resolve() for line in log.read_text().splitlines()) if log.exists() else Counter()
     observed = {}
     driver_hashes = {}
+    relative_host = ENGINE / "_mtp_host.py"
+    configured = os.environ.get("DEEPINFER_DAO_MTP_HOST")
+    expected_host = Path(configured).resolve() if configured else work / relative_host
+    allowed_hosts = {mtp_host.resolve()} if mtp_host is not None else {project / relative_host, work / relative_host}
+    if mtp_mode == "dao" and expected_host not in allowed_hosts:
+        raise RuntimeError(f"MTP host configuration points outside the selected source or installation: {expected_host}")
+    host_paths = [Path(line).resolve() for line in host_log.read_text().splitlines()] if host_log.exists() else []
+    if bool(host_paths) != (mtp_mode == "dao") or any(path != expected_host for path in host_paths):
+        raise RuntimeError(f"unexpected native MTP host(s): {host_paths}, mode={mtp_mode}, expected={expected_host}")
+    host_hash = digest(expected_host) if host_paths else None
+    if host_paths and host_hash != sources[str(ENGINE / "_mtp_host.py")]:
+        raise RuntimeError("executed MTP host differs from checkout")
+    overrides["mtp"] = expected_host.with_name("_mtp_driver.dao")
     for role, names in PROGRAMS.items():
         paths = [path for path in starts if path.name == names[0]]
         observed[role] = sum(starts[path] for path in paths)
@@ -332,12 +432,15 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver):
                 if digest(path.parent / name) != sources[str(ENGINE / name)]:
                     raise RuntimeError(f"unexpected {role} module: {path.parent / name}")
             driver_hashes[role] = digest(path)
-        header = ENGINE / (role + ".hpp")
+        header = ENGINE / ("mtp_varlen.hpp" if role == "mtp" else role + ".hpp")
         if digest(work / header) != sources[str(header)]:
             raise RuntimeError(f"compiled {header} differs from its source")
     if sum(starts.values()) != sum(observed.values()):
         raise RuntimeError(f"unexpected furnace entry point among {list(starts)}")
-    return {"mode":mode, "sequence_mode":sequence_mode, "torch":torch.__version__, "cases":cases,
+    if len(host_paths) != observed["mtp"]:
+        raise RuntimeError(f"MTP hosts and furnace launches disagree: {len(host_paths)} and {observed['mtp']}")
+    return {"mtp_distributed": distributed, "mtp_mode": mtp_mode, "mtp_trajectory": mtp_results, "mtp_host_starts": len(host_paths),
+            "mtp_host_sha256": host_hash, "mode":mode, "sequence_mode":sequence_mode, "torch":torch.__version__, "cases":cases,
             "sequence_cases":sequence_cases, "trajectory":requests, "sequence_trajectory":draft_results,
             "sources_sha256":sources, "test_sha256":digest(project / TEST),
             "sequence_test_sha256":digest(project / SEQUENCE_TEST), "sampler_reference_sha256":digest(project / SAMPLER),
@@ -351,11 +454,13 @@ if __name__ == "__main__":
     parser.add_argument("--expect",choices=("source","dao"),required=True)
     parser.add_argument("--expect-sequence", choices=("source","dao"), help="expected sequence implementation (default: detect from checkout)")
     parser.add_argument("--sequence-driver", type=Path, help="exercise the installed sequence driver")
+    parser.add_argument("--expect-mtp", choices=("source", "dao"), help="expected MTP implementation (default: detect from checkout)")
+    parser.add_argument("--mtp-host", type=Path, help="exercise the installed _mtp_host.py and its adjacent Dao modules")
     parser.add_argument("--driver",type=Path,help="exercise the installed driver instead of source discovery")
     parser.add_argument("--report",type=Path,required=True)
     args = parser.parse_args()
     sys.dont_write_bytecode = True
     with tempfile.TemporaryDirectory(prefix="deepinfer-scheduler-test-",dir="/tmp") as folder:
         report = run(args.project.resolve(),args.expect,Path(folder).resolve(),args.driver,
-                     args.expect_sequence,args.sequence_driver)
+                     args.expect_sequence,args.sequence_driver,args.expect_mtp,args.mtp_host)
     args.report.write_text(json.dumps(report,indent=2)+"\n")

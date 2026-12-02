@@ -1,4 +1,4 @@
-name: Scheduler and sequence CPU regression
+name: Scheduler, sequence and MTP CPU regression
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - 'DeepInfer/csrc/**'
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/scripts/check_scheduler*.py'
+      - 'DeepInfer/scripts/check_mtp*.py'
       - 'DeepInfer/setup.py'
       - 'DeepInfer/pyproject.toml'
       - 'DeepInfer/MANIFEST.in'
@@ -18,6 +19,7 @@ on:
       - 'DeepInfer/csrc/**'
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/scripts/check_scheduler*.py'
+      - 'DeepInfer/scripts/check_mtp*.py'
       - 'DeepInfer/setup.py'
       - 'DeepInfer/pyproject.toml'
       - 'DeepInfer/MANIFEST.in'
@@ -34,7 +36,7 @@ jobs:
     timeout-minutes: 30
     env:
       BASELINE: e52cbddcc2450e04804bb551eaa28ef675ab6871
-      SCHEDULER_ONLY: b951bc0cb5f21bae29c294faf774e1603d8b854a
+      PREVIOUS: 440218bb648c5a576638d8967ff9412bcd951618
       GLOO_SOCKET_IFNAME: lo
       CXX: clang++-18
       PYTHONDONTWRITEBYTECODE: '1'
@@ -76,10 +78,9 @@ jobs:
         run: |
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer --native
 
-
-      - name: Prepare the original and scheduler-only trees
+      - name: Prepare the original and previous public trees
         run: |
-          for pair in "source:$BASELINE" "previous:$SCHEDULER_ONLY"; do
+          for pair in "source:$BASELINE" "previous:$PREVIOUS"; do
             label=${pair%%:*}
             commit=${pair#*:}
             dest="$RUNNER_TEMP/$label"
@@ -90,27 +91,30 @@ jobs:
               cmp "$dest/DeepInfer/tests/engine/$test" "DeepInfer/tests/engine/$test"
             done
           done
-          cmp "$RUNNER_TEMP/source/DeepInfer/csrc/engine/sequence.hpp" "$RUNNER_TEMP/previous/DeepInfer/csrc/engine/sequence.hpp"
-          for f in scheduler.hpp scheduler.dao _scheduler_driver.dao _scheduler_native.dao _scheduler_transport.hpp _sequence_transport.hpp; do
-            cmp "$RUNNER_TEMP/previous/DeepInfer/csrc/engine/$f" "DeepInfer/csrc/engine/$f"
-          done
+          cmp "$RUNNER_TEMP/source/DeepInfer/csrc/engine/mtp_varlen.hpp" "$RUNNER_TEMP/previous/DeepInfer/csrc/engine/mtp_varlen.hpp"
+          (
+            cd "$RUNNER_TEMP/previous/DeepInfer/csrc/engine"
+            sha256sum scheduler.hpp scheduler.dao _scheduler_native.dao _scheduler_driver.dao _scheduler_transport.hpp \
+                      sequence.hpp sequence.dao _sequence_driver.dao _sequence_transport.hpp pybind_scheduler.cpp pybind_sequence.cpp
+          ) > "$RUNNER_TEMP/previous-scheduler-sequence.sha256"
+          (cd DeepInfer/csrc/engine && sha256sum --check "$RUNNER_TEMP/previous-scheduler-sequence.sha256")
 
-      - name: Run the original scheduler and sequence
+      - name: Run the original scheduler, sequence and MTP estimator
         run: |
-          python -I -B DeepInfer/scripts/check_scheduler.py --expect source --expect-sequence source \
+          python -I -B DeepInfer/scripts/check_scheduler.py --expect source --expect-sequence source --expect-mtp source \
             --project "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/source.json"
 
-      - name: Run the delivered scheduler with the original sequence
+      - name: Run the previous public scheduler and sequence with the original MTP estimator
         run: |
-          python -I -B DeepInfer/scripts/check_scheduler.py --expect dao --expect-sequence source \
+          python -I -B DeepInfer/scripts/check_scheduler.py --expect dao --expect-sequence dao --expect-mtp source \
             --project "$RUNNER_TEMP/previous/DeepInfer" --report "$RUNNER_TEMP/previous.json"
 
-      - name: Run the delivered scheduler and sequence together
+      - name: Run the public scheduler, sequence and MTP estimator together
         run: |
-          python -I -B DeepInfer/scripts/check_scheduler.py --expect dao --expect-sequence dao \
+          python -I -B DeepInfer/scripts/check_scheduler.py --expect dao --expect-sequence dao --expect-mtp dao \
             --project "$GITHUB_WORKSPACE/DeepInfer" --report "$RUNNER_TEMP/dao.json"
 
-      - name: Compare per-request state and the drivers invoked
+      - name: Compare request state, MTP feedback and two-rank Gloo results
         working-directory: ${{ runner.temp }}
         run: |
           python -I -B - <<'PYTHON'
@@ -119,33 +123,46 @@ jobs:
           import os
           from pathlib import Path
 
-          original = json.loads(Path("source.json").read_bytes())
-          previous = json.loads(Path("previous.json").read_bytes())
-          candidate = json.loads(Path("dao.json").read_bytes())
+          reports = {label: json.loads(Path(f"{label}.json").read_bytes()) for label in ("source", "previous", "dao")}
+          original = reports["source"]
           if len(original["cases"]) != 6 or len(original["sequence_cases"]) != 24:
               raise SystemExit("The public scheduler or sequence test count changed.")
           for field in ("cases", "sequence_cases"):
               if set(original[field].values()) != {"passed"}:
                   raise SystemExit(f"Original {field} did not pass.")
+          if not original["mtp_trajectory"]:
+              raise SystemExit("Missing MTP runtime feedback trajectory.")
+          gloo = original["mtp_distributed"]
+          if gloo["backend"] != "gloo" or gloo["world_size"] != 2 or set(gloo["seqlens_by_rank"]) != {"disable", "simple", "complex"}:
+              raise SystemExit(f"Incomplete two-rank MTP comparison: {gloo!r}")
           engine = Path(os.environ["GITHUB_WORKSPACE"]) / "DeepInfer/csrc/engine"
-          for name, report, expected in (("original", original, set()), ("previous", previous, {"scheduler"}),
-                                         ("candidate", candidate, {"scheduler", "sequence"})):
-              for field in ("cases", "sequence_cases", "trajectory", "sequence_trajectory"):
+          expected_drivers = {"source": set(), "previous": {"scheduler", "sequence"}, "dao": {"scheduler", "sequence", "mtp"}}
+          for label, report in reports.items():
+              for field in ("cases", "sequence_cases", "trajectory", "sequence_trajectory", "mtp_trajectory", "mtp_distributed"):
                   if report[field] != original[field]:
-                      raise SystemExit(f"{name} diverged in {field}: {report[field]!r}")
+                      raise SystemExit(f"{label} diverged in {field}: {report[field]!r}")
+              expected = expected_drivers[label]
               if {key for key, count in report["driver_starts"].items() if count > 0} != expected:
-                  raise SystemExit(f"{name}: unexpected driver starts {report['driver_starts']}")
-              for key in ("scheduler", "sequence"):
+                  raise SystemExit(f"{label}: unexpected driver starts {report['driver_starts']}")
+              for key in ("scheduler", "sequence", "mtp"):
                   driver_sha = hashlib.sha256((engine / f"_{key}_driver.dao").read_bytes()).hexdigest()
                   if report["driver_sha256"][key] != (driver_sha if key in expected else None):
-                      raise SystemExit(f"{name}: unexpected {key} driver fingerprint")
+                      raise SystemExit(f"{label}: unexpected {key} driver fingerprint")
+              host_sha = hashlib.sha256((engine / "_mtp_host.py").read_bytes()).hexdigest() if "mtp" in expected else None
+              if report["mtp_host_sha256"] != host_sha or (report["mtp_host_starts"] > 0) != ("mtp" in expected):
+                  raise SystemExit(f"{label}: unexpected MTP host execution")
               furnace_sha = "23ccc115bdb45db8647e98979989a79f32f05b3441862304c63ee3390249d22f"
               if report["furnace_sha256"] != (furnace_sha if expected else None):
-                  raise SystemExit(f"{name}: unexpected scheduler runtime fingerprint")
+                  raise SystemExit(f"{label}: unexpected furnace fingerprint")
+              Path(f"distributed-{label}.json").write_text(json.dumps(report["mtp_distributed"], indent=2) + "\n")
 
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               print("All three trees passed six scheduler and 24 sequence tests. "
-                    "The request trajectories matched at every observed step.", file=summary)
+                    "Runtime feedback trajectories and two-rank Gloo results matched.", file=summary)
+              for stage in ("cold", "high_sampler_cost", "high_forward_cost", "swapped_confidence"):
+                  lengths = original["mtp_trajectory"]["steps"][stage]["q_by_request"]
+                  print(f"- {stage}: request 1 = {lengths['1']}, request 2 = {lengths['2']}", file=summary)
+              print(f"- Gloo lengths by rank: `{json.dumps(gloo['seqlens_by_rank'])}`", file=summary)
           PYTHON
 
       - uses: actions/upload-artifact@v4
@@ -155,5 +172,8 @@ jobs:
             ${{ runner.temp }}/source.json
             ${{ runner.temp }}/previous.json
             ${{ runner.temp }}/dao.json
+            ${{ runner.temp }}/distributed-source.json
+            ${{ runner.temp }}/distributed-previous.json
+            ${{ runner.temp }}/distributed-dao.json
           if-no-files-found: error
           retention-days: 14

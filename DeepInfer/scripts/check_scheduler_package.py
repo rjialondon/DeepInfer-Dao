@@ -1,4 +1,4 @@
-"""Build, install and relocate the Python portion of the release, then call its scheduler and sequence programs."""
+"""Build, install and relocate the Python portion of the release, then call its scheduler, sequence and MTP programs."""
 import argparse
 import hashlib
 import json
@@ -14,8 +14,13 @@ import tempfile
 from unittest.mock import patch
 import zipfile
 
-PROGRAMS = ("_scheduler_driver.dao", "_scheduler_native.dao", "scheduler.dao", "_sequence_driver.dao", "sequence.dao")
-HEADERS = ("scheduler.hpp", "sequence.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
+ENTRYPOINTS = {
+    "DEEPINFER_DAO_SCHEDULER_DRIVER": "_scheduler_driver.dao",
+    "DEEPINFER_DAO_SEQUENCE_DRIVER": "_sequence_driver.dao",
+    "DEEPINFER_DAO_MTP_HOST": "_mtp_host.py",
+}
+PROGRAMS = (*ENTRYPOINTS.values(), "_scheduler_native.dao", "scheduler.dao", "sequence.dao", "_mtp_driver.dao", "mtp_varlen.dao")
+HEADERS = ("scheduler.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
 
 
 def run(*args, cwd, env=None, **kwargs):
@@ -41,7 +46,7 @@ def build(source, command, dist):
         runpy.run_path("setup.py", run_name="__main__")
 
 
-def probe(installed, scheduler_driver, sequence_driver, binary):
+def probe(installed, binary, expected):
     # The original package uses Linux CPU affinity at import. Supply only this OS
     # call on macOS; Linux CI imports the installed package without an adapter.
     if sys.platform == "darwin" and not hasattr(os, "sched_getaffinity"):
@@ -50,10 +55,16 @@ def probe(installed, scheduler_driver, sequence_driver, binary):
     from deepinfer import __file__ as package_file
 
     assert Path(package_file).resolve() == installed / "deepinfer/__init__.py"
-    assert Path(os.environ["DEEPINFER_DAO_SCHEDULER_DRIVER"]).resolve() == scheduler_driver
-    assert Path(os.environ["DEEPINFER_DAO_SEQUENCE_DRIVER"]).resolve() == sequence_driver
+    for name, path in zip(ENTRYPOINTS, expected, strict=True):
+        assert Path(os.environ[name]).resolve() == path
     assert "torch" not in sys.modules
     run(binary, cwd=Path.cwd())
+    # MTPVarlen launches its isolated Python helper by looking up python3 on PATH.
+    # Exercise that same command against an actual curve write and read from the furnace.
+    curve = "curve 2 4 3ff4000000000000 6 4004000000000000"
+    response = run("python3", "-I", "-B", os.environ["DEEPINFER_DAO_MTP_HOST"],
+                   cwd=Path.cwd(), input=f"new\n{curve}\nget\nquit\n", text=True, capture_output=True)
+    assert response.stdout.splitlines() == ["ok", "ok", curve, "ok"], response.stdout
 
 
 def check(root, tmp, native):
@@ -103,57 +114,67 @@ int main() {
 """)
     binary = tmp / "probe"
     run(*shlex.split(os.environ.get("CXX", "c++")), "-std=c++20", "-pthread", "-I", unpacked / "csrc/engine", source_cpp, "-o", binary, cwd=tmp)
-    env = dict(os.environ)
-    env.pop("DEEPINFER_DAO_SCHEDULER_DRIVER", None)
-    env.pop("DEEPINFER_DAO_SEQUENCE_DRIVER", None)
+    env = {name: value for name, value in os.environ.items() if name not in ENTRYPOINTS}
     source_programs = src / "csrc/engine"
-    run(*python, this, "probe", src, source_programs / "_scheduler_driver.dao",
-        source_programs / "_sequence_driver.dao", binary, cwd=tmp, env=env)
+    run(*python, this, "probe", src, binary, *(source_programs/name for name in ENTRYPOINTS.values()),
+        cwd=tmp, env=env)
     src.rename(tmp / "retired-source")
     unpacked.rename(tmp / "retired-sdist")
     programs = relocated / "deepinfer/_dao"
     driver = programs / "_scheduler_driver.dao"
     sequence_driver = programs / "_sequence_driver.dao"
-    run(*python, this, "probe", relocated, driver, sequence_driver, binary, cwd=tmp, env=env)
+    mtp_host = programs / "_mtp_host.py"
+    defaults = {key: programs / name for key, name in ENTRYPOINTS.items()}
+    run(*python, this, "probe", relocated, binary, *defaults.values(), cwd=tmp, env=env)
 
-    # Override one driver at a time while its peer continues using installed resources.
+    # Override each entry point independently while its peers use installed resources.
     custom = tmp / "custom-drivers"
     shutil.copytree(programs, custom)
-    run(*python, this, "probe", relocated, custom / driver.name, sequence_driver, binary, cwd=tmp,
-        env={**env, "DEEPINFER_DAO_SCHEDULER_DRIVER": str(custom / driver.name)})
-    run(*python, this, "probe", relocated, driver, custom / sequence_driver.name, binary, cwd=tmp,
-        env={**env, "DEEPINFER_DAO_SEQUENCE_DRIVER": str(custom / sequence_driver.name)})
+    for name, filename in ENTRYPOINTS.items():
+        override = custom / filename
+        expected = {**defaults, name: override}
+        run(*python, this, "probe", relocated, binary, *expected.values(), cwd=tmp,
+            env={**env, name: str(override)})
     native_cases = []
     sequence_cases = []
+    installed_runtime = {}
     if native:
         report = tmp / "installed-scheduler.json"
         run(*python, root / "scripts/check_scheduler.py", "--project", root, "--expect", "dao",
             "--expect-sequence", "dao", "--driver", driver, "--sequence-driver", sequence_driver,
-            "--report", report, cwd=tmp, env=env)
+            "--expect-mtp", "dao", "--mtp-host", mtp_host, "--report", report, cwd=tmp, env=env)
         evidence = json.loads(report.read_bytes())
         native_cases = sorted(evidence["cases"])
         sequence_cases = sorted(evidence["sequence_cases"])
         assert len(native_cases) == 6 and len(sequence_cases) == 24
-        assert all(evidence["driver_starts"][component] > 0 for component in ("scheduler", "sequence"))
+        assert all(evidence["driver_starts"][component] > 0 for component in ("scheduler", "sequence", "mtp"))
+        assert evidence["mtp_host_starts"] > 0
+        assert evidence["mtp_host_sha256"] == hashlib.sha256(mtp_host.read_bytes()).hexdigest()
         assert evidence["driver_sha256"] == {
             "scheduler": hashlib.sha256(driver.read_bytes()).hexdigest(),
             "sequence": hashlib.sha256(sequence_driver.read_bytes()).hexdigest(),
+            "mtp": hashlib.sha256((programs / "_mtp_driver.dao").read_bytes()).hexdigest(),
         }
+        installed_runtime = {key: evidence[key] for key in (
+            "driver_starts", "driver_sha256", "mtp_host_starts", "mtp_host_sha256",
+        )}
     print(json.dumps({"installed_native_cases": native_cases, "wheel_resources": {name: hashlib.sha256((driver.parent / name).read_bytes()).hexdigest() for name in PROGRAMS},
                       "installed_sequence_cases": sequence_cases, "sdist_headers": list(HEADERS),
+                      "installed_runtime": installed_runtime,
                       "source_and_relocated_wheel_dispatches": [6, 6], "sequence_dispatches_per_probe": 3,
-                      "explicit_override": True}))
+                      "mtp_curve_per_probe": [[4, 1.25], [6, 2.5]],
+                      "explicit_overrides": list(ENTRYPOINTS), "explicit_override": True}))
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["build"]:
         build(Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4]))
     elif sys.argv[1:2] == ["probe"]:
-        probe(*(Path(arg).resolve() for arg in sys.argv[2:]))
+        probe(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve(), [Path(arg).resolve() for arg in sys.argv[4:]])
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-        parser.add_argument("--native", action="store_true", help="also run the CPU pybind regressions using both relocated drivers")
+        parser.add_argument("--native", action="store_true", help="also run the CPU pybind regressions using all three relocated components")
         args = parser.parse_args()
         with tempfile.TemporaryDirectory(prefix="deepinfer-scheduler-wheel-", dir=os.environ.get("RUNNER_TEMP", "/tmp")) as path:
             check(args.root.resolve(), Path(path).resolve(), args.native)

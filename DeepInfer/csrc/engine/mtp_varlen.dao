@@ -1,0 +1,1512 @@
+震 篇首 展
+
+# double 保留 binary64 十六进制位样。运算中保留三位舍入信息，最后一次向最近偶数舍入。
+益 "_fp_hex" "bits" {
+    召 "hex" 【火风鼎卦】 十六进 bits
+    召 "padded" 【离为火卦】 拼 "0000000000000000" hex
+    召 "size" 【离为火卦】 字节数 padded
+    震 "size" - 16
+    召 "果" 【离为火卦】 截 padded size 16
+}
+
+益 "_fp_right_jam" "value" "n" {
+    乾 "果" value
+    艮 n > 0 {
+        乾 "果" 0
+        艮 n < 63 {
+            召 "果" 【水火既济卦】 右 value n
+            召 "back" 【水火既济卦】 左 果 n
+            艮 back != value { 召 "果" 【水火既济卦】 或 果 1 }
+        } 不然 {
+            艮 value != 0 { 乾 "果" 1 }
+        }
+    }
+}
+
+# 有限非零时，sig 最高位在 52，e 是该位对应的指数。零的 sig 为 0。
+益 "_fp_parts" "mag" {
+    召 "e" 【水火既济卦】 右 mag 52
+    召 "sig" 【水火既济卦】 与 mag 4503599627370495
+    艮 e == 0 {
+        乾 "e" -1022
+        艮 sig != 0 {
+            召 "n" 【水火既济卦】 前零 sig
+            震 "n" - 11
+            召 "sig" 【水火既济卦】 左 sig n
+            震 "e" - n
+        }
+    } 不然 {
+        震 "e" - 1023
+        震 "sig" + 4503599627370496
+    }
+    小畜 "果" e sig
+}
+
+# ext 的二进点介于第 55 与 54 位之间。p=24 时先舍入成 float，再精准拓宽回 double 位样。
+益 "_fp_pack" "negative" "e" "ext" "p" {
+    乾 "mag" 0
+    复 1 {
+        艮 ext == 0 { 破 }
+        召 "shift" 【水火既济卦】 前零 ext
+        震 "shift" - 8
+        艮 shift > 0 {
+            召 "ext" 【水火既济卦】 左 ext shift
+            震 "e" - shift
+        } 不然 {
+            艮 shift < 0 {
+                震 "shift" * -1
+                召 _fp_right_jam ext shift = "ext"
+                震 "e" + shift
+            }
+        }
+        乾 "emin" -1022
+        乾 "emax" 1023
+        艮 p == 24 {
+            乾 "emin" -126
+            乾 "emax" 127
+            召 _fp_right_jam ext 29 = "ext"
+        }
+        艮 e < emin {
+            乾 "n" emin
+            震 "n" - e
+            召 _fp_right_jam ext n = "ext"
+            乾 "e" emin
+        }
+        召 "tail" 【水火既济卦】 与 ext 7
+        召 "mant" 【水火既济卦】 右 ext 3
+        艮 tail > 4 { 震 "mant" + 1 } 不然 {
+            艮 tail == 4 {
+                召 "odd" 【水火既济卦】 与 mant 1
+                震 "mant" + odd
+            }
+        }
+        召 "limit" 【水火既济卦】 左 1 p
+        艮 mant == limit {
+            召 "mant" 【水火既济卦】 右 mant 1
+            震 "e" + 1
+        }
+        艮 e > emax {
+            乾 "mag" 9218868437227405312
+            破
+        }
+        艮 mant == 0 { 破 }
+        艮 p == 24 {
+            召 "padding" 【水火既济卦】 前零 mant
+            震 "padding" - 11
+            召 "mant" 【水火既济卦】 左 mant padding
+            震 "padding" - 29
+            震 "e" - padding
+        }
+        乾 "mag" mant
+        艮 mant >= 4503599627370496 {
+            乾 "biased" e
+            震 "biased" + 1022
+            召 "biased" 【水火既济卦】 左 biased 52
+            震 "mag" + biased
+        }
+    }
+    艮 negative == 1 { 召 "mag" 【水火既济卦】 置位 mag 63 }
+    召 _fp_hex mag = "果"
+}
+
+# 本机 ARM64 原生浮点运算先传播 signaling NaN，再按指令输入次序传播 quiet NaN。
+# 没有输入 NaN 时的无效运算产生默认的正 quiet NaN。
+益 "_fp_nan_bits" "priority" "invalid_product" {
+    乾 "quiet" 0
+    乾 "果" 0
+    巽 priority "bits" {
+        召 "mag" 【水火既济卦】 与 bits 9223372036854775807
+        艮 mag > 9218868437227405312 {
+            召 "q" 【水火既济卦】 与 bits 2251799813685248
+            艮 q == 0 {
+                召 "果" 【水火既济卦】 或 bits 2251799813685248
+                破
+            }
+            艮 quiet == 0 { 乾 "quiet" bits }
+        }
+    }
+    艮 果 == 0 {
+        乾 "果" quiet
+        艮 invalid_product == 1 { 乾 "果" 9221120237041090560 }
+    }
+}
+
+益 "_fp_sign" "mag" "neg" {
+    艮 neg == 1 { 召 "mag" 【水火既济卦】 置位 mag 63 }
+    召 _fp_hex mag = "果"
+}
+
+益 "_fp_special" "op" "aa" "bb" "am" "bm" {
+    小畜 "priority" aa bb
+    召 _fp_nan_bits priority 0 = "nan"
+    复 1 {
+        艮 nan != 0 {
+            召 _fp_hex nan = "果"
+            破
+        }
+        乾 "sa" 0
+        乾 "sb" 0
+        艮 aa < 0 { 乾 "sa" 1 }
+        艮 bb < 0 { 乾 "sb" 1 }
+        艮 op == "mul" {
+            乾 "mag" 9218868437227405312
+            艮 am == 0 { 乾 "mag" 9221120237041090560 }
+            艮 bm == 0 { 乾 "mag" 9221120237041090560 }
+            召 "sign" 【水火既济卦】 异 sa sb
+            艮 mag == 9221120237041090560 { 乾 "sign" 0 }
+            召 _fp_sign mag sign = "果"
+            破
+        }
+        艮 op == "div" {
+            艮 am == bm {
+                乾 "果" "7ff8000000000000"
+                破
+            }
+            乾 "mag" 9218868437227405312
+            艮 bm == 9218868437227405312 { 乾 "mag" 0 }
+            召 "sign" 【水火既济卦】 异 sa sb
+            召 _fp_sign mag sign = "果"
+            破
+        }
+        艮 op == "sub" { 召 "sb" 【水火既济卦】 异 sb 1 }
+        艮 am == 9218868437227405312 {
+            艮 bm == 9218868437227405312 {
+                艮 sa != sb {
+                    乾 "果" "7ff8000000000000"
+                    破
+                }
+            }
+            召 _fp_hex aa = "果"
+        } 不然 {
+            召 _fp_sign bm sb = "果"
+        }
+    }
+}
+
+益 "from_int" "i" {
+    乾 "negative" 0
+    乾 "mag" i
+    艮 i < 0 {
+        乾 "negative" 1
+        # -2^63 取绝对值会溢出，位样在此处直接给出。
+        艮 i != -9223372036854775808 { 震 "mag" * -1 }
+    }
+    复 1 {
+        艮 i == -9223372036854775808 {
+            乾 "果" "c3e0000000000000"
+            破
+        }
+        乾 "e" 55
+        艮 mag >= 1152921504606846976 {
+            召 _fp_right_jam mag 4 = "mag"
+            震 "e" + 4
+        }
+        召 _fp_pack negative e mag 53 = "果"
+    }
+}
+
+# C++ 调用处只将有定义且在 int32 范围的有限 double 转成 int。
+益 "to_int" "hex" {
+    召 "bits" 【火风鼎卦】 解十六进 hex
+    召 "mag" 【水火既济卦】 与 bits 9223372036854775807
+    召 _fp_parts mag = "parts"
+    召 "e" 【巽为风卦】 项 parts 0
+    召 "sig" 【巽为风卦】 项 parts 1
+    乾 "果" 0
+    艮 e >= 0 {
+        讼 e <= 31
+        乾 "n" 52
+        震 "n" - e
+        召 "果" 【水火既济卦】 右 sig n
+        艮 bits < 0 { 震 "果" * -1 }
+        讼 果 >= -2147483648
+        讼 果 <= 2147483647
+    }
+}
+
+# 两个 53 位有效数先拆成 26 位低段。高部及三个舍入位从 106 位精确乘积取得。
+益 "_fp_product_limbs" "a" "b" {
+    召 "al" 【水火既济卦】 与 a 67108863
+    召 "bl" 【水火既济卦】 与 b 67108863
+    召 "ah" 【水火既济卦】 右 a 26
+    召 "bh" 【水火既济卦】 右 b 26
+    乾 "lo" al
+    震 "lo" * bl
+    召 "mid" 【水火既济卦】 右 lo 26
+    乾 "v" ah
+    震 "v" * bl
+    震 "mid" + v
+    乾 "v" bh
+    震 "v" * al
+    震 "mid" + v
+    乾 "hi" ah
+    震 "hi" * bh
+    召 "carry" 【水火既济卦】 右 mid 26
+    震 "hi" + carry
+    召 "lo" 【水火既济卦】 与 lo 67108863
+    召 "mid" 【水火既济卦】 与 mid 67108863
+    召 "mid" 【水火既济卦】 左 mid 26
+    震 "lo" + mid
+    小畜 "果" hi lo
+}
+
+益 "_fp_product" "a" "b" {
+    召 _fp_product_limbs a b = "parts"
+    召 "hi" 【巽为风卦】 项 parts 0
+    召 "lo" 【巽为风卦】 项 parts 1
+    召 "hi" 【水火既济卦】 左 hi 3
+    召 _fp_right_jam lo 49 = "tail"
+    震 "hi" + tail
+    乾 "果" hi
+}
+
+# 在 float 加法之前先将 double 输入各自收窄。普通的精确拓宽 float 直接复用其位样。
+益 "_fp_as_float" "bits" {
+    乾 "果" bits
+    召 "mag" 【水火既济卦】 与 bits 9223372036854775807
+    复 1 {
+        艮 mag == 0 { 破 }
+        艮 mag >= 9218868437227405312 {
+            艮 mag > 9218868437227405312 {
+                召 "果" 【水火既济卦】 右 bits 29
+                召 "果" 【水火既济卦】 左 果 29
+                召 "果" 【水火既济卦】 或 果 2251799813685248
+            }
+            破
+        }
+        召 "e" 【水火既济卦】 右 mag 52
+        召 "low" 【水火既济卦】 与 mag 536870911
+        艮 low == 0 {
+            艮 e >= 897 { 艮 e <= 1150 { 破 } }
+        }
+        召 _fp_parts mag = "parts"
+        召 "e" 【巽为风卦】 项 parts 0
+        召 "mant" 【巽为风卦】 项 parts 1
+        召 "ext" 【水火既济卦】 左 mant 3
+        乾 "s" 0
+        艮 bits < 0 { 乾 "s" 1 }
+        召 _fp_pack s e ext 24 = "hex"
+        召 "果" 【火风鼎卦】 解十六进 hex
+    }
+}
+
+益 "fp" "op" "a" "b" {
+    召 "aa" 【火风鼎卦】 解十六进 a
+    召 "bb" 【火风鼎卦】 解十六进 b
+    艮 op == "add32" {
+        召 _fp_as_float aa = "aa"
+        召 _fp_as_float bb = "bb"
+    }
+    召 "am" 【水火既济卦】 与 aa 9223372036854775807
+    召 "bm" 【水火既济卦】 与 bb 9223372036854775807
+    小畜 "ops" "lt" "le" "eq" "gt"
+    召 "cmp" 【风雷益卦】 含 ops op
+    复 1 {
+        艮 cmp == 1 {
+            乾 "果" 0
+            艮 am > 9218868437227405312 { 破 }
+            艮 bm > 9218868437227405312 { 破 }
+            # 加负号的正零和负零在比较中相同。
+            艮 am == 0 { 乾 "aa" 0 }
+            艮 bm == 0 { 乾 "bb" 0 }
+            乾 "order" 0
+            艮 aa != bb {
+                乾 "order" 1
+                艮 aa < bb { 乾 "order" -1 }
+                艮 aa < 0 { 艮 bb < 0 { 震 "order" * -1 } }
+            }
+            艮 op == "lt" { 艮 order < 0 { 乾 "果" 1 } }
+            艮 op == "le" { 艮 order <= 0 { 乾 "果" 1 } }
+            艮 op == "eq" { 艮 order == 0 { 乾 "果" 1 } }
+            艮 op == "gt" { 艮 order > 0 { 乾 "果" 1 } }
+            破
+        }
+        乾 "special" 0
+        艮 am >= 9218868437227405312 { 乾 "special" 1 }
+        艮 bm >= 9218868437227405312 { 乾 "special" 1 }
+        艮 op == "div" { 艮 bm == 0 { 乾 "special" 1 } }
+        艮 special == 1 {
+            召 _fp_special op aa bb am bm = "果"
+            破
+        }
+        乾 "sa" 0
+        乾 "sb" 0
+        艮 aa < 0 { 乾 "sa" 1 }
+        艮 bb < 0 { 乾 "sb" 1 }
+        召 _fp_parts am = "ap"
+        召 _fp_parts bm = "bp"
+        召 "ae" 【巽为风卦】 项 ap 0
+        召 "asig" 【巽为风卦】 项 ap 1
+        召 "be" 【巽为风卦】 项 bp 0
+        召 "bsig" 【巽为风卦】 项 bp 1
+        艮 op == "div" {
+            召 "sa" 【水火既济卦】 异 sa sb
+            乾 "ext" 0
+            震 "ae" - be
+            艮 asig != 0 {
+                艮 asig < bsig {
+                    震 "asig" * 2
+                    震 "ae" - 1
+                }
+                乾 "ext" 1
+                震 "asig" - bsig
+                复 55 {
+                    震 "ext" * 2
+                    震 "asig" * 2
+                    艮 asig >= bsig {
+                        震 "asig" - bsig
+                        震 "ext" + 1
+                    }
+                }
+                艮 asig != 0 { 召 "ext" 【水火既济卦】 或 ext 1 }
+            }
+            召 _fp_pack sa ae ext 53 = "果"
+            破
+        }
+        艮 op == "mul" {
+            召 "sa" 【水火既济卦】 异 sa sb
+            召 _fp_product asig bsig = "ext"
+            震 "ae" + be
+            召 _fp_pack sa ae ext 53 = "果"
+            破
+        }
+        小畜 "adds" "add" "sub" "add32"
+        召 "ok" 【风雷益卦】 含 adds op
+        讼 ok == 1
+        艮 op == "sub" { 召 "sb" 【水火既济卦】 异 sb 1 }
+        # 大幅值在左。对于普通加法，两个零的同号相加保留符号。
+        艮 bm > am {
+            乾 "swap" ae
+            乾 "ae" be
+            乾 "be" swap
+            乾 "swap" asig
+            乾 "asig" bsig
+            乾 "bsig" swap
+            乾 "swap" sa
+            乾 "sa" sb
+            乾 "sb" swap
+        }
+        召 "ext" 【水火既济卦】 左 asig 3
+        召 "low" 【水火既济卦】 左 bsig 3
+        乾 "gap" ae
+        震 "gap" - be
+        召 _fp_right_jam low gap = "low"
+        艮 sa == sb { 震 "ext" + low } 不然 {
+            震 "ext" - low
+            艮 ext == 0 { 乾 "sa" 0 }
+        }
+        乾 "p" 53
+        艮 op == "add32" { 乾 "p" 24 }
+        召 _fp_pack sa ae ext p = "果"
+    }
+}
+
+# 两个以 2^55 为基数的肢保存完整乘积及舍入信息。丢弃的非零位并入最低位。
+益 "_fp_wide_shift" "hi" "lo" "n" {
+    复 1 {
+        艮 n <= 0 { 破 }
+        艮 n >= 55 {
+            震 "n" - 55
+            召 _fp_right_jam hi n = "low"
+            艮 lo != 0 { 召 "low" 【水火既济卦】 或 low 1 }
+            乾 "hi" 0
+            乾 "lo" low
+            破
+        }
+        乾 "other" 55
+        震 "other" - n
+        召 "mask" 【水火既济卦】 左 1 n
+        震 "mask" - 1
+        召 "carry" 【水火既济卦】 与 hi mask
+        召 "carry" 【水火既济卦】 左 carry other
+        召 "lost" 【水火既济卦】 与 lo mask
+        召 "lo" 【水火既济卦】 右 lo n
+        震 "lo" + carry
+        艮 lost != 0 { 召 "lo" 【水火既济卦】 或 lo 1 }
+        召 "hi" 【水火既济卦】 右 hi n
+    }
+    小畜 "果" hi lo
+}
+
+益 "fp_fma" "a" "b" "c" {
+    召 "aa" 【火风鼎卦】 解十六进 a
+    召 "bb" 【火风鼎卦】 解十六进 b
+    召 "cc" 【火风鼎卦】 解十六进 c
+    召 "am" 【水火既济卦】 与 aa 9223372036854775807
+    召 "bm" 【水火既济卦】 与 bb 9223372036854775807
+    召 "cm" 【水火既济卦】 与 cc 9223372036854775807
+    复 1 {
+        乾 "special" 0
+        小畜 "magnitudes" am bm cm
+        巽 magnitudes "mag" {
+            艮 mag >= 9218868437227405312 { 乾 "special" 1 }
+        }
+        艮 special == 1 {
+            乾 "invalid_product" 0
+            艮 am == 0 { 艮 bm == 9218868437227405312 { 乾 "invalid_product" 1 } }
+            艮 bm == 0 { 艮 am == 9218868437227405312 { 乾 "invalid_product" 1 } }
+            小畜 "priority" cc aa bb
+            召 _fp_nan_bits priority invalid_product = "nan"
+            艮 nan != 0 {
+                召 _fp_hex nan = "果"
+                破
+            }
+            乾 "infinite_product" 0
+            艮 am == 9218868437227405312 { 乾 "infinite_product" 1 }
+            艮 bm == 9218868437227405312 { 乾 "infinite_product" 1 }
+            艮 infinite_product == 1 {
+                召 "signbits" 【水火既济卦】 异 aa bb
+                乾 "sgn" 0
+                艮 signbits < 0 { 乾 "sgn" 1 }
+                乾 "sc" 0
+                艮 cc < 0 { 乾 "sc" 1 }
+                艮 cm == 9218868437227405312 {
+                    艮 sgn != sc {
+                        乾 "果" "7ff8000000000000"
+                        破
+                    }
+                }
+                召 _fp_sign 9218868437227405312 sgn = "果"
+                破
+            }
+            乾 "果" c
+            破
+        }
+        乾 "sa" 0
+        艮 aa < 0 { 乾 "sa" 1 }
+        艮 bb < 0 { 召 "sa" 【水火既济卦】 异 sa 1 }
+        乾 "sc" 0
+        艮 cc < 0 { 乾 "sc" 1 }
+        乾 "zero_product" 0
+        艮 am == 0 { 乾 "zero_product" 1 }
+        艮 bm == 0 { 乾 "zero_product" 1 }
+        艮 zero_product == 1 {
+            乾 "z" "0000000000000000"
+            艮 sa == 1 { 乾 "z" "8000000000000000" }
+            召 fp "add" z c = "果"
+            破
+        }
+        艮 cm == 0 {
+            召 fp "mul" a b = "果"
+            破
+        }
+        召 _fp_parts am = "ap"
+        召 _fp_parts bm = "bp"
+        召 _fp_parts cm = "cp"
+        召 "e" 【巽为风卦】 项 ap 0
+        召 "be" 【巽为风卦】 项 bp 0
+        震 "e" + be
+        召 "ce" 【巽为风卦】 项 cp 0
+        召 "asig" 【巽为风卦】 项 ap 1
+        召 "bsig" 【巽为风卦】 项 bp 1
+        召 "ch" 【巽为风卦】 项 cp 1
+        乾 "cl" 0
+        召 _fp_product_limbs asig bsig = "product"
+        召 "hi" 【巽为风卦】 项 product 0
+        召 "lo" 【巽为风卦】 项 product 1
+        召 "lo" 【水火既济卦】 左 lo 3
+        艮 hi >= 9007199254740992 {
+            召 _fp_wide_shift hi lo 1 = "parts"
+            召 "hi" 【巽为风卦】 项 parts 0
+            召 "lo" 【巽为风卦】 项 parts 1
+            震 "e" + 1
+        }
+        # 大的绝对值放在左侧。当 e、hi 均相等且 c 的 lo=0，乘积已经在左。
+        乾 "switch_order" 0
+        艮 ce > e { 乾 "switch_order" 1 }
+        艮 ce == e { 艮 ch > hi { 乾 "switch_order" 1 } }
+        艮 switch_order == 1 {
+            乾 "tmp" e
+            乾 "e" ce
+            乾 "ce" tmp
+            乾 "tmp" hi
+            乾 "hi" ch
+            乾 "ch" tmp
+            乾 "cl" lo
+            乾 "lo" 0
+            乾 "tmp" sa
+            乾 "sa" sc
+            乾 "sc" tmp
+        }
+        乾 "gap" e
+        震 "gap" - ce
+        召 _fp_wide_shift ch cl gap = "parts"
+        召 "ch" 【巽为风卦】 项 parts 0
+        召 "cl" 【巽为风卦】 项 parts 1
+        艮 sa == sc {
+            震 "lo" + cl
+            震 "hi" + ch
+            艮 lo >= 36028797018963968 {
+                震 "hi" + 1
+                震 "lo" - 36028797018963968
+            }
+        } 不然 {
+            震 "lo" - cl
+            震 "hi" - ch
+            艮 lo < 0 {
+                震 "hi" - 1
+                震 "lo" + 36028797018963968
+            }
+        }
+        艮 hi == 0 {
+            艮 lo == 0 {
+                乾 "果" "0000000000000000"
+                破
+            }
+            乾 "hi" lo
+            乾 "lo" 0
+            震 "e" - 55
+        }
+        召 "shift" 【水火既济卦】 前零 hi
+        震 "shift" - 11
+        艮 shift > 0 {
+            乾 "take" 55
+            震 "take" - shift
+            召 "carry" 【水火既济卦】 右 lo take
+            召 "hi" 【水火既济卦】 左 hi shift
+            震 "hi" + carry
+            召 "mask" 【水火既济卦】 左 1 take
+            震 "mask" - 1
+            召 "lo" 【水火既济卦】 与 lo mask
+            召 "lo" 【水火既济卦】 左 lo shift
+            震 "e" - shift
+        }
+        召 "ext" 【水火既济卦】 左 hi 3
+        召 _fp_right_jam lo 52 = "tail"
+        震 "ext" + tail
+        召 _fp_pack sa e ext 53 = "果"
+    }
+}
+
+# 两个估时器以 16 位小写十六进制保存 double 位样。正常运行耗时为有限数。
+# 同号的 IEEE 位样按绝对值排序，负号反序。+0、-0 遵守 C++ 数值等价。
+益 "_estimate_less" "a" "b" {
+    乾 "果" 0
+    艮 a != b {
+        乾 "positive" "0000000000000000"
+        乾 "negative" "8000000000000000"
+        艮 a < negative {
+            艮 b < negative {
+                艮 a < b { 乾 "果" 1 }
+            }
+        } 不然 {
+            艮 b >= negative {
+                艮 a > b { 乾 "果" 1 }
+            } 不然 {
+                乾 "果" 1
+                艮 a == negative {
+                    艮 b == positive { 乾 "果" 0 }
+                }
+            }
+        }
+    }
+}
+
+益 "_estimate_mean" "a" "b" {
+    乾 "same" 0
+    艮 a == b {
+        艮 a <= "7fdfffffffffffff" { 乾 "same" 1 }
+        艮 a >= "8000000000000000" {
+            艮 a <= "ffdfffffffffffff" { 乾 "same" 1 }
+        }
+    }
+    艮 same == 1 { 乾 "果" a } 不然 {
+        召 fp "add" a b = "sum"
+        召 fp "mul" sum "3fe0000000000000" = "果"
+    }
+}
+
+# upper=1 对应相等元素之后的插入位置；upper=0 对应第一个相等元素的位置。
+益 "_estimate_bound" "items" "x" "upper" {
+    乾 "lo" 0
+    召 "hi" 【巽为风卦】 项数 items
+    复 {
+        艮 lo >= hi { 破 }
+        乾 "sum" lo
+        震 "sum" + hi
+        sum 除 2 = "mid" "unused"
+        召 "at" 【巽为风卦】 项 items mid
+        艮 upper == 1 {
+            召 _estimate_less x at = "go_left"
+        } 不然 {
+            召 _estimate_less at x = "less"
+            乾 "go_left" 1
+            震 "go_left" - less
+        }
+        艮 go_left == 1 { 乾 "hi" mid } 不然 {
+            乾 "lo" mid
+            震 "lo" + 1
+        }
+    }
+    乾 "果" lo
+}
+
+益 "_estimate_insert" "items" "x" {
+    召 _estimate_bound items x 1 = "index"
+    召 "count" 【巽为风卦】 项数 items
+    艮 index == count {
+        小畜 "items" x
+        乾 "果" items
+    } 不然 {
+        召 "left" 【巽为风卦】 截 items 0 index
+        小畜 "left" x
+        召 "right" 【巽为风卦】 跳 items index
+        召 "果" 【巽为风卦】 连 left right
+    }
+}
+
+益 "_estimate_erase_at" "items" "index" {
+    召 "left" 【巽为风卦】 截 items 0 index
+    震 "index" + 1
+    召 "right" 【巽为风卦】 跳 items index
+    召 "果" 【巽为风卦】 连 left right
+}
+
+# 数值相等的异号零在 std::sort 中没有固定次序。固定公开炉上的 libc++ 五项
+# 小排序按以下比较次序处理相等键；生产调用者用同一编译器的 std::sort 探针选择。
+益 "_sampler_five_zero" "values" {
+    乾 "i" 0
+    巽 values "v" {
+        召 "key" 【离为火卦】 转文 i
+        坎籍 "items" key v
+        震 "i" + 1
+    }
+    召 "pairs" 【山火贲卦】 反序列化 "[[0,1,1],[3,4,1],[2,4,0],[2,3,1],[1,4,1],[0,3,0],[0,2,1],[1,3,0],[1,2,1]]"
+    巽 pairs "step" {
+        召 "i" 【巽为风卦】 项 step 0
+        召 "j" 【巽为风卦】 项 step 1
+        召 "tie" 【巽为风卦】 项 step 2
+        召 "first" 【离为火卦】 转文 i
+        召 "second" 【离为火卦】 转文 j
+        召 "a" 【巽为风卦】 名取 items first
+        召 "b" 【巽为风卦】 名取 items second
+        艮 tie == 1 {
+            召 _estimate_less a b = "ordered"
+            乾 "swap" 1
+            震 "swap" - ordered
+        } 不然 {
+            召 _estimate_less b a = "swap"
+        }
+        艮 swap == 1 {
+            坎籍 "items" first b
+            坎籍 "items" second a
+        }
+    }
+    召 "果" 【巽为风卦】 名取 items "2"
+}
+
+益 "SamplerRuntimeEstimator" {
+    小畜 "samples"
+    坎籍 "果" "_samples" samples
+    坎籍 "果" "_next" 0
+    坎籍 "果" "_median_ms" "0000000000000000"
+}
+
+益 "sampler_update" "s" "value_ms" {
+    召 "samples" 【巽为风卦】 名取 s "_samples"
+    召 "next" 【巽为风卦】 名取 s "_next"
+    召 "size" 【巽为风卦】 项数 samples
+    艮 size < 9 {
+        小畜 "samples" value_ms
+        震 "size" + 1
+    } 不然 {
+        召 "left" 【巽为风卦】 截 samples 0 next
+        小畜 "left" value_ms
+        乾 "after" next
+        震 "after" + 1
+        召 "right" 【巽为风卦】 跳 samples after
+        召 "samples" 【巽为风卦】 连 left right
+    }
+    震 "next" + 1
+    震 "next" % 9
+    小畜 "sorted"
+    巽 samples "sample" { 召 _estimate_insert sorted sample = "sorted" }
+    size 除 2 = "middle" "odd"
+    召 "median" 【巽为风卦】 项 sorted middle
+    艮 odd == 0 {
+        震 "middle" - 1
+        召 "left_mid" 【巽为风卦】 项 sorted middle
+        召 _estimate_mean left_mid median = "median"
+    }
+    艮 size == 5 {
+        召 "negative" 【风雷益卦】 含 samples "8000000000000000"
+        艮 negative == 1 {
+            召 "positive" 【风雷益卦】 含 samples "0000000000000000"
+            艮 positive == 1 {
+                召 _sampler_five_zero samples = "median"
+            }
+        }
+    }
+    坎籍 "s" "_samples" samples
+    坎籍 "s" "_next" next
+    坎籍 "s" "_median_ms" median
+    乾 "果" s
+}
+
+益 "sampler_get" "s" {
+    召 "samples" 【巽为风卦】 名取 s "_samples"
+    召 "size" 【巽为风卦】 项数 samples
+    乾 "果" ""
+    艮 size >= 5 { 召 "果" 【巽为风卦】 名取 s "_median_ms" }
+}
+
+益 "_median_tracker" {
+    小畜 "empty"
+    坎籍 "果" "_lower" empty
+    坎籍 "果" "_upper" empty
+    坎籍 "果" "size" 0
+}
+
+益 "_median_get" "t" {
+    召 "lower" 【巽为风卦】 名取 t "_lower"
+    召 "upper" 【巽为风卦】 名取 t "_upper"
+    召 "left" 【巽为风卦】 尾 lower
+    召 "count" 【巽为风卦】 名取 t "size"
+    震 "count" % 2
+    艮 count == 1 { 乾 "果" left } 不然 {
+        召 "right" 【巽为风卦】 首 upper
+        召 _estimate_mean left right = "果"
+    }
+}
+
+# 与封存 MedianTracker 同样先查 _lower，若相等键有多个则去掉第一份。
+益 "_median_change" "t" "value" "insert" {
+    召 "lower" 【巽为风卦】 名取 t "_lower"
+    召 "upper" 【巽为风卦】 名取 t "_upper"
+    召 "n" 【巽为风卦】 名取 t "size"
+    艮 insert == 1 {
+        震 "n" + 1
+        乾 "to_upper" 0
+        召 "nl" 【巽为风卦】 项数 lower
+        艮 nl > 0 {
+            召 "last" 【巽为风卦】 尾 lower
+            召 _estimate_less last value = "to_upper"
+        }
+        艮 to_upper == 1 {
+            召 _estimate_insert upper value = "upper"
+        } 不然 {
+            召 _estimate_insert lower value = "lower"
+        }
+    } 不然 {
+        震 "n" - 1
+        召 _estimate_bound lower value 0 = "index"
+        召 "nl" 【巽为风卦】 项数 lower
+        乾 "matched" 0
+        艮 index < nl {
+            召 "at" 【巽为风卦】 项 lower index
+            召 _estimate_less value at = "greater"
+            艮 greater == 0 { 乾 "matched" 1 }
+        }
+        艮 matched == 1 {
+            召 _estimate_erase_at lower index = "lower"
+        } 不然 {
+            召 _estimate_bound upper value 0 = "index"
+            召 "at" 【巽为风卦】 项 upper index
+            召 _estimate_less value at = "greater"
+            讼 greater == 0
+            召 _estimate_erase_at upper index = "upper"
+        }
+    }
+    召 "nl" 【巽为风卦】 项数 lower
+    召 "nu" 【巽为风卦】 项数 upper
+    乾 "delta" nl
+    震 "delta" - nu
+    艮 delta > 1 {
+        召 "node" 【巽为风卦】 尾 lower
+        弃尾 "lower" 1
+        召 _estimate_insert upper node = "upper"
+    }
+    艮 delta < 0 {
+        召 "node" 【巽为风卦】 首 upper
+        召 "upper" 【巽为风卦】 跳 upper 1
+        小畜 "lower" node
+    }
+    坎籍 "t" "_lower" lower
+    坎籍 "t" "_upper" upper
+    坎籍 "t" "size" n
+    乾 "果" t
+}
+
+益 "ForwardRuntimeEstimator" {
+    召 "empty" 【山火贲卦】 反序列化 "{}"
+    召 _median_tracker = "medians"
+    坎籍 "果" "_window" empty
+    坎籍 "果" "_next" 0
+    坎籍 "果" "_size" 0
+    坎籍 "果" "_samples_by_graph" empty
+    坎籍 "果" "_graph_medians" medians
+}
+
+益 "_update_graph" "s" "graph_size" "value" "insert" {
+    召 "graphs" 【巽为风卦】 名取 s "_samples_by_graph"
+    召 "medians" 【巽为风卦】 名取 s "_graph_medians"
+    召 "key" 【离为火卦】 转文 graph_size
+    召 "has" 【巽为风卦】 有实 graphs key
+    艮 has == 1 {
+        召 "samples" 【巽为风卦】 名取 graphs key
+    } 不然 {
+        召 _median_tracker = "samples"
+    }
+    召 "n" 【巽为风卦】 名取 samples "size"
+    艮 n >= 10 {
+        召 _median_get samples = "old"
+        召 _median_change medians old 0 = "medians"
+    }
+    召 _median_change samples value insert = "samples"
+    召 "n" 【巽为风卦】 名取 samples "size"
+    艮 n >= 10 {
+        召 _median_get samples = "new_median"
+        召 _median_change medians new_median 1 = "medians"
+    }
+    艮 n > 0 {
+        坎籍 "graphs" key samples
+    } 不然 {
+        召 "names" 【巽为风卦】 诸名 graphs
+        召 "rest" 【山火贲卦】 反序列化 "{}"
+        巽 names "name" {
+            艮 name != key {
+                召 "track" 【巽为风卦】 名取 graphs name
+                坎籍 "rest" name track
+            }
+        }
+        乾 "graphs" rest
+    }
+    坎籍 "s" "_samples_by_graph" graphs
+    坎籍 "s" "_graph_medians" medians
+    乾 "果" s
+}
+
+# 5000 个位置按 100 项一页保存，填满后从 _next 淘汰旧项，页面按需创建。
+益 "forward_update" "s" "graph_size" "normalized_residual" {
+    召 "window" 【巽为风卦】 名取 s "_window"
+    召 "next" 【巽为风卦】 名取 s "_next"
+    召 "size" 【巽为风卦】 名取 s "_size"
+    next 除 100 = "page_no" "slot"
+    召 "pkey" 【离为火卦】 转文 page_no
+    召 "skey" 【离为火卦】 转文 slot
+    召 "has" 【巽为风卦】 有实 window pkey
+    艮 has == 1 {
+        召 "page" 【巽为风卦】 名取 window pkey
+    } 不然 {
+        召 "page" 【山火贲卦】 反序列化 "{}"
+    }
+    艮 size == 5000 {
+        召 "old" 【巽为风卦】 名取 page skey
+        召 "old_graph" 【巽为风卦】 项 old 0
+        召 "old_value" 【巽为风卦】 项 old 1
+        召 _update_graph s old_graph old_value 0 = "s"
+    } 不然 {
+        震 "size" + 1
+    }
+    召 _update_graph s graph_size normalized_residual 1 = "s"
+    小畜 "record" graph_size normalized_residual
+    坎籍 "page" skey record
+    坎籍 "window" pkey page
+    震 "next" + 1
+    震 "next" % 5000
+    坎籍 "s" "_window" window
+    坎籍 "s" "_next" next
+    坎籍 "s" "_size" size
+    乾 "果" s
+}
+
+益 "forward_get" "s" {
+    召 "medians" 【巽为风卦】 名取 s "_graph_medians"
+    召 "n" 【巽为风卦】 名取 medians "size"
+    艮 n == 0 { 乾 "果" "0000000000000000" } 不然 {
+        召 _median_get medians = "果"
+    }
+}
+
+# MTPVarlen 的计时以 binary64 位串传递，曲线耗时及请求置信度是从 C++ float 精确拓宽的值。
+益 "MTPVarlen" {
+    小畜 "curve"
+    召 "by_count" 【山火贲卦】 反序列化 "{}"
+    召 SamplerRuntimeEstimator = "fallback"
+    召 ForwardRuntimeEstimator = "forward"
+    坎籍 "果" "algorithm" "disable"
+    坎籍 "果" "curve" curve
+    坎籍 "果" "sampler_time_by_num_seqs" by_count
+    坎籍 "果" "sampler_time_fallback" fallback
+    坎籍 "果" "forward_time_slope" forward
+}
+
+益 "set_dp_sync_algorithm" "st" "algorithm" {
+    坎籍 "st" "algorithm" algorithm
+    乾 "果" st
+}
+
+益 "get_decode_perf_curve" "st" {
+    召 "果" 【巽为风卦】 名取 st "curve"
+}
+
+益 "set_decode_perf_curve" "st" "curve" {
+    坎籍 "st" "curve" curve
+    乾 "果" st
+}
+
+# 二分查找首个能容纳请求规模的图档。lower_bound 在表外时返回表长。
+益 "_graph_lower_bound" "curve" "graph_size" {
+    乾 "left" 0
+    召 "right" 【巽为风卦】 项数 curve
+    复 {
+        艮 left >= right { 破 }
+        乾 "span" right
+        震 "span" - left
+        span 除 2 = "half" "remainder"
+        乾 "index" left
+        震 "index" + half
+        召 "point" 【巽为风卦】 项 curve index
+        召 "size" 【巽为风卦】 项 point 0
+        艮 size < graph_size {
+            乾 "left" index
+            震 "left" + 1
+        } 不然 {
+            乾 "right" index
+        }
+    }
+    乾 "果" left
+}
+
+益 "update_runtime" "st" "num_seqs" "graph_size" "forward_ms" "sampler_ms" {
+    召 "curve" 【巽为风卦】 名取 st "curve"
+    召 "n" 【巽为风卦】 项数 curve
+    艮 n > 0 {
+        召 _graph_lower_bound curve graph_size = "i"
+        # 源版会解引用 lower_bound；调用者负责将 graph_size 控制在曲线覆盖范围内。
+        讼 i < n
+        召 "point" 【巽为风卦】 项 curve i
+        召 "baseline" 【巽为风卦】 项 point 1
+        召 fp "sub" forward_ms baseline = "delta"
+        召 from_int graph_size = "denominator"
+        召 fp "div" delta denominator = "residual"
+        召 "forward" 【巽为风卦】 名取 st "forward_time_slope"
+        召 forward_update forward graph_size residual = "forward"
+        坎籍 "st" "forward_time_slope" forward
+        召 "by_count" 【巽为风卦】 名取 st "sampler_time_by_num_seqs"
+        召 "key" 【离为火卦】 拼 "" num_seqs
+        召 "exists" 【巽为风卦】 有实 by_count key
+        艮 exists == 1 {
+            召 "local" 【巽为风卦】 名取 by_count key
+        } 不然 {
+            召 SamplerRuntimeEstimator = "local"
+        }
+        召 sampler_update local sampler_ms = "local"
+        坎籍 "by_count" key local
+        坎籍 "st" "sampler_time_by_num_seqs" by_count
+        召 "fallback" 【巽为风卦】 名取 st "sampler_time_fallback"
+        召 sampler_update fallback sampler_ms = "fallback"
+        坎籍 "st" "sampler_time_fallback" fallback
+    }
+    乾 "果" st
+}
+
+# 对照 schedule 中用于计费的两项估计值。空 rank 使用 num_seqs=1 的采样历史。
+益 "get_estimates" "st" "num_seqs" {
+    乾 "n" num_seqs
+    艮 n < 1 { 乾 "n" 1 }
+    召 "key" 【离为火卦】 拼 "" n
+    召 "by_count" 【巽为风卦】 名取 st "sampler_time_by_num_seqs"
+    召 "exists" 【巽为风卦】 有实 by_count key
+    乾 "ms" ""
+    艮 exists == 1 {
+        召 "local" 【巽为风卦】 名取 by_count key
+        召 sampler_get local = "ms"
+    }
+    艮 ms == "" {
+        召 "fallback" 【巽为风卦】 名取 st "sampler_time_fallback"
+        召 sampler_get fallback = "ms"
+    }
+    艮 ms == "" { 乾 "ms" "0000000000000000" }
+    召 "forward" 【巽为风卦】 名取 st "forward_time_slope"
+    召 forward_get forward = "slope"
+    # std::max(0.0, value) 仅在 0 < value 时采用 value。
+    召 fp "lt" "0000000000000000" slope = "positive"
+    艮 positive == 0 { 乾 "slope" "0000000000000000" }
+    小畜 "果" ms slope
+}
+
+# 接受率在原件是 float。传入的位串是将该 float 精确拓宽后的 binary64。
+# rates 为空时用同一个 pad 补齐，队列中的第二项是请求在 scheduled 中的位置。
+益 "_mtp_rate_entries" "rates" "nd" "seq_idx" "pad" {
+    小畜 "果"
+    召 "count" 【巽为风卦】 项数 rates
+    小畜 "record"
+    艮 count == 0 {
+        小畜 "record" pad seq_idx
+        复 nd { 小畜 "果" record }
+    } 不然 {
+        巽 rates "rate" {
+            清空 "record"
+            小畜 "record" rate seq_idx
+            小畜 "果" record
+        }
+    }
+}
+
+# 按接受率降序，平手按 seq_idx 升序。输入原本即依 seq_idx 排列，
+# 归并时相等者先取左半，保留原次序。
+益 "_mtp_sort_rates" "queue" {
+    召 "n" 【巽为风卦】 项数 queue
+    艮 n < 2 {
+        乾 "果" queue
+    } 不然 {
+        n 除 2 = "middle" "remainder"
+        召 "left" 【巽为风卦】 首 queue middle
+        召 "right" 【巽为风卦】 跳 queue middle
+        召 _mtp_sort_rates left = "left"
+        召 _mtp_sort_rates right = "right"
+        召 "nr" 【巽为风卦】 项数 right
+        乾 "l" 0
+        乾 "r" 0
+        小畜 "果"
+        复 n {
+            乾 "use_right" 0
+            艮 l == middle {
+                乾 "use_right" 1
+            } 不然 {
+                艮 r < nr {
+                    召 "a" 【巽为风卦】 项 left l
+                    召 "b" 【巽为风卦】 项 right r
+                    召 "a_rate" 【巽为风卦】 项 a 0
+                    召 "b_rate" 【巽为风卦】 项 b 0
+                    召 fp "gt" b_rate a_rate = "use_right"
+                }
+            }
+            艮 use_right == 1 {
+                召 "entry" 【巽为风卦】 项 right r
+                震 "r" + 1
+            } 不然 {
+                召 "entry" 【巽为风卦】 项 left l
+                震 "l" + 1
+            }
+            小畜 "果" entry
+        }
+    }
+}
+
+益 "_mtp_rate_queues" "scheduled" "prev_step_is_decode" {
+    小畜 "for_bsz"
+    小畜 "for_q"
+    乾 "seq_idx" 0
+    乾 "error" ""
+    巽 scheduled "mtp" {
+        召 "draft" 【巽为风卦】 名取 mtp "draft_tokens"
+        召 "nd" 【巽为风卦】 项数 draft
+        召 "process_cnt" 【巽为风卦】 名取 mtp "process_cnt"
+        召 "schedule_cnt" 【巽为风卦】 名取 mtp "schedule_cnt"
+        乾 "delta" schedule_cnt
+        震 "delta" - process_cnt
+        艮 delta < 0 {
+            乾 "error" "count_pair"
+            破
+        }
+        艮 delta > 1 {
+            乾 "error" "count_pair"
+            破
+        }
+        召 "has_draft" 【巽为风卦】 名取 mtp "has_draft_info"
+        艮 delta == 1 {
+            艮 prev_step_is_decode == 1 { 乾 "has_draft" 1 }
+        }
+        乾 "pad" "0000000000000000"
+        艮 has_draft == 1 { 乾 "pad" "3ff0000000000000" }
+        召 "current" 【巽为风卦】 名取 mtp "accept_rates"
+        乾 "history" current
+        艮 delta == 0 { 召 "history" 【巽为风卦】 名取 mtp "prev_accept_rates" }
+        召 "history_len" 【巽为风卦】 项数 history
+        艮 history_len != 0 {
+            艮 history_len != nd {
+                乾 "error" "rates_size"
+                破
+            }
+        }
+        召 _mtp_rate_entries history nd seq_idx pad = "entries"
+        巽 entries "entry" { 小畜 "for_bsz" entry }
+        召 "current_len" 【巽为风卦】 项数 current
+        艮 current_len != 0 {
+            艮 current_len != nd {
+                乾 "error" "rates_size"
+                破
+            }
+        }
+        召 _mtp_rate_entries current nd seq_idx pad = "entries"
+        巽 entries "entry" { 小畜 "for_q" entry }
+        震 "seq_idx" + 1
+    }
+    艮 error == "" {
+        召 _mtp_sort_rates for_bsz = "for_bsz"
+        召 _mtp_sort_rates for_q = "for_q"
+    }
+    坎籍 "果" "for_bsz" for_bsz
+    坎籍 "果" "for_q" for_q
+    坎籍 "果" "error" error
+}
+
+益 "select_index" "benefits" "costs" {
+    乾 "best_throughput" "0000000000000000"
+    乾 "果" 0
+    乾 "i" 0
+    巽 benefits "benefit" {
+        召 "cost" 【巽为风卦】 项 costs i
+        召 fp "div" benefit cost = "throughput"
+        召 fp "gt" throughput best_throughput = "better"
+        艮 better == 1 {
+            乾 "best_throughput" throughput
+            乾 "果" i
+        }
+        震 "i" + 1
+    }
+}
+
+# 逐 graph 档位计算收益和成本。收益每加一个 draft 都按 float32 舍入。
+# arm64 clang++ -O2 会对 baseline_ms + slope_ms * graph_size 用一条 fmadd。
+益 "_mtp_candidate_scores" "curve" "for_bsz" "num_seqs" "sampler_ms" "slope_ms" {
+    小畜 "benefits"
+    小畜 "costs"
+    召 "draft_count" 【巽为风卦】 项数 for_bsz
+    乾 "local_max_q" num_seqs
+    震 "local_max_q" + draft_count
+    乾 "local_q" num_seqs
+    召 from_int num_seqs = "wide_n"
+    召 fp "add32" wide_n "0000000000000000" = "cur_expected"
+    乾 "graph_idx" 0
+    巽 curve "point" {
+        召 "target_q" 【巽为风卦】 项 point 0
+        艮 target_q < num_seqs {
+            小畜 "benefits" "0000000000000000"
+            小畜 "costs" "47efffffe0000000"
+        } 不然 {
+            乾 "capped_q" target_q
+            艮 capped_q > local_max_q { 乾 "capped_q" local_max_q }
+            复 {
+                艮 local_q >= capped_q { 破 }
+                乾 "draft_idx" local_q
+                震 "draft_idx" - num_seqs
+                召 "entry" 【巽为风卦】 项 for_bsz draft_idx
+                召 "rate" 【巽为风卦】 项 entry 0
+                召 fp "add32" cur_expected rate = "cur_expected"
+                震 "local_q" + 1
+            }
+            复 {
+                召 "bucket" 【巽为风卦】 项 curve graph_idx
+                召 "graph_size" 【巽为风卦】 项 bucket 0
+                艮 local_q <= graph_size { 破 }
+                震 "graph_idx" + 1
+            }
+            召 "baseline_ms" 【巽为风卦】 项 bucket 1
+            召 from_int graph_size = "wide_graph"
+            召 fp_fma slope_ms wide_graph baseline_ms = "forward_ms"
+            召 fp "add" forward_ms sampler_ms = "time_ms"
+            小畜 "benefits" cur_expected
+            小畜 "costs" time_ms
+        }
+    }
+    坎籍 "果" "benefits" benefits
+    坎籍 "果" "costs" costs
+}
+
+益 "_mtp_assign_q" "for_q" "num_seqs" "extra" {
+    坎籍 "counts" "_" 0
+    乾 "i" 0
+    复 extra {
+        召 "entry" 【巽为风卦】 项 for_q i
+        召 "seq_idx" 【巽为风卦】 项 entry 1
+        召 "key" 【离为火卦】 拼 "s" seq_idx
+        召 "q" 【巽为风卦】 名取 counts key 备 1
+        震 "q" + 1
+        坎籍 "counts" key q
+        震 "i" + 1
+    }
+    乾 "seq_idx" 0
+    小畜 "果"
+    复 num_seqs {
+        召 "key" 【离为火卦】 拼 "s" seq_idx
+        召 "q" 【巽为风卦】 名取 counts key 备 1
+        小畜 "果" q
+        震 "seq_idx" + 1
+    }
+}
+
+益 "schedule_with_updates" "st" "scheduled" "prev_step_is_decode" {
+    小畜 "seqlens_q"
+    乾 "error" ""
+    召 "curve" 【巽为风卦】 名取 st "curve"
+    召 "curve_size" 【巽为风卦】 项数 curve
+    复 1 {
+        艮 curve_size == 0 {
+            巽 scheduled "mtp" {
+                召 "draft" 【巽为风卦】 名取 mtp "draft_tokens"
+                召 "q" 【巽为风卦】 项数 draft
+                震 "q" + 1
+                小畜 "seqlens_q" q
+            }
+            破
+        }
+        召 "num_seqs" 【巽为风卦】 项数 scheduled
+        召 _mtp_rate_queues scheduled prev_step_is_decode = "queues"
+        召 "error" 【巽为风卦】 名取 queues "error"
+        艮 error != "" { 破 }
+        召 "for_bsz" 【巽为风卦】 名取 queues "for_bsz"
+        召 "for_q" 【巽为风卦】 名取 queues "for_q"
+        召 get_estimates st num_seqs = "estimated"
+        召 "sampler_ms" 【巽为风卦】 项 estimated 0
+        召 "slope_ms" 【巽为风卦】 项 estimated 1
+        召 _mtp_candidate_scores curve for_bsz num_seqs sampler_ms slope_ms = "scores"
+        召 "benefits" 【巽为风卦】 名取 scores "benefits"
+        召 "costs" 【巽为风卦】 名取 scores "costs"
+        召 select_index benefits costs = "best"
+        召 "point" 【巽为风卦】 项 curve best
+        召 "local_best_q" 【巽为风卦】 项 point 0
+        召 sync_choice st benefits costs local_best_q num_seqs = "sync"
+        召 "changed" 【巽为风卦】 有实 sync "_mtp_state"
+        艮 changed == 1 {
+            召 "updated" 【巽为风卦】 名取 sync "_mtp_state"
+            坎籍 "果" "_mtp_state" updated
+        }
+        召 "aborted" 【巽为风卦】 名取 sync "aborted"
+        艮 aborted == 1 {
+            乾 "error" "callback_aborted"
+            破
+        }
+        召 "target_q" 【巽为风卦】 名取 sync "target_q"
+        召 "local_max_q" 【巽为风卦】 项数 for_bsz
+        震 "local_max_q" + num_seqs
+        乾 "best_bsz" target_q
+        艮 best_bsz > local_max_q { 乾 "best_bsz" local_max_q }
+        艮 best_bsz < num_seqs {
+            乾 "error" "best_bsz"
+            破
+        }
+        乾 "extra" best_bsz
+        震 "extra" - num_seqs
+        召 _mtp_assign_q for_q num_seqs extra = "seqlens_q"
+    }
+    坎籍 "果" "seqlens_q" seqlens_q
+    坎籍 "果" "error" error
+}
+
+益 "_mtp_public_result" "result" {
+    召 "q" 【巽为风卦】 名取 result "seqlens_q"
+    召 "error" 【巽为风卦】 名取 result "error"
+    坎籍 "果" "seqlens_q" q
+    坎籍 "果" "error" error
+}
+
+益 "schedule" "st" "scheduled" "prev_step_is_decode" {
+    召 schedule_with_updates st scheduled prev_step_is_decode = "result"
+    召 _mtp_public_result result = "果"
+}
+
+# 集体操作由当前 rank 发起；等所有 rank 给出操作数后，宿主回送同一份结果。
+益 "_mtp_collective" "st" "ctx" "request" {
+    召 "changed" 【巽为风卦】 有实 ctx "_mtp_state"
+    艮 changed == 1 { 召 "st" 【巽为风卦】 名取 ctx "_mtp_state" }
+    召 "wire" 【山火贲卦】 序列化 request
+    召 【水风井卦】 倾诉 wire "\n"
+    复 {
+        召 "wire" 【水风井卦】 汲水
+        召 "response" 【山火贲卦】 反序列化 wire
+        召 "n" 【巽为风卦】 项数 response
+        乾 "tag" ""
+        艮 n > 0 { 召 "tag" 【巽为风卦】 项 response 0 }
+        乾 "result" 1
+        复 1 {
+            艮 tag == "nested_schedule" {
+                召 "previous" 【巽为风卦】 项 response 1
+                召 "seqs" 【巽为风卦】 项 response 2
+                召 schedule_with_updates st seqs previous = "nested"
+                召 "changed" 【巽为风卦】 有实 nested "_mtp_state"
+                艮 changed == 1 {
+                    召 "st" 【巽为风卦】 名取 nested "_mtp_state"
+                    坎籍 "ctx" "_mtp_state" st
+                }
+                召 _mtp_public_result nested = "result"
+                破
+            }
+            艮 tag == "dump" {
+                乾 "result" st
+                破
+            }
+            艮 tag == "curve" {
+                召 "points" 【巽为风卦】 项 response 1
+                召 set_decode_perf_curve st points = "st"
+                坎籍 "ctx" "_mtp_state" st
+                破
+            }
+            艮 tag == "algo" {
+                召 "name" 【巽为风卦】 项 response 1
+                召 set_dp_sync_algorithm st name = "st"
+                坎籍 "ctx" "_mtp_state" st
+                破
+            }
+            艮 tag == "update" {
+                召 "n_seqs" 【巽为风卦】 项 response 1
+                召 "graph" 【巽为风卦】 项 response 2
+                召 "forward" 【巽为风卦】 项 response 3
+                召 "sampler" 【巽为风卦】 项 response 4
+                召 update_runtime st n_seqs graph forward sampler = "st"
+                坎籍 "ctx" "_mtp_state" st
+                破
+            }
+            艮 tag == "abort_schedule" {
+                坎籍 "ctx" "aborted" 1
+            } 不然 {
+                坎籍 "ctx" "values" response
+            }
+            乾 "tag" "done"
+        }
+        艮 tag == "done" { 破 }
+        召 "reply" 【山火贲卦】 反序列化 "[\"result\"]"
+        小畜 "reply" result
+        召 "wire" 【山火贲卦】 序列化 reply
+        召 【水风井卦】 倾诉 wire "\n"
+    }
+    乾 "果" ctx
+}
+
+益 "_mtp_simple_q" "curve" "gathered" {
+    小畜 "choices"
+    乾 "max_num_seqs" 0
+    乾 "i" 0
+    召 "n" 【巽为风卦】 项数 gathered
+    复 {
+        艮 i >= n { 破 }
+        召 "choice" 【巽为风卦】 项 gathered i
+        小畜 "choices" choice
+        震 "i" + 1
+        召 "count" 【巽为风卦】 项 gathered i
+        艮 count > max_num_seqs { 乾 "max_num_seqs" count }
+        震 "i" + 1
+    }
+
+    # 首个容得下 max_num_seqs 且至少一半以上投票不超过它的图档，
+    # 恰为“上中位数与 rank 最大请求数二者取大，再向上对齐”。
+    召 "nranks" 【巽为风卦】 项数 choices
+    nranks 除 2 = "middle" "rest"
+    乾 "lo" 0
+    召 "hi" 【巽为风卦】 项数 curve
+    复 {
+        艮 lo >= hi { 破 }
+        乾 "sum" hi
+        震 "sum" + lo
+        sum 除 2 = "idx" "rest"
+        召 "point" 【巽为风卦】 项 curve idx
+        召 "q" 【巽为风卦】 项 point 0
+        乾 "count" 0
+        艮 q >= max_num_seqs {
+            巽 choices "choice" {
+                艮 choice <= q { 震 "count" + 1 }
+            }
+        }
+        艮 count > middle {
+            乾 "hi" idx
+        } 不然 {
+            乾 "lo" idx
+            震 "lo" + 1
+        }
+    }
+    召 "point" 【巽为风卦】 项 curve lo
+    召 "果" 【巽为风卦】 项 point 0
+}
+
+益 "sync_choice" "st" "expected" "times" "local_best_q" "num_seqs" {
+    召 "algorithm" 【巽为风卦】 名取 st "algorithm"
+    召 "curve" 【巽为风卦】 名取 st "curve"
+    坎籍 "ctx" "aborted" 0
+    乾 "target_q" local_best_q
+    复 1 {
+        艮 algorithm == "disable" { 破 }
+        艮 algorithm == "simple" {
+            小畜 "pair" local_best_q num_seqs
+            小畜 "message" "allgather" pair
+            召 _mtp_collective st ctx message = "ctx"
+            召 "aborted" 【巽为风卦】 名取 ctx "aborted"
+            艮 aborted == 1 { 破 }
+            召 "gathered" 【巽为风卦】 名取 ctx "values"
+            召 "changed" 【巽为风卦】 有实 ctx "_mtp_state"
+            艮 changed == 1 {
+                召 "st" 【巽为风卦】 名取 ctx "_mtp_state"
+                召 "curve" 【巽为风卦】 名取 st "curve"
+            }
+            召 _mtp_simple_q curve gathered = "target_q"
+            破
+        }
+
+        乾 "neg_q" 0
+        震 "neg_q" - local_best_q
+        召 from_int neg_q = "low"
+        # 原式是 -double(q)，图档 0 在归约时贡献 IEEE 负零。
+        艮 local_best_q == 0 { 乾 "low" "8000000000000000" }
+        召 from_int local_best_q = "high"
+        召 from_int num_seqs = "count"
+        小畜 "bounds" low high count
+        小畜 "bound_req" "allreduce" "MAX" bounds
+        召 _mtp_collective st ctx bound_req = "ctx"
+        召 "aborted" 【巽为风卦】 名取 ctx "aborted"
+        艮 aborted == 1 { 破 }
+        召 "bounds" 【巽为风卦】 名取 ctx "values"
+        召 "hi_bits" 【巽为风卦】 项 bounds 1
+        召 to_int hi_bits = "target_q"
+        召 "changed" 【巽为风卦】 有实 ctx "_mtp_state"
+        艮 changed == 1 {
+            召 "st" 【巽为风卦】 名取 ctx "_mtp_state"
+            召 "algorithm" 【巽为风卦】 名取 st "algorithm"
+            召 "curve" 【巽为风卦】 名取 st "curve"
+        }
+        艮 algorithm != "complex" { 破 }
+
+        召 "lo_bits" 【巽为风卦】 项 bounds 0
+        召 to_int lo_bits = "negative_min"
+        乾 "min_q" 0
+        震 "min_q" - negative_min
+        召 "count_bits" 【巽为风卦】 项 bounds 2
+        召 to_int count_bits = "max_num_seqs"
+        艮 min_q < max_num_seqs { 乾 "min_q" max_num_seqs }
+        乾 "offset" 0
+        乾 "length" 0
+        巽 curve "point" {
+            召 "q" 【巽为风卦】 项 point 0
+            艮 q < min_q {
+                震 "offset" + 1
+            } 不然 {
+                艮 q > target_q { 破 }
+                震 "length" + 1
+            }
+        }
+        召 "benefits" 【巽为风卦】 跳 expected offset
+        召 "costs" 【巽为风卦】 跳 times offset
+        留首 "benefits" length
+        留首 "costs" length
+        小畜 "benefit_req" "allreduce" "SUM" benefits
+        召 _mtp_collective st ctx benefit_req = "ctx"
+        召 "aborted" 【巽为风卦】 名取 ctx "aborted"
+        艮 aborted == 1 { 破 }
+        召 "benefits" 【巽为风卦】 名取 ctx "values"
+        小畜 "cost_req" "allreduce" "MAX" costs
+        召 _mtp_collective st ctx cost_req = "ctx"
+        召 "aborted" 【巽为风卦】 名取 ctx "aborted"
+        艮 aborted == 1 { 破 }
+        召 "costs" 【巽为风卦】 名取 ctx "values"
+        召 select_index benefits costs = "chosen"
+        震 "chosen" + offset
+        # 原 C++ 最后按此刻曲线取选中档，offset 来自 SUM 之前。
+        召 "changed" 【巽为风卦】 有实 ctx "_mtp_state"
+        艮 changed == 1 {
+            召 "st" 【巽为风卦】 名取 ctx "_mtp_state"
+            召 "curve" 【巽为风卦】 名取 st "curve"
+        }
+        召 "point" 【巽为风卦】 项 curve chosen
+        召 "target_q" 【巽为风卦】 项 point 0
+    }
+    坎籍 "果" "target_q" target_q
+    召 "aborted" 【巽为风卦】 名取 ctx "aborted"
+    坎籍 "果" "aborted" aborted
+    召 "changed" 【巽为风卦】 有实 ctx "_mtp_state"
+    艮 changed == 1 {
+        召 "st" 【巽为风卦】 名取 ctx "_mtp_state"
+        坎籍 "果" "_mtp_state" st
+    }
+}
+
+艮 篇终
