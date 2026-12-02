@@ -14,7 +14,8 @@ MODELS = "deepinfer/model_executor/models/"
 META = "deepinfer/model_executor/input_metadata/"
 OPS = "deepinfer/model_executor/layers/tilelang_ops/"
 RUNNER = "deepinfer/worker/model_runner.py"
-FILES = [MODELS+"deepseek.py", MODELS+"decoder_layer.py", MODELS+"v4_modules/yoco.py",
+MODEL = MODELS + "deepseek.py"
+FILES = [MODEL, MODELS+"decoder_layer.py", MODELS+"v4_modules/yoco.py",
          MODELS+"v4_modules/cross_layer.py", META+"yoco.py", META+"dflash.py",
          OPS+"dflash.py", OPS+"get_kv_index.py", "deepinfer/model_executor/model_output.py", RUNNER]
 
@@ -43,8 +44,8 @@ def references(api):
     env["dflash_input_store"] = sealed_def(root, FILES[6], "dflash_input_store_ref", env)
     env["get_fused_dflash_get_input"] = sealed_def(root, FILES[7], "get_fused_dflash_get_input_ref", env)
     store = sealed_def(root, FILES[1], "_store_dflash_input", env, "DeepseekDecoderLayer")
-    env["init_yoco"] = sealed_def(root, FILES[0], "_init_yoco", env, "DeepseekModel")
-    env["main_forward"] = sealed_def(root, FILES[0], "forward", env, "DeepseekModel")
+    env["init_yoco"] = sealed_def(api._sealed_root, MODEL, "_init_yoco", env, "DeepseekModel")
+    env["main_forward"] = sealed_def(api._sealed_root, MODEL, "forward", env, "DeepseekModel")
     return NS(**env), store
 
 

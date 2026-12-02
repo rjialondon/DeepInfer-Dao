@@ -37,7 +37,11 @@ WORKER_PACKAGE = "deepinfer.worker"
 WORKER_DIR = Path(*WORKER_PACKAGE.split("."))
 WORKER_FILES = ("worker.py", "_worker_runtime.py", "_worker_driver.dao", "worker.dao")
 RUNNER_FILES = ("model_runner.py", "_model_runner_runtime.py", "_model_runner_driver.dao", "model_runner.dao")
+DEEPSEEK_PACKAGE = "deepinfer.model_executor.models"
+DEEPSEEK_DIR = Path(*DEEPSEEK_PACKAGE.split("."))
+DEEPSEEK_FILES = ("deepseek.py", "_deepseek_runtime.py", "_deepseek_driver.dao", "deepseek.dao")
 RESOURCE_PACKAGES = {
+    DEEPSEEK_PACKAGE: DEEPSEEK_FILES,
     ATTENTION_PACKAGE: MODEL_FILES, LAYER_PACKAGE: SAMPLING_FILES,
     DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES),
 }
@@ -105,12 +109,11 @@ def probe_attention_install(installed):
                 assert spec is not None and Path(spec.origin).resolve() == resource.resolve()
 
 
-def verify_worker_components(evidence, label, relocated, resource_hashes, *, model_runner=False):
+def verify_worker_components(evidence, label, relocated, resource_hashes, *, extra_components=()):
     execution = evidence["execution"][label]
     components = [("worker", WORKER_DIR, WORKER_FILES), ("dflash", DFLASH_DIR, DFLASH_FILES),
                   ("target", LAYER_DIR, SAMPLING_FILES)]
-    if model_runner:
-        components.append(("model_runner", WORKER_DIR, RUNNER_FILES))
+    components.extend(extra_components)
     shared = ATTENTION_DIR / "_attn_runtime.py"
     paths = {shared}
     for role, directory, names in components:
@@ -123,7 +126,7 @@ def verify_worker_components(evidence, label, relocated, resource_hashes, *, mod
 
 
 def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None,
-          sampling_original=None, dflash_original=None, worker_original=None, runner_original=None):
+          sampling_original=None, dflash_original=None, worker_original=None, runner_original=None, deepseek_original=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -241,11 +244,12 @@ int main() {
         "target_sampling_files_sha256": {name: resource_hashes[LAYER_DIR / name] for name in SAMPLING_FILES},
         "dflash_files_sha256": {name: resource_hashes[DFLASH_DIR / name] for name in DFLASH_FILES},
         "worker_files_sha256": {name: resource_hashes[WORKER_DIR / name] for name in WORKER_FILES},
+        "deepseek_files_sha256": {name: resource_hashes[DEEPSEEK_DIR / name] for name in DEEPSEEK_FILES},
         "model_runner_files_sha256": {name: resource_hashes[WORKER_DIR / name] for name in RUNNER_FILES},
     }
     attention_dir = relocated / ATTENTION_DIR
     if any((attention_original, index_original, mlp_original, sampling_original,
-            dflash_original, worker_original, runner_original)):
+            dflash_original, worker_original, runner_original, deepseek_original)):
         run(*python, this, "probe-attention", relocated, cwd=tmp, env=env)
     if attention_original:
         report = tmp / "installed-attention.json"
@@ -363,11 +367,26 @@ int main() {
             "--native-source", tmp / "retired-sdist", "--report", report, cwd=tmp, env=env)
         evidence = json.loads(report.read_bytes())
         verify_worker_components(evidence, "worker=dao/model_runner=dao/sampling=dao", relocated, resource_hashes,
-                                 model_runner=True)
+                                 extra_components=(("model_runner", WORKER_DIR, RUNNER_FILES),))
         assert Path(evidence["native"]["native_source"]).resolve() == tmp / "retired-sdist"
         assert Path(evidence["native"]["original"]).resolve() == runner_original
         assert evidence["verification_ok"]
         result["installed_model_runner"] = evidence
+    if deepseek_original:
+        report = tmp / "installed-deepseek.json"
+        run(*python, root / "scripts/check_deepseek.py", "--project", relocated, "--original", deepseek_original,
+            "--native-source", tmp / "retired-sdist", "--report", report, cwd=tmp, env=env)
+        evidence = json.loads(report.read_bytes())
+        verify_worker_components(evidence, "execution=dao/deepseek=dao/sampling=dao", relocated, resource_hashes,
+                                 extra_components=(("model_runner", WORKER_DIR, RUNNER_FILES),
+                                                   ("deepseek", DEEPSEEK_DIR, DEEPSEEK_FILES),
+                                                   ("attn", ATTENTION_DIR, ATTENTION_FILES),
+                                                   ("index", ATTENTION_DIR, INDEX_FILES),
+                                                   ("mlp", ATTENTION_DIR, MLP_FILES)))
+        assert Path(evidence["native"]["native_source"]).resolve() == tmp / "retired-sdist"
+        assert Path(evidence["native"]["original"]).resolve() == deepseek_original
+        assert evidence["verification_ok"]
+        result["installed_deepseek"] = evidence
     return result
 
 
@@ -390,6 +409,7 @@ if __name__ == "__main__":
         parser.add_argument("--sampling-original", type=Path, help="run target sampling from the relocated wheel against the original DeepInfer tree")
         parser.add_argument("--dflash-original", type=Path, help="run the relocated DFlash draft model against the original DeepInfer tree")
         parser.add_argument("--worker-original", type=Path, help="run the relocated Worker against the original DeepInfer tree")
+        parser.add_argument("--deepseek-original", type=Path, help="run the relocated DeepSeek model against the original DeepInfer tree")
         parser.add_argument("--runner-original", type=Path, help="run the relocated ModelRunner against the original DeepInfer tree")
         parser.add_argument("--report", type=Path, help="write the packaging observations to a JSON file")
         args = parser.parse_args()
@@ -407,7 +427,8 @@ if __name__ == "__main__":
                            args.sampling_original.resolve() if args.sampling_original else None,
                            args.dflash_original.resolve() if args.dflash_original else None,
                            args.worker_original.resolve() if args.worker_original else None,
-                           args.runner_original.resolve() if args.runner_original else None)
+                           args.runner_original.resolve() if args.runner_original else None,
+                           args.deepseek_original.resolve() if args.deepseek_original else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))

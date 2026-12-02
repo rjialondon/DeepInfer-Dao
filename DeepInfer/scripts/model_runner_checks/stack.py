@@ -26,7 +26,7 @@ def one(module, native, dflash, zos, prompt_last):
     k_ref = feedback.method(sealed, feedback.FILES[3], "compute_seqlens_k_zos_ref", env)
     max_nextn = feedback.method(sealed, CONFIG, "get_max_nextn", env)
     model_type = type("Causal", (feedback.TinyModel,), {
-        name: feedback.method(module._project_root, feedback.CAUSAL, name, env, "DeepseekForCausalLM")
+        name: feedback.method(sealed, feedback.CAUSAL, name, env, "DeepseekForCausalLM")
         for name in ("forward", "sample")
     })
     histories = {1: [1, prompt_last], 2: [8]}

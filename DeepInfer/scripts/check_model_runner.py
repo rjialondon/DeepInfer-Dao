@@ -49,7 +49,7 @@ def check_inputs(project, original, native_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"Original source manifest differs from {BASELINE}")
-    replaced = set(map(str, MODULES.values()))
+    replaced = {*map(str, MODULES.values()), feedback.CAUSAL}
     for path, expected in sources.items():
         if path.startswith("csrc/"):
             if path in native.DELIVERED_FILES and sha(native_source / path) != expected:
@@ -66,7 +66,7 @@ def check_inputs(project, original, native_source):
 class Calls(WorkerCalls):
     modules = MODULES
 
-    def __init__(self, worker, runner, sampling):
+    def __init__(self, worker, runner, sampling, original):
         self.roots = {"worker": worker, "model_runner": runner, "dflash": sampling, "target": sampling}
         self.expected = {role: str(self.roots[role] / rel) for role, rel in MODULES.items()}
         self.by_file = {path: role for role, path in self.expected.items()}
@@ -80,7 +80,7 @@ class Calls(WorkerCalls):
         for root, rel, names in (
             (worker, WORKER_MODULES["worker"], ("execute_model_step", "flush_inflight_reqs")),
             (runner, RUNNER, ("load_model", "execute_main_model", "execute_sample", "post_process")),
-            (runner, feedback.CAUSAL, ("forward", "sample")),
+            (original, feedback.CAUSAL, ("forward", "sample")),
             (sampling, target_rounds.LAYERS + "sampler.py", ("forward",)),
         ):
             methods = {name: f"{rel}::{name}" for name in names}
@@ -132,7 +132,7 @@ def run_pair(name, pair, log, calls, original):
 def observe(project, original, worker, runner, sampling, extension, library, furnace, work):
     work.mkdir()
     wrapped, log = launcher(work, furnace)
-    calls = Calls(worker, runner, sampling)
+    calls = Calls(worker, runner, sampling, original)
     roots = dict(worker_project=worker, runner_project=runner, sampling_project=sampling)
     results, pairs, pair_starts = {}, {}, {}
     full = worker == runner == sampling

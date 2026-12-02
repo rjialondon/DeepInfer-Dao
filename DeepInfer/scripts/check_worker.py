@@ -54,7 +54,7 @@ def check_inputs(project, original, ring_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"Original source manifest differs from {BASELINE}")
-    replaced = {*map(str, MODULES.values()), feedback.RUNNER}
+    replaced = {*map(str, MODULES.values()), feedback.RUNNER, feedback.CAUSAL}
     for name, expected in sources.items():
         # Native ZOS fixtures use the original scheduling ABI, also for the installed-wheel run.
         if name.startswith("csrc/"):
@@ -110,7 +110,7 @@ class Calls:
             (worker_root, engine.ENGINE, ("step", "_run_workers", "flush_inflight_reqs")),
             (worker_root, engine.OFFLINE, ("_run_engine",)),
             (original, feedback.RUNNER, ("execute_main_model", "execute_sample", "post_process")),
-            (worker_root, feedback.CAUSAL, ("forward", "sample")),
+            (original, feedback.CAUSAL, ("forward", "sample")),
             (sampling_root, target_rounds.LAYERS + "sampler.py", ("forward",)),
         ):
             path = str(root / relative)
@@ -150,10 +150,11 @@ class Calls:
         runtime = self.hosts.get(role) or sys.modules[namespace["__package__"] + "._" + rel.stem + "_runtime"]
         if runtime.invoke is not namespace["_dao_invoke"]:
             raise AssertionError(f"Wrong host bound to {role}")
+        interpreter = getattr(runtime, "_host", runtime)
         for field, value, relative in (
             ("host_paths", runtime.__file__, rel.parent / f"_{rel.stem}_runtime.py"),
-            ("shared_host_paths", runtime._host.__file__, draft_loader.SHARED),
-            ("driver_paths", runtime._host._DRIVER, rel.parent / f"_{rel.stem}_driver.dao"),
+            ("shared_host_paths", interpreter.__file__, draft_loader.SHARED),
+            ("driver_paths", interpreter._DRIVER, rel.parent / f"_{rel.stem}_driver.dao"),
         ):
             observed = Path(value).resolve()
             if observed != root / relative:

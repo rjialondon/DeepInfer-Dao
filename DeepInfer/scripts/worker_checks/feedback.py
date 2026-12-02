@@ -117,7 +117,7 @@ def one(api, native, dflash, zos, prompt_last):
         seqs,width,native.YocoPrefillTruncationMode(mode),keep,sched)
     env["update_prompt_logprobs"] = native.update_prompt_logprobs
     runner = type("Runner", (), functions)()
-    model_type = type("Causal", (TinyModel,), {fn:method(api._worker_root,CAUSAL,fn,env,"DeepseekForCausalLM") for fn in ("forward","sample")})
+    model_type = type("Causal", (TinyModel,), {fn:method(sealed,CAUSAL,fn,env,"DeepseekForCausalLM") for fn in ("forward","sample")})
     histories = {1: [1, prompt_last], 2: [8]}
     owners={k:make_seq(native,k,tokens=v,slot=k,cache=0,draft=[15,15],eos=15) for k,v in histories.items()}
     events, observations, inputs = [], [], []

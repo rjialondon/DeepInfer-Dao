@@ -1,0 +1,115 @@
+震 卷首 展
+家人 "deepseek" "deepseek.dao"
+离 "DeepseekModel____init__" deepseek "DeepseekModel____init__"
+离 "DeepseekModel___init_yoco" deepseek "DeepseekModel___init_yoco"
+离 "DeepseekModel__build_embed_tokens" deepseek "DeepseekModel__build_embed_tokens"
+离 "DeepseekModel__allocate_output" deepseek "DeepseekModel__allocate_output"
+离 "DeepseekModel__embed_input_ids" deepseek "DeepseekModel__embed_input_ids"
+离 "DeepseekModel__forward" deepseek "DeepseekModel__forward"
+离 "DeepseekForCausalLM____init__" deepseek "DeepseekForCausalLM____init__"
+离 "DeepseekForCausalLM___init_eplb" deepseek "DeepseekForCausalLM___init_eplb"
+离 "DeepseekForCausalLM____del__" deepseek "DeepseekForCausalLM____del__"
+离 "DeepseekForCausalLM__allocate_output" deepseek "DeepseekForCausalLM__allocate_output"
+离 "DeepseekForCausalLM__forward" deepseek "DeepseekForCausalLM__forward"
+离 "DeepseekForCausalLM__sample" deepseek "DeepseekForCausalLM__sample"
+离 "DeepseekForCausalLM__simulated_moe_imbalance" deepseek "DeepseekForCausalLM__simulated_moe_imbalance"
+离 "DeepseekForCausalLM__allocate_userbuffer" deepseek "DeepseekForCausalLM__allocate_userbuffer"
+离 "DeepseekForCausalLM__load_model" deepseek "DeepseekForCausalLM__load_model"
+离 "DeepseekForCausalLM__from_model_cfg" deepseek "DeepseekForCausalLM__from_model_cfg"
+离 "DeepseekModel___init_yoco___genexpr_137_26" deepseek "DeepseekModel___init_yoco___genexpr_137_26"
+离 "DeepseekForCausalLM___init_eplb___genexpr_362_21" deepseek "DeepseekForCausalLM___init_eplb___genexpr_362_21"
+离 "DeepseekForCausalLM__sample___moe_lb_post_func" deepseek "DeepseekForCausalLM__sample___moe_lb_post_func"
+离 "DeepseekForCausalLM__simulated_moe_imbalance____finally__" deepseek "DeepseekForCausalLM__simulated_moe_imbalance____finally__"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "DeepseekModel.__init__" {
+        召 DeepseekModel____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekModel._init_yoco" {
+        召 DeepseekModel___init_yoco debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekModel.build_embed_tokens" {
+        召 DeepseekModel__build_embed_tokens debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekModel.allocate_output" {
+        召 DeepseekModel__allocate_output debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekModel.embed_input_ids" {
+        召 DeepseekModel__embed_input_ids debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekModel.forward" {
+        召 DeepseekModel__forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM.__init__" {
+        召 DeepseekForCausalLM____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM._init_eplb" {
+        召 DeepseekForCausalLM___init_eplb debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM.__del__" {
+        召 DeepseekForCausalLM____del__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM.allocate_output" {
+        召 DeepseekForCausalLM__allocate_output debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM.forward" {
+        召 DeepseekForCausalLM__forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM.sample" {
+        召 DeepseekForCausalLM__sample debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM.simulated_moe_imbalance" {
+        召 DeepseekForCausalLM__simulated_moe_imbalance debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM.allocate_userbuffer" {
+        召 DeepseekForCausalLM__allocate_userbuffer debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM.load_model" {
+        召 DeepseekForCausalLM__load_model debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM.from_model_cfg" {
+        召 DeepseekForCausalLM__from_model_cfg debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekModel._init_yoco._genexpr_137_26" {
+        召 DeepseekModel___init_yoco___genexpr_137_26 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM._init_eplb._genexpr_362_21" {
+        召 DeepseekForCausalLM___init_eplb___genexpr_362_21 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM.sample._moe_lb_post_func" {
+        召 DeepseekForCausalLM__sample___moe_lb_post_func debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekForCausalLM.simulated_moe_imbalance.__finally__" {
+        召 DeepseekForCausalLM__simulated_moe_imbalance____finally__ debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

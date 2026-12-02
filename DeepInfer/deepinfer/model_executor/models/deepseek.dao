@@ -1,0 +1,2708 @@
+震 篇首 展
+
+益 "_fp_hex" "bits" {
+    召 "hex" 【火风鼎卦】 十六进 bits
+    召 "padded" 【离为火卦】 拼 "0000000000000000" hex
+    召 "size" 【离为火卦】 字节数 padded
+    震 "size" - 16
+    召 "果" 【离为火卦】 截 padded size 16
+}
+
+益 "_fp_right_jam" "value" "n" {
+    乾 "果" value
+    艮 n > 0 {
+        乾 "果" 0
+        艮 n < 63 {
+            召 "果" 【水火既济卦】 右 value n
+            召 "back" 【水火既济卦】 左 果 n
+            艮 back != value { 召 "果" 【水火既济卦】 或 果 1 }
+        } 不然 {
+            艮 value != 0 { 乾 "果" 1 }
+        }
+    }
+}
+
+益 "_fp_parts" "mag" {
+    召 "e" 【水火既济卦】 右 mag 52
+    召 "sig" 【水火既济卦】 与 mag 4503599627370495
+    艮 e == 0 {
+        乾 "e" -1022
+        艮 sig != 0 {
+            召 "n" 【水火既济卦】 前零 sig
+            震 "n" - 11
+            召 "sig" 【水火既济卦】 左 sig n
+            震 "e" - n
+        }
+    } 不然 {
+        震 "e" - 1023
+        震 "sig" + 4503599627370496
+    }
+    小畜 "果" e sig
+}
+
+益 "_fp_pack" "negative" "e" "ext" "p" {
+    乾 "mag" 0
+    复 1 {
+        艮 ext == 0 { 破 }
+        召 "shift" 【水火既济卦】 前零 ext
+        震 "shift" - 8
+        艮 shift > 0 {
+            召 "ext" 【水火既济卦】 左 ext shift
+            震 "e" - shift
+        } 不然 {
+            艮 shift < 0 {
+                震 "shift" * -1
+                召 _fp_right_jam ext shift = "ext"
+                震 "e" + shift
+            }
+        }
+        乾 "emin" -1022
+        乾 "emax" 1023
+        艮 p == 24 {
+            乾 "emin" -126
+            乾 "emax" 127
+            召 _fp_right_jam ext 29 = "ext"
+        }
+        艮 e < emin {
+            乾 "n" emin
+            震 "n" - e
+            召 _fp_right_jam ext n = "ext"
+            乾 "e" emin
+        }
+        召 "tail" 【水火既济卦】 与 ext 7
+        召 "mant" 【水火既济卦】 右 ext 3
+        艮 tail > 4 { 震 "mant" + 1 } 不然 {
+            艮 tail == 4 {
+                召 "odd" 【水火既济卦】 与 mant 1
+                震 "mant" + odd
+            }
+        }
+        召 "limit" 【水火既济卦】 左 1 p
+        艮 mant == limit {
+            召 "mant" 【水火既济卦】 右 mant 1
+            震 "e" + 1
+        }
+        艮 e > emax {
+            乾 "mag" 9218868437227405312
+            破
+        }
+        艮 mant == 0 { 破 }
+        艮 p == 24 {
+            召 "padding" 【水火既济卦】 前零 mant
+            震 "padding" - 11
+            召 "mant" 【水火既济卦】 左 mant padding
+            震 "padding" - 29
+            震 "e" - padding
+        }
+        乾 "mag" mant
+        艮 mant >= 4503599627370496 {
+            乾 "biased" e
+            震 "biased" + 1022
+            召 "biased" 【水火既济卦】 左 biased 52
+            震 "mag" + biased
+        }
+    }
+    艮 negative == 1 { 召 "mag" 【水火既济卦】 置位 mag 63 }
+    召 _fp_hex mag = "果"
+}
+
+益 "_fp_nan_bits" "priority" "invalid_product" {
+    乾 "quiet" 0
+    乾 "果" 0
+    巽 priority "bits" {
+        召 "mag" 【水火既济卦】 与 bits 9223372036854775807
+        艮 mag > 9218868437227405312 {
+            召 "q" 【水火既济卦】 与 bits 2251799813685248
+            艮 q == 0 {
+                召 "果" 【水火既济卦】 或 bits 2251799813685248
+                破
+            }
+            艮 quiet == 0 { 乾 "quiet" bits }
+        }
+    }
+    艮 果 == 0 {
+        乾 "果" quiet
+        艮 invalid_product == 1 { 乾 "果" 9221120237041090560 }
+    }
+}
+
+益 "_fp_sign" "mag" "neg" {
+    艮 neg == 1 { 召 "mag" 【水火既济卦】 置位 mag 63 }
+    召 _fp_hex mag = "果"
+}
+
+益 "_fp_special" "op" "aa" "bb" "am" "bm" {
+    小畜 "priority" aa bb
+    召 _fp_nan_bits priority 0 = "nan"
+    复 1 {
+        艮 nan != 0 {
+            召 _fp_hex nan = "果"
+            破
+        }
+        乾 "sa" 0
+        乾 "sb" 0
+        艮 aa < 0 { 乾 "sa" 1 }
+        艮 bb < 0 { 乾 "sb" 1 }
+        艮 op == "mul" {
+            乾 "mag" 9218868437227405312
+            艮 am == 0 { 乾 "mag" 9221120237041090560 }
+            艮 bm == 0 { 乾 "mag" 9221120237041090560 }
+            召 "sign" 【水火既济卦】 异 sa sb
+            艮 mag == 9221120237041090560 { 乾 "sign" 0 }
+            召 _fp_sign mag sign = "果"
+            破
+        }
+        艮 op == "div" {
+            艮 am == bm {
+                乾 "果" "7ff8000000000000"
+                破
+            }
+            乾 "mag" 9218868437227405312
+            艮 bm == 9218868437227405312 { 乾 "mag" 0 }
+            召 "sign" 【水火既济卦】 异 sa sb
+            召 _fp_sign mag sign = "果"
+            破
+        }
+        艮 op == "sub" { 召 "sb" 【水火既济卦】 异 sb 1 }
+        艮 am == 9218868437227405312 {
+            艮 bm == 9218868437227405312 {
+                艮 sa != sb {
+                    乾 "果" "7ff8000000000000"
+                    破
+                }
+            }
+            召 _fp_hex aa = "果"
+        } 不然 {
+            召 _fp_sign bm sb = "果"
+        }
+    }
+}
+
+益 "_fp_product_limbs" "a" "b" {
+    召 "al" 【水火既济卦】 与 a 67108863
+    召 "bl" 【水火既济卦】 与 b 67108863
+    召 "ah" 【水火既济卦】 右 a 26
+    召 "bh" 【水火既济卦】 右 b 26
+    乾 "lo" al
+    震 "lo" * bl
+    召 "mid" 【水火既济卦】 右 lo 26
+    乾 "v" ah
+    震 "v" * bl
+    震 "mid" + v
+    乾 "v" bh
+    震 "v" * al
+    震 "mid" + v
+    乾 "hi" ah
+    震 "hi" * bh
+    召 "carry" 【水火既济卦】 右 mid 26
+    震 "hi" + carry
+    召 "lo" 【水火既济卦】 与 lo 67108863
+    召 "mid" 【水火既济卦】 与 mid 67108863
+    召 "mid" 【水火既济卦】 左 mid 26
+    震 "lo" + mid
+    小畜 "果" hi lo
+}
+
+益 "_fp_product" "a" "b" {
+    召 _fp_product_limbs a b = "parts"
+    召 "hi" 【巽为风卦】 项 parts 0
+    召 "lo" 【巽为风卦】 项 parts 1
+    召 "hi" 【水火既济卦】 左 hi 3
+    召 _fp_right_jam lo 49 = "tail"
+    震 "hi" + tail
+    乾 "果" hi
+}
+
+益 "_fp_as_float" "bits" {
+    乾 "果" bits
+    召 "mag" 【水火既济卦】 与 bits 9223372036854775807
+    复 1 {
+        艮 mag == 0 { 破 }
+        艮 mag >= 9218868437227405312 {
+            艮 mag > 9218868437227405312 {
+                召 "果" 【水火既济卦】 右 bits 29
+                召 "果" 【水火既济卦】 左 果 29
+                召 "果" 【水火既济卦】 或 果 2251799813685248
+            }
+            破
+        }
+        召 "e" 【水火既济卦】 右 mag 52
+        召 "low" 【水火既济卦】 与 mag 536870911
+        艮 low == 0 {
+            艮 e >= 897 { 艮 e <= 1150 { 破 } }
+        }
+        召 _fp_parts mag = "parts"
+        召 "e" 【巽为风卦】 项 parts 0
+        召 "mant" 【巽为风卦】 项 parts 1
+        召 "ext" 【水火既济卦】 左 mant 3
+        乾 "s" 0
+        艮 bits < 0 { 乾 "s" 1 }
+        召 _fp_pack s e ext 24 = "hex"
+        召 "果" 【火风鼎卦】 解十六进 hex
+    }
+}
+
+益 "fp" "op" "a" "b" {
+    召 "aa" 【火风鼎卦】 解十六进 a
+    召 "bb" 【火风鼎卦】 解十六进 b
+    艮 op == "add32" {
+        召 _fp_as_float aa = "aa"
+        召 _fp_as_float bb = "bb"
+    }
+    召 "am" 【水火既济卦】 与 aa 9223372036854775807
+    召 "bm" 【水火既济卦】 与 bb 9223372036854775807
+    小畜 "ops" "lt" "le" "eq" "gt"
+    召 "cmp" 【风雷益卦】 含 ops op
+    复 1 {
+        艮 cmp == 1 {
+            乾 "果" 0
+            艮 am > 9218868437227405312 { 破 }
+            艮 bm > 9218868437227405312 { 破 }
+            # 加负号的正零和负零在比较中相同。
+            艮 am == 0 { 乾 "aa" 0 }
+            艮 bm == 0 { 乾 "bb" 0 }
+            乾 "order" 0
+            艮 aa != bb {
+                乾 "order" 1
+                艮 aa < bb { 乾 "order" -1 }
+                艮 aa < 0 { 艮 bb < 0 { 震 "order" * -1 } }
+            }
+            艮 op == "lt" { 艮 order < 0 { 乾 "果" 1 } }
+            艮 op == "le" { 艮 order <= 0 { 乾 "果" 1 } }
+            艮 op == "eq" { 艮 order == 0 { 乾 "果" 1 } }
+            艮 op == "gt" { 艮 order > 0 { 乾 "果" 1 } }
+            破
+        }
+        乾 "special" 0
+        艮 am >= 9218868437227405312 { 乾 "special" 1 }
+        艮 bm >= 9218868437227405312 { 乾 "special" 1 }
+        艮 op == "div" { 艮 bm == 0 { 乾 "special" 1 } }
+        艮 special == 1 {
+            召 _fp_special op aa bb am bm = "果"
+            破
+        }
+        乾 "sa" 0
+        乾 "sb" 0
+        艮 aa < 0 { 乾 "sa" 1 }
+        艮 bb < 0 { 乾 "sb" 1 }
+        召 _fp_parts am = "ap"
+        召 _fp_parts bm = "bp"
+        召 "ae" 【巽为风卦】 项 ap 0
+        召 "asig" 【巽为风卦】 项 ap 1
+        召 "be" 【巽为风卦】 项 bp 0
+        召 "bsig" 【巽为风卦】 项 bp 1
+        艮 op == "div" {
+            召 "sa" 【水火既济卦】 异 sa sb
+            乾 "ext" 0
+            震 "ae" - be
+            艮 asig != 0 {
+                艮 asig < bsig {
+                    震 "asig" * 2
+                    震 "ae" - 1
+                }
+                乾 "ext" 1
+                震 "asig" - bsig
+                复 55 {
+                    震 "ext" * 2
+                    震 "asig" * 2
+                    艮 asig >= bsig {
+                        震 "asig" - bsig
+                        震 "ext" + 1
+                    }
+                }
+                艮 asig != 0 { 召 "ext" 【水火既济卦】 或 ext 1 }
+            }
+            召 _fp_pack sa ae ext 53 = "果"
+            破
+        }
+        艮 op == "mul" {
+            召 "sa" 【水火既济卦】 异 sa sb
+            召 _fp_product asig bsig = "ext"
+            震 "ae" + be
+            召 _fp_pack sa ae ext 53 = "果"
+            破
+        }
+        小畜 "adds" "add" "sub" "add32"
+        召 "ok" 【风雷益卦】 含 adds op
+        讼 ok == 1
+        艮 op == "sub" { 召 "sb" 【水火既济卦】 异 sb 1 }
+        # 大幅值在左。对于普通加法，两个零的同号相加保留符号。
+        艮 bm > am {
+            乾 "swap" ae
+            乾 "ae" be
+            乾 "be" swap
+            乾 "swap" asig
+            乾 "asig" bsig
+            乾 "bsig" swap
+            乾 "swap" sa
+            乾 "sa" sb
+            乾 "sb" swap
+        }
+        召 "ext" 【水火既济卦】 左 asig 3
+        召 "low" 【水火既济卦】 左 bsig 3
+        乾 "gap" ae
+        震 "gap" - be
+        召 _fp_right_jam low gap = "low"
+        艮 sa == sb { 震 "ext" + low } 不然 {
+            震 "ext" - low
+            艮 ext == 0 { 乾 "sa" 0 }
+        }
+        乾 "p" 53
+        艮 op == "add32" { 乾 "p" 24 }
+        召 _fp_pack sa ae ext p = "果"
+    }
+}
+
+# Python 对象留在原调用者。同一基本块的操作按源顺序打包；
+# 条件跳转、循环、异常恢复和普通形状整数的运算由本卷执行。
+益 "_attn_read" {
+    召 "line" 【水风井卦】 汲水
+    召 "果" 【山火贲卦】 反序列化 line
+}
+
+益 "_attn_next" "reply" "normal" {
+    召 "kind" 【巽为风卦】 项 reply 0
+    乾 "果" normal
+    艮 kind == "resume" {
+        召 "果" 【巽为风卦】 项 reply 1
+    } 不然 {
+        艮 kind == "error" {
+            召 【水风井卦】 倾诉 "[\"raise\"]\n"
+            乾 "果" -1
+        } 不然 { 讼 kind == "ok" }
+    }
+}
+
+益 "_attn_block" "wire" "normal" {
+    召 【水风井卦】 倾诉 wire "\n"
+    召 _attn_read = "reply"
+    召 _attn_next reply normal = "果"
+}
+
+益 "_attn_truth" "wire" "yes" "no" {
+    召 【水风井卦】 倾诉 wire "\n"
+    召 _attn_read = "reply"
+    召 "kind" 【巽为风卦】 项 reply 0
+    乾 "果" no
+    艮 kind == "ok" {
+        召 "condition" 【巽为风卦】 项 reply 1
+        艮 condition == 1 { 乾 "果" yes }
+    } 不然 { 召 _attn_next reply no = "果" }
+}
+
+益 "_attn_numeric" "wire" "op" "dst" "normal" {
+    召 【水风井卦】 倾诉 wire "\n"
+    召 _attn_read = "reply"
+    召 "kind" 【巽为风卦】 项 reply 0
+    乾 "果" normal
+    艮 kind == "floats" {
+        召 "lhs" 【巽为风卦】 项 reply 1
+        召 "rhs" 【巽为风卦】 项 reply 2
+        乾 "name" "add"
+        艮 op == "ISub" { 乾 "name" "sub" }
+        艮 op == "Sub" { 乾 "name" "sub" }
+        艮 op == "Mult" { 乾 "name" "mul" }
+        艮 op == "Div" { 乾 "name" "div" }
+        召 fp name lhs rhs = "bits"
+        召 "packet" 【山火贲卦】 反序列化 "[\"float-result\"]"
+        小畜 "packet" dst bits
+        召 "out" 【山火贲卦】 序列化 packet
+        召 _attn_block out normal = "果"
+    } 不然 {
+    艮 kind == "ints" {
+        召 "a" 【巽为风卦】 项 reply 1
+        召 "b" 【巽为风卦】 项 reply 2
+        乾 "value" a
+        艮 op == "Add" { 震 "value" + b }
+        艮 op == "IAdd" { 震 "value" + b }
+        艮 op == "ISub" { 震 "value" - b }
+        艮 op == "Sub" { 震 "value" - b }
+        艮 op == "Mult" { 震 "value" * b }
+        艮 op == "FloorDiv" { a 除 b = "value" "unused" }
+        艮 op == "Mod" { a 除 b = "unused" "value" }
+        召 "packet" 【山火贲卦】 反序列化 "[\"integer\"]"
+        小畜 "packet" dst value
+        召 "out" 【山火贲卦】 序列化 packet
+        召 _attn_block out normal = "果"
+    } 不然 { 召 _attn_next reply normal = "果" }
+    }
+}
+
+# DeepseekModel.__init__ · deepseek.py 59–117
+益 "DeepseekModel____init__" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 59
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"super\",\"$t0\",\"DeepseekModel\",\"self\"],[\"attr\",\"$t1\",\"$t0\",\"__init__\"],[\"drop\",\"$t0\"],[\"call\",\"$t2\",\"$t1\",[],[]],[\"drop\",\"$t1\",\"$t2\"],[\"move\",\"$t3\",\"cfg\"],[\"move\",\"$t4\",\"self\"],[\"setattr\",\"$t4\",\"cfg\",\"$t3\"],[\"drop\",\"$t3\",\"$t4\"],[\"move\",\"$t5\",\"cfg\"],[\"attr\",\"$t6\",\"$t5\",\"hidden_size\"],[\"drop\",\"$t5\"],[\"move\",\"$t7\",\"self\"],[\"setattr\",\"$t7\",\"hidden_size\",\"$t6\"],[\"drop\",\"$t6\",\"$t7\"],[\"move\",\"$t8\",\"load_nextn\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 _attn_truth "[\"truth\",\"$t8\"]" 1 2 = "pc"
+            }
+        }
+        # 源 70
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"drop\",\"$t8\"],[\"move\",\"$t9\",\"cfg\"],[\"attr\",\"$t10\",\"$t9\",\"get\"],[\"drop\",\"$t9\"],[\"const\",\"$t11\",\"dflash_cfg\"],[\"call\",\"$t12\",\"$t10\",[\"$t11\"],[]],[\"drop\",\"$t10\",\"$t11\"],[\"move\",\"dflash_cfg\",\"$t12\"],[\"drop\",\"$t12\"],[\"move\",\"$t13\",\"dflash_cfg\"],[\"const\",\"$t14\",null],[\"cmp\",\"$t15\",\"Is\",\"$t13\",\"$t14\"],[\"drop\",\"$t13\",\"$t14\"]]]" 1 = "pc" }
+            艮 pc == 1 {
+                召 _attn_truth "[\"truth\",\"$t15\"]" 4 7 = "pc"
+            }
+        }
+        # 源 70
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t8\"],[\"tuple\",\"$t27\",[]],[\"move\",\"dflash_target_layer_ids\",\"$t27\"],[\"drop\",\"$t27\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                乾 "pc" 3
+            }
+        }
+        # 源 70
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"global\",\"$t28\",\"enumerate\"],[\"move\",\"$t29\",\"dflash_target_layer_ids\"],[\"call\",\"$t30\",\"$t28\",[\"$t29\"],[]],[\"drop\",\"$t28\",\"$t29\"],[\"iter\",\"$t31\",\"$t30\"],[\"drop\",\"$t30\"],[\"dict\",\"$t32\",[]]]]" 3 = "pc" }
+            艮 pc == 3 {
+                乾 "pc" 8
+            }
+        }
+        # 源 72
+        艮 pc == 4 {
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"drop\",\"$t15\",\"$t19\"],[\"global\",\"$t20\",\"ValueError\"],[\"const\",\"$t21\",\"Speculative decoding requires dflash_cfg.dspark_target_layer_ids\"],[\"call\",\"$t22\",\"$t20\",[\"$t21\"],[]],[\"drop\",\"$t20\",\"$t21\"],[\"raise\",\"$t22\"],[\"drop\",\"$t22\"]]]" 4 = "pc" }
+            艮 pc == 4 {
+                讼 0 == 1
+            }
+        }
+        # 源 72
+        艮 pc == 5 {
+            艮 pc == 5 { 召 _attn_block "[\"block\",[[\"drop\",\"$t19\"]]]" 5 = "pc" }
+            艮 pc == 5 {
+                乾 "pc" 6
+            }
+        }
+        # 源 72
+        艮 pc == 6 {
+            艮 pc == 6 { 召 _attn_block "[\"block\",[[\"global\",\"$t23\",\"tuple\"],[\"move\",\"$t24\",\"dflash_cfg\"],[\"attr\",\"$t25\",\"$t24\",\"dspark_target_layer_ids\"],[\"drop\",\"$t24\"],[\"call\",\"$t26\",\"$t23\",[\"$t25\"],[]],[\"drop\",\"$t23\",\"$t25\"],[\"move\",\"dflash_target_layer_ids\",\"$t26\"],[\"drop\",\"$t26\"]]]" 6 = "pc" }
+            艮 pc == 6 {
+                乾 "pc" 3
+            }
+        }
+        # 源 72
+        艮 pc == 7 {
+            艮 pc == 7 { 召 _attn_block "[\"block\",[[\"drop\",\"$t15\"],[\"move\",\"$t16\",\"dflash_cfg\"],[\"attr\",\"$t17\",\"$t16\",\"get\"],[\"drop\",\"$t16\"],[\"const\",\"$t18\",\"dspark_target_layer_ids\"],[\"call\",\"$t19\",\"$t17\",[\"$t18\"],[]],[\"drop\",\"$t17\",\"$t18\"]]]" 7 = "pc" }
+            艮 pc == 7 {
+                召 _attn_truth "[\"truth\",\"$t19\"]" 5 4 = "pc"
+            }
+        }
+        # 源 77
+        艮 pc == 8 {
+            艮 pc == 8 { 召 _attn_block "[\"block\",[[\"next\",\"$t33\",\"$t34\",\"$t31\"]]]" 8 = "pc" }
+            艮 pc == 8 {
+                召 _attn_truth "[\"truth\",\"$t34\"]" 9 10 = "pc"
+            }
+        }
+        # 源 77
+        艮 pc == 9 {
+            艮 pc == 9 { 召 _attn_block "[\"block\",[[\"drop\",\"$t34\"],[\"unpack\",\"$t37\",\"$t33\",2],[\"drop\",\"$t33\"],[\"const\",\"$t38\",0],[\"item\",\"$t39\",\"$t37\",\"$t38\"],[\"drop\",\"$t38\"],[\"move\",\"$t35\",\"$t39\"],[\"drop\",\"$t39\"],[\"const\",\"$t40\",1],[\"item\",\"$t41\",\"$t37\",\"$t40\"],[\"drop\",\"$t37\",\"$t40\"],[\"move\",\"$t36\",\"$t41\"],[\"drop\",\"$t41\"],[\"move\",\"$t42\",\"$t36\"],[\"drop\",\"$t36\"],[\"move\",\"$t43\",\"$t35\"],[\"drop\",\"$t35\"],[\"setitem\",\"$t32\",\"$t42\",\"$t43\"],[\"drop\",\"$t42\",\"$t43\"]]]" 9 = "pc" }
+            艮 pc == 9 {
+                乾 "pc" 8
+            }
+        }
+        # 源 77
+        艮 pc == 10 {
+            艮 pc == 10 { 召 _attn_block "[\"block\",[[\"drop\",\"$t31\",\"$t33\",\"$t34\"],[\"move\",\"dflash_input_index_by_layer\",\"$t32\"],[\"drop\",\"$t32\"],[\"move\",\"$t44\",\"self\"],[\"attr\",\"$t45\",\"$t44\",\"hidden_size\"],[\"drop\",\"$t44\"],[\"global\",\"$t46\",\"len\"],[\"move\",\"$t47\",\"dflash_target_layer_ids\"],[\"call\",\"$t48\",\"$t46\",[\"$t47\"],[]],[\"drop\",\"$t46\",\"$t47\"]]]" 10 = "pc" }
+            艮 pc == 10 {
+                召 _attn_numeric "[\"numeric\",\"Mult\",\"$t49\",\"$t45\",\"$t48\"]" "Mult" "$t49" 11 = "pc"
+            }
+        }
+        # 源 78
+        艮 pc == 11 {
+            艮 pc == 11 { 召 _attn_block "[\"block\",[[\"drop\",\"$t45\",\"$t48\"],[\"move\",\"$t50\",\"self\"],[\"setattr\",\"$t50\",\"dflash_input_size\",\"$t49\"],[\"drop\",\"$t49\",\"$t50\"],[\"move\",\"$t51\",\"load_nextn\"],[\"move\",\"$t52\",\"self\"],[\"setattr\",\"$t52\",\"load_nextn\",\"$t51\"],[\"drop\",\"$t51\",\"$t52\"],[\"global\",\"$t53\",\"ModelMetadata\"],[\"move\",\"$t54\",\"cfg\"],[\"call\",\"$t55\",\"$t53\",[\"$t54\"],[]],[\"drop\",\"$t53\",\"$t54\"],[\"move\",\"model_metadata\",\"$t55\"],[\"drop\",\"$t55\"],[\"move\",\"$t56\",\"model_metadata\"],[\"attr\",\"$t57\",\"$t56\",\"hc_enabled\"],[\"drop\",\"$t56\"],[\"move\",\"$t58\",\"self\"],[\"setattr\",\"$t58\",\"hc_enabled\",\"$t57\"],[\"drop\",\"$t57\",\"$t58\"],[\"move\",\"$t59\",\"model_metadata\"],[\"attr\",\"$t60\",\"$t59\",\"hc_shifted\"],[\"drop\",\"$t59\"],[\"move\",\"$t61\",\"self\"]]]" 11 = "pc" }
+            艮 pc == 11 { 召 _attn_block "[\"block\",[[\"setattr\",\"$t61\",\"hc_shifted\",\"$t60\"],[\"drop\",\"$t60\",\"$t61\"],[\"move\",\"$t62\",\"self\"],[\"attr\",\"$t63\",\"$t62\",\"build_embed_tokens\"],[\"drop\",\"$t62\"],[\"move\",\"$t64\",\"source_layers\"],[\"const\",\"$t65\",0],[\"item\",\"$t66\",\"$t64\",\"$t65\"],[\"drop\",\"$t64\",\"$t65\"],[\"call\",\"$t67\",\"$t63\",[\"$t66\"],[]],[\"drop\",\"$t63\",\"$t66\"],[\"move\",\"$t68\",\"self\"],[\"setattr\",\"$t68\",\"embed_tokens\",\"$t67\"],[\"drop\",\"$t67\",\"$t68\"],[\"move\",\"$t69\",\"model_metadata\"],[\"attr\",\"$t70\",\"$t69\",\"engram_enabled\"],[\"drop\",\"$t69\"],[\"move\",\"$t71\",\"self\"],[\"setattr\",\"$t71\",\"engram_enabled\",\"$t70\"],[\"drop\",\"$t70\",\"$t71\"],[\"move\",\"$t72\",\"self\"],[\"attr\",\"$t73\",\"$t72\",\"engram_enabled\"],[\"drop\",\"$t72\"]]]" 11 = "pc" }
+            艮 pc == 11 {
+                召 _attn_truth "[\"truth\",\"$t73\"]" 12 13 = "pc"
+            }
+        }
+        # 源 87
+        艮 pc == 12 {
+            艮 pc == 12 { 召 _attn_block "[\"block\",[[\"drop\",\"$t73\"],[\"global\",\"$t74\",\"NgramHashMapping\"],[\"move\",\"$t75\",\"model_metadata\"],[\"attr\",\"$t76\",\"$t75\",\"engram_cfg\"],[\"drop\",\"$t75\"],[\"call\",\"$t77\",\"$t74\",[\"$t76\"],[]],[\"drop\",\"$t74\",\"$t76\"],[\"move\",\"ngram_hash_mapping\",\"$t77\"],[\"drop\",\"$t77\"],[\"move\",\"$t78\",\"ngram_hash_mapping\"],[\"attr\",\"$t79\",\"$t78\",\"layer_ids\"],[\"drop\",\"$t78\"],[\"move\",\"engram_layer_ids\",\"$t79\"],[\"drop\",\"$t79\"]]]" 12 = "pc" }
+            艮 pc == 12 {
+                乾 "pc" 14
+            }
+        }
+        # 源 87
+        艮 pc == 13 {
+            艮 pc == 13 { 召 _attn_block "[\"block\",[[\"drop\",\"$t73\"],[\"list\",\"$t80\",[]],[\"move\",\"engram_layer_ids\",\"$t80\"],[\"drop\",\"$t80\"]]]" 13 = "pc" }
+            艮 pc == 13 {
+                乾 "pc" 14
+            }
+        }
+        # 源 87
+        艮 pc == 14 {
+            艮 pc == 14 { 召 _attn_block "[\"block\",[[\"global\",\"$t81\",\"nn\"],[\"attr\",\"$t82\",\"$t81\",\"ModuleList\"],[\"drop\",\"$t81\"],[\"global\",\"$t83\",\"enumerate\"],[\"move\",\"$t84\",\"source_layers\"],[\"const\",\"$t85\",1],[\"const\",\"$t86\",null],[\"const\",\"$t87\",null],[\"slice\",\"$t88\",\"$t85\",\"$t86\",\"$t87\"],[\"drop\",\"$t85\",\"$t86\",\"$t87\"],[\"item\",\"$t89\",\"$t84\",\"$t88\"],[\"drop\",\"$t84\",\"$t88\"],[\"call\",\"$t90\",\"$t83\",[\"$t89\"],[]],[\"drop\",\"$t83\",\"$t89\"],[\"iter\",\"$t91\",\"$t90\"],[\"drop\",\"$t90\"],[\"list\",\"$t92\",[]]]]" 14 = "pc" }
+            艮 pc == 14 {
+                乾 "pc" 15
+            }
+        }
+        # 源 93
+        艮 pc == 15 {
+            艮 pc == 15 { 召 _attn_block "[\"block\",[[\"next\",\"$t93\",\"$t94\",\"$t91\"]]]" 15 = "pc" }
+            艮 pc == 15 {
+                召 _attn_truth "[\"truth\",\"$t94\"]" 16 17 = "pc"
+            }
+        }
+        # 源 93
+        艮 pc == 16 {
+            艮 pc == 16 { 召 _attn_block "[\"block\",[[\"drop\",\"$t94\"],[\"unpack\",\"$t97\",\"$t93\",2],[\"drop\",\"$t93\"],[\"const\",\"$t98\",0],[\"item\",\"$t99\",\"$t97\",\"$t98\"],[\"drop\",\"$t98\"],[\"move\",\"$t95\",\"$t99\"],[\"drop\",\"$t99\"],[\"const\",\"$t100\",1],[\"item\",\"$t101\",\"$t97\",\"$t100\"],[\"drop\",\"$t100\",\"$t97\"],[\"move\",\"$t96\",\"$t101\"],[\"drop\",\"$t101\"],[\"attr\",\"$t102\",\"$t92\",\"append\"],[\"global\",\"$t103\",\"DeepseekDecoderLayer\"],[\"move\",\"$t104\",\"$t96\"],[\"drop\",\"$t96\"],[\"move\",\"$t105\",\"$t95\"],[\"move\",\"$t106\",\"cfg\"],[\"move\",\"$t107\",\"dflash_input_index_by_layer\"],[\"attr\",\"$t108\",\"$t107\",\"get\"],[\"drop\",\"$t107\"],[\"move\",\"$t109\",\"$t95\"],[\"drop\",\"$t95\"]]]" 16 = "pc" }
+            艮 pc == 16 { 召 _attn_block "[\"block\",[[\"call\",\"$t110\",\"$t108\",[\"$t109\"],[]],[\"drop\",\"$t108\",\"$t109\"],[\"move\",\"$t111\",\"shared_topology\"],[\"call\",\"$t112\",\"$t103\",[\"$t104\",\"$t105\",\"$t106\"],[[\"dflash_input_index\",\"$t110\"],[\"shared_topology\",\"$t111\"]]],[\"drop\",\"$t103\",\"$t104\",\"$t105\",\"$t106\",\"$t110\",\"$t111\"],[\"call\",\"$t113\",\"$t102\",[\"$t112\"],[]],[\"drop\",\"$t102\",\"$t112\",\"$t113\"]]]" 16 = "pc" }
+            艮 pc == 16 {
+                乾 "pc" 15
+            }
+        }
+        # 源 93
+        艮 pc == 17 {
+            艮 pc == 17 { 召 _attn_block "[\"block\",[[\"drop\",\"$t91\",\"$t93\",\"$t94\"],[\"call\",\"$t114\",\"$t82\",[\"$t92\"],[]],[\"drop\",\"$t82\",\"$t92\"],[\"move\",\"$t115\",\"self\"],[\"setattr\",\"$t115\",\"layers\",\"$t114\"],[\"drop\",\"$t114\",\"$t115\"],[\"global\",\"$t116\",\"len\"],[\"move\",\"$t117\",\"self\"],[\"attr\",\"$t118\",\"$t117\",\"layers\"],[\"drop\",\"$t117\"],[\"call\",\"$t119\",\"$t116\",[\"$t118\"],[]],[\"drop\",\"$t116\",\"$t118\"],[\"move\",\"$t120\",\"self\"],[\"setattr\",\"$t120\",\"num_layers\",\"$t119\"],[\"drop\",\"$t119\",\"$t120\"]]]" 17 = "pc" }
+            艮 pc == 17 {
+                艮 debug == 1 { 乾 "pc" 20 } 不然 { 乾 "pc" 18 }
+            }
+        }
+        # 源 107
+        艮 pc == 18 {
+            艮 pc == 18 { 召 _attn_block "[\"block\",[[\"drop\",\"$t124\"],[\"move\",\"$t132\",\"self\"],[\"attr\",\"$t133\",\"$t132\",\"hc_shifted\"],[\"drop\",\"$t132\"]]]" 18 = "pc" }
+            艮 pc == 18 {
+                召 _attn_truth "[\"truth\",\"$t133\"]" 22 21 = "pc"
+            }
+        }
+        # 源 107
+        艮 pc == 19 {
+            艮 pc == 19 { 召 _attn_block "[\"block\",[[\"drop\",\"$t124\"],[\"const\",\"$t125\",\"type(head_module)=\"],[\"global\",\"$t126\",\"type\"],[\"move\",\"$t127\",\"head_module\"],[\"call\",\"$t128\",\"$t126\",[\"$t127\"],[]],[\"drop\",\"$t126\",\"$t127\"],[\"format\",\"$t129\",\"$t128\",114],[\"drop\",\"$t128\"],[\"join\",\"$t130\",[\"$t125\",\"$t129\"]],[\"drop\",\"$t125\",\"$t129\"],[\"assertion\",\"$t130\"],[\"drop\",\"$t130\"]]]" 19 = "pc" }
+            艮 pc == 19 {
+                乾 "pc" 18
+            }
+        }
+        # 源 107
+        艮 pc == 20 {
+            艮 pc == 20 { 召 _attn_block "[\"block\",[[\"global\",\"$t121\",\"isinstance\"],[\"move\",\"$t122\",\"head_module\"],[\"global\",\"$t123\",\"MainPredictHeadHC\"],[\"call\",\"$t124\",\"$t121\",[\"$t122\",\"$t123\"],[]],[\"drop\",\"$t121\",\"$t122\",\"$t123\"]]]" 20 = "pc" }
+            艮 pc == 20 {
+                召 _attn_truth "[\"truth\",\"$t124\"]" 18 19 = "pc"
+            }
+        }
+        # 源 108
+        艮 pc == 21 {
+            艮 pc == 21 { 召 _attn_block "[\"block\",[[\"drop\",\"$t133\"],[\"global\",\"$t134\",\"HCHead\"],[\"move\",\"$t135\",\"head_module\"],[\"call\",\"$t136\",\"$t134\",[\"$t135\"],[]],[\"drop\",\"$t134\",\"$t135\"],[\"move\",\"$t131\",\"$t136\"],[\"drop\",\"$t136\"]]]" 21 = "pc" }
+            艮 pc == 21 {
+                乾 "pc" 23
+            }
+        }
+        # 源 108
+        艮 pc == 22 {
+            艮 pc == 22 { 召 _attn_block "[\"block\",[[\"drop\",\"$t133\"],[\"const\",\"$t137\",null],[\"move\",\"$t131\",\"$t137\"],[\"drop\",\"$t137\"]]]" 22 = "pc" }
+            艮 pc == 22 {
+                乾 "pc" 23
+            }
+        }
+        # 源 108
+        艮 pc == 23 {
+            艮 pc == 23 { 召 _attn_block "[\"block\",[[\"move\",\"$t138\",\"self\"],[\"setattr\",\"$t138\",\"hc_head\",\"$t131\"],[\"drop\",\"$t131\",\"$t138\"],[\"move\",\"$t139\",\"head_module\"],[\"attr\",\"$t140\",\"$t139\",\"shared_head\"],[\"drop\",\"$t139\"],[\"move\",\"head_module\",\"$t140\"],[\"drop\",\"$t140\"]]]" 23 = "pc" }
+            艮 pc == 23 {
+                艮 debug == 1 { 乾 "pc" 26 } 不然 { 乾 "pc" 24 }
+            }
+        }
+        # 源 110
+        艮 pc == 24 {
+            艮 pc == 24 { 召 _attn_block "[\"block\",[[\"drop\",\"$t144\"],[\"global\",\"$t145\",\"convert_rmsnorm\"],[\"move\",\"$t146\",\"head_module\"],[\"attr\",\"$t147\",\"$t146\",\"norm\"],[\"drop\",\"$t146\"],[\"call\",\"$t148\",\"$t145\",[\"$t147\"],[]],[\"drop\",\"$t145\",\"$t147\"],[\"move\",\"$t149\",\"self\"],[\"setattr\",\"$t149\",\"output_norm\",\"$t148\"],[\"drop\",\"$t148\",\"$t149\"],[\"const\",\"$t150\",null],[\"move\",\"$t151\",\"self\"],[\"setattr\",\"$t151\",\"engram_runtime\",\"$t150\"],[\"drop\",\"$t150\",\"$t151\"],[\"move\",\"$t152\",\"self\"],[\"attr\",\"$t153\",\"$t152\",\"engram_enabled\"],[\"drop\",\"$t152\"]]]" 24 = "pc" }
+            艮 pc == 24 {
+                召 _attn_truth "[\"truth\",\"$t153\"]" 27 28 = "pc"
+            }
+        }
+        # 源 110
+        艮 pc == 25 {
+            艮 pc == 25 { 召 _attn_block "[\"block\",[[\"drop\",\"$t144\"],[\"assertion\"]]]" 25 = "pc" }
+            艮 pc == 25 {
+                乾 "pc" 24
+            }
+        }
+        # 源 110
+        艮 pc == 26 {
+            艮 pc == 26 { 召 _attn_block "[\"block\",[[\"global\",\"$t141\",\"isinstance\"],[\"move\",\"$t142\",\"head_module\"],[\"global\",\"$t143\",\"GPTHead\"],[\"call\",\"$t144\",\"$t141\",[\"$t142\",\"$t143\"],[]],[\"drop\",\"$t141\",\"$t142\",\"$t143\"]]]" 26 = "pc" }
+            艮 pc == 26 {
+                召 _attn_truth "[\"truth\",\"$t144\"]" 24 25 = "pc"
+            }
+        }
+        # 源 114
+        艮 pc == 27 {
+            艮 pc == 27 { 召 _attn_block "[\"block\",[[\"drop\",\"$t153\"],[\"global\",\"$t154\",\"EngramRuntime\"],[\"move\",\"$t155\",\"engram_layer_ids\"],[\"iter\",\"$t156\",\"$t155\"],[\"drop\",\"$t155\"],[\"list\",\"$t157\",[]]]]" 27 = "pc" }
+            艮 pc == 27 {
+                乾 "pc" 30
+            }
+        }
+        # 源 114
+        艮 pc == 28 {
+            艮 pc == 28 { 召 _attn_block "[\"block\",[[\"drop\",\"$t153\"]]]" 28 = "pc" }
+            艮 pc == 28 {
+                乾 "pc" 29
+            }
+        }
+        # 源 114
+        艮 pc == 29 {
+            艮 pc == 29 { 召 _attn_block "[\"block\",[[\"move\",\"$t171\",\"self\"],[\"attr\",\"$t172\",\"$t171\",\"_init_yoco\"],[\"drop\",\"$t171\"],[\"move\",\"$t173\",\"dflash_target_layer_ids\"],[\"move\",\"$t174\",\"engram_layer_ids\"],[\"call\",\"$t175\",\"$t172\",[\"$t173\",\"$t174\"],[]],[\"drop\",\"$t172\",\"$t173\",\"$t174\",\"$t175\"],[\"const\",\"$t176\",null]]]" 29 = "pc" }
+            艮 pc == 29 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t176\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+        # 源 115
+        艮 pc == 30 {
+            艮 pc == 30 { 召 _attn_block "[\"block\",[[\"next\",\"$t158\",\"$t159\",\"$t156\"]]]" 30 = "pc" }
+            艮 pc == 30 {
+                召 _attn_truth "[\"truth\",\"$t159\"]" 31 32 = "pc"
+            }
+        }
+        # 源 115
+        艮 pc == 31 {
+            艮 pc == 31 { 召 _attn_block "[\"block\",[[\"drop\",\"$t159\"],[\"move\",\"$t160\",\"$t158\"],[\"drop\",\"$t158\"],[\"attr\",\"$t161\",\"$t157\",\"append\"],[\"move\",\"$t162\",\"self\"],[\"attr\",\"$t163\",\"$t162\",\"layers\"],[\"drop\",\"$t162\"],[\"move\",\"$t164\",\"$t160\"],[\"drop\",\"$t160\"],[\"item\",\"$t165\",\"$t163\",\"$t164\"],[\"drop\",\"$t163\",\"$t164\"],[\"attr\",\"$t166\",\"$t165\",\"engram\"],[\"drop\",\"$t165\"],[\"call\",\"$t167\",\"$t161\",[\"$t166\"],[]],[\"drop\",\"$t161\",\"$t166\",\"$t167\"]]]" 31 = "pc" }
+            艮 pc == 31 {
+                乾 "pc" 30
+            }
+        }
+        # 源 115
+        艮 pc == 32 {
+            艮 pc == 32 { 召 _attn_block "[\"block\",[[\"drop\",\"$t156\",\"$t158\",\"$t159\"],[\"move\",\"$t168\",\"ngram_hash_mapping\"],[\"call\",\"$t169\",\"$t154\",[\"$t157\",\"$t168\"],[]],[\"drop\",\"$t154\",\"$t157\",\"$t168\"],[\"move\",\"$t170\",\"self\"],[\"setattr\",\"$t170\",\"engram_runtime\",\"$t169\"],[\"drop\",\"$t169\",\"$t170\"]]]" 32 = "pc" }
+            艮 pc == 32 {
+                乾 "pc" 29
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekModel._init_yoco · deepseek.py 119–139
+益 "DeepseekModel___init_yoco" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 119
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t0\",\"self\"],[\"attr\",\"$t1\",\"$t0\",\"cfg\"],[\"drop\",\"$t0\"],[\"move\",\"cfg\",\"$t1\"],[\"drop\",\"$t1\"],[\"const\",\"$t2\",null],[\"move\",\"$t3\",\"self\"],[\"setattr\",\"$t3\",\"yoco_boundary_layer_idx\",\"$t2\"],[\"drop\",\"$t2\",\"$t3\"],[\"const\",\"$t4\",false],[\"move\",\"$t5\",\"self\"],[\"setattr\",\"$t5\",\"dflash_targets_in_consumer\",\"$t4\"],[\"drop\",\"$t4\",\"$t5\"],[\"global\",\"$t6\",\"envs\"],[\"attr\",\"$t7\",\"$t6\",\"DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE\"],[\"drop\",\"$t6\"],[\"const\",\"$t8\",\"off\"],[\"cmp\",\"$t9\",\"NotEq\",\"$t7\",\"$t8\"],[\"drop\",\"$t7\",\"$t8\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 _attn_truth "[\"truth\",\"$t9\"]" 4 2 = "pc"
+            }
+        }
+        # 源 127
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"drop\",\"$t12\"],[\"move\",\"$t13\",\"cfg\"],[\"attr\",\"$t14\",\"$t13\",\"n_prefill_layer\"],[\"drop\",\"$t13\"],[\"move\",\"$t15\",\"self\"],[\"setattr\",\"$t15\",\"yoco_boundary_layer_idx\",\"$t14\"],[\"drop\",\"$t14\",\"$t15\"],[\"global\",\"$t16\",\"envs\"],[\"attr\",\"$t17\",\"$t16\",\"DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE\"],[\"drop\",\"$t16\"],[\"const\",\"$t18\",\"compact\"],[\"cmp\",\"$t19\",\"Eq\",\"$t17\",\"$t18\"],[\"drop\",\"$t17\",\"$t18\"]]]" 1 = "pc" }
+            艮 pc == 1 {
+                召 _attn_truth "[\"truth\",\"$t19\"]" 5 6 = "pc"
+            }
+        }
+        # 源 127
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t12\",\"$t9\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                乾 "pc" 3
+            }
+        }
+        # 源 127
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"const\",\"$t57\",null]]]" 3 = "pc" }
+            艮 pc == 3 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t57\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+        # 源 127
+        艮 pc == 4 {
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"drop\",\"$t9\"],[\"global\",\"$t10\",\"yoco_enabled\"],[\"move\",\"$t11\",\"cfg\"],[\"call\",\"$t12\",\"$t10\",[\"$t11\"],[]],[\"drop\",\"$t10\",\"$t11\"]]]" 4 = "pc" }
+            艮 pc == 4 {
+                召 _attn_truth "[\"truth\",\"$t12\"]" 1 2 = "pc"
+            }
+        }
+        # 源 129
+        艮 pc == 5 {
+            艮 pc == 5 { 召 _attn_block "[\"block\",[[\"drop\",\"$t19\"],[\"move\",\"$t20\",\"dflash_target_layer_ids\"]]]" 5 = "pc" }
+            艮 pc == 5 {
+                召 _attn_truth "[\"truth\",\"$t20\"]" 8 9 = "pc"
+            }
+        }
+        # 源 129
+        艮 pc == 6 {
+            艮 pc == 6 { 召 _attn_block "[\"block\",[[\"drop\",\"$t19\"]]]" 6 = "pc" }
+            艮 pc == 6 {
+                乾 "pc" 7
+            }
+        }
+        # 源 129
+        艮 pc == 7 {
+            艮 pc == 7 {
+                乾 "pc" 3
+            }
+        }
+        # 源 130
+        艮 pc == 8 {
+            艮 pc == 8 { 召 _attn_block "[\"block\",[[\"drop\",\"$t20\"],[\"move\",\"$t21\",\"dflash_target_layer_ids\"],[\"iter\",\"$t22\",\"$t21\"],[\"drop\",\"$t21\"],[\"list\",\"$t23\",[]]]]" 8 = "pc" }
+            艮 pc == 8 {
+                乾 "pc" 11
+            }
+        }
+        # 源 130
+        艮 pc == 9 {
+            艮 pc == 9 { 召 _attn_block "[\"block\",[[\"drop\",\"$t20\"]]]" 9 = "pc" }
+            艮 pc == 9 {
+                乾 "pc" 10
+            }
+        }
+        # 源 130
+        艮 pc == 10 {
+            艮 pc == 10 {
+                艮 debug == 1 { 乾 "pc" 20 } 不然 { 乾 "pc" 18 }
+            }
+        }
+        # 源 131
+        艮 pc == 11 {
+            艮 pc == 11 { 召 _attn_block "[\"block\",[[\"next\",\"$t24\",\"$t25\",\"$t22\"]]]" 11 = "pc" }
+            艮 pc == 11 {
+                召 _attn_truth "[\"truth\",\"$t25\"]" 12 13 = "pc"
+            }
+        }
+        # 源 131
+        艮 pc == 12 {
+            艮 pc == 12 { 召 _attn_block "[\"block\",[[\"drop\",\"$t25\"],[\"move\",\"$t26\",\"$t24\"],[\"drop\",\"$t24\"],[\"attr\",\"$t27\",\"$t23\",\"append\"],[\"move\",\"$t28\",\"$t26\"],[\"drop\",\"$t26\"],[\"move\",\"$t29\",\"cfg\"],[\"attr\",\"$t30\",\"$t29\",\"n_prefill_layer\"],[\"drop\",\"$t29\"],[\"cmp\",\"$t31\",\"GtE\",\"$t28\",\"$t30\"],[\"drop\",\"$t28\",\"$t30\"],[\"call\",\"$t32\",\"$t27\",[\"$t31\"],[]],[\"drop\",\"$t27\",\"$t31\",\"$t32\"]]]" 12 = "pc" }
+            艮 pc == 12 {
+                乾 "pc" 11
+            }
+        }
+        # 源 131
+        艮 pc == 13 {
+            艮 pc == 13 { 召 _attn_block "[\"block\",[[\"drop\",\"$t22\",\"$t24\",\"$t25\"],[\"move\",\"in_consumer\",\"$t23\"],[\"drop\",\"$t23\"]]]" 13 = "pc" }
+            艮 pc == 13 {
+                艮 debug == 1 { 乾 "pc" 16 } 不然 { 乾 "pc" 14 }
+            }
+        }
+        # 源 132
+        艮 pc == 14 {
+            艮 pc == 14 { 召 _attn_block "[\"block\",[[\"drop\",\"$t35\",\"$t38\"],[\"global\",\"$t47\",\"all\"],[\"move\",\"$t48\",\"in_consumer\"],[\"call\",\"$t49\",\"$t47\",[\"$t48\"],[]],[\"drop\",\"$t47\",\"$t48\"],[\"move\",\"$t50\",\"self\"],[\"setattr\",\"$t50\",\"dflash_targets_in_consumer\",\"$t49\"],[\"drop\",\"$t49\",\"$t50\"]]]" 14 = "pc" }
+            艮 pc == 14 {
+                乾 "pc" 10
+            }
+        }
+        # 源 132
+        艮 pc == 15 {
+            艮 pc == 15 { 召 _attn_block "[\"block\",[[\"drop\",\"$t38\"],[\"const\",\"$t39\",\"yoco consumer compaction requires DFlash target layers on the same side of n_prefill_layer (\"],[\"move\",\"$t40\",\"cfg\"],[\"attr\",\"$t41\",\"$t40\",\"n_prefill_layer\"],[\"drop\",\"$t40\"],[\"format\",\"$t42\",\"$t41\",-1],[\"drop\",\"$t41\"],[\"const\",\"$t43\",\"), got \"],[\"move\",\"$t44\",\"dflash_target_layer_ids\"],[\"format\",\"$t45\",\"$t44\",-1],[\"drop\",\"$t44\"],[\"join\",\"$t46\",[\"$t39\",\"$t42\",\"$t43\",\"$t45\"]],[\"drop\",\"$t39\",\"$t42\",\"$t43\",\"$t45\"],[\"assertion\",\"$t46\"],[\"drop\",\"$t46\"]]]" 15 = "pc" }
+            艮 pc == 15 {
+                乾 "pc" 14
+            }
+        }
+        # 源 132
+        艮 pc == 16 {
+            艮 pc == 16 { 召 _attn_block "[\"block\",[[\"global\",\"$t33\",\"all\"],[\"move\",\"$t34\",\"in_consumer\"],[\"call\",\"$t35\",\"$t33\",[\"$t34\"],[]],[\"drop\",\"$t33\",\"$t34\"]]]" 16 = "pc" }
+            艮 pc == 16 {
+                召 _attn_truth "[\"truth\",\"$t35\"]" 14 17 = "pc"
+            }
+        }
+        # 源 132
+        艮 pc == 17 {
+            艮 pc == 17 { 召 _attn_block "[\"block\",[[\"drop\",\"$t35\"],[\"global\",\"$t36\",\"any\"],[\"move\",\"$t37\",\"in_consumer\"],[\"call\",\"$t38\",\"$t36\",[\"$t37\"],[]],[\"drop\",\"$t36\",\"$t37\"]]]" 17 = "pc" }
+            艮 pc == 17 {
+                召 _attn_truth "[\"truth\",\"$t38\"]" 15 14 = "pc"
+            }
+        }
+        # 源 137
+        艮 pc == 18 {
+            艮 pc == 18 { 召 _attn_block "[\"block\",[[\"drop\",\"$t55\"]]]" 18 = "pc" }
+            艮 pc == 18 {
+                乾 "pc" 7
+            }
+        }
+        # 源 137
+        艮 pc == 19 {
+            艮 pc == 19 { 召 _attn_block "[\"block\",[[\"drop\",\"$t55\"],[\"const\",\"$t56\",\"yoco consumer compaction does not support Engram in consumer layers yet.\"],[\"assertion\",\"$t56\"],[\"drop\",\"$t56\"]]]" 19 = "pc" }
+            艮 pc == 19 {
+                乾 "pc" 18
+            }
+        }
+        # 源 137
+        艮 pc == 20 {
+            艮 pc == 20 { 召 _attn_block "[\"block\",[[\"global\",\"$t51\",\"all\"],[\"move\",\"$t52\",\"engram_layer_ids\"],[\"iter\",\"$t53\",\"$t52\"],[\"drop\",\"$t52\"],[\"generator\",\"$t54\",\"DeepseekModel._init_yoco._genexpr_137_26\",\"$t53\",\"layer_id\",[[\"cfg\",\"cfg\"]]],[\"drop\",\"$t53\"],[\"call\",\"$t55\",\"$t51\",[\"$t54\"],[]],[\"drop\",\"$t51\",\"$t54\"]]]" 20 = "pc" }
+            艮 pc == 20 {
+                召 _attn_truth "[\"truth\",\"$t55\"]" 18 19 = "pc"
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekModel.build_embed_tokens · deepseek.py 141–149
+益 "DeepseekModel__build_embed_tokens" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 141
+        艮 pc == 0 {
+            艮 pc == 0 {
+                艮 debug == 1 { 乾 "pc" 3 } 不然 { 乾 "pc" 1 }
+            }
+        }
+        # 源 142
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"drop\",\"$t3\"],[\"move\",\"$t4\",\"embedding\"],[\"attr\",\"$t5\",\"$t4\",\"emb\"],[\"drop\",\"$t4\"],[\"move\",\"embedding\",\"$t5\"],[\"drop\",\"$t5\"]]]" 1 = "pc" }
+            艮 pc == 1 {
+                艮 debug == 1 { 乾 "pc" 6 } 不然 { 乾 "pc" 4 }
+            }
+        }
+        # 源 142
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t3\"],[\"assertion\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                乾 "pc" 1
+            }
+        }
+        # 源 142
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"global\",\"$t0\",\"isinstance\"],[\"move\",\"$t1\",\"embedding\"],[\"global\",\"$t2\",\"MultimodalEmbedding\"],[\"call\",\"$t3\",\"$t0\",[\"$t1\",\"$t2\"],[]],[\"drop\",\"$t0\",\"$t1\",\"$t2\"]]]" 3 = "pc" }
+            艮 pc == 3 {
+                召 _attn_truth "[\"truth\",\"$t3\"]" 1 2 = "pc"
+            }
+        }
+        # 源 144
+        艮 pc == 4 {
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"drop\",\"$t10\"],[\"global\",\"$t11\",\"VocabParallelEmbedding\"],[\"move\",\"$t12\",\"self\"],[\"attr\",\"$t13\",\"$t12\",\"cfg\"],[\"drop\",\"$t12\"],[\"attr\",\"$t14\",\"$t13\",\"vocab_size\"],[\"drop\",\"$t13\"],[\"move\",\"$t15\",\"self\"],[\"attr\",\"$t16\",\"$t15\",\"cfg\"],[\"drop\",\"$t15\"],[\"attr\",\"$t17\",\"$t16\",\"hidden_size\"],[\"drop\",\"$t16\"],[\"move\",\"$t18\",\"embedding\"],[\"attr\",\"$t19\",\"$t18\",\"tok_emb\"],[\"drop\",\"$t18\"],[\"attr\",\"$t20\",\"$t19\",\"weight\"],[\"drop\",\"$t19\"],[\"call\",\"$t21\",\"$t11\",[\"$t14\",\"$t17\"],[[\"weight\",\"$t20\"]]],[\"drop\",\"$t11\",\"$t14\",\"$t17\",\"$t20\"]]]" 4 = "pc" }
+            艮 pc == 4 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t21\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+        # 源 144
+        艮 pc == 5 {
+            艮 pc == 5 { 召 _attn_block "[\"block\",[[\"drop\",\"$t10\"],[\"assertion\"]]]" 5 = "pc" }
+            艮 pc == 5 {
+                乾 "pc" 4
+            }
+        }
+        # 源 144
+        艮 pc == 6 {
+            艮 pc == 6 { 召 _attn_block "[\"block\",[[\"move\",\"$t6\",\"self\"],[\"attr\",\"$t7\",\"$t6\",\"cfg\"],[\"drop\",\"$t6\"],[\"attr\",\"$t8\",\"$t7\",\"attention_dropout\"],[\"drop\",\"$t7\"],[\"const\",\"$t9\",0.0],[\"cmp\",\"$t10\",\"Eq\",\"$t8\",\"$t9\"],[\"drop\",\"$t8\",\"$t9\"]]]" 6 = "pc" }
+            艮 pc == 6 {
+                召 _attn_truth "[\"truth\",\"$t10\"]" 4 5 = "pc"
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekModel.allocate_output · deepseek.py 151–153
+益 "DeepseekModel__allocate_output" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 151
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t0\",\"self\"],[\"attr\",\"$t1\",\"$t0\",\"embed_tokens\"],[\"drop\",\"$t0\"],[\"attr\",\"$t2\",\"$t1\",\"weight\"],[\"drop\",\"$t1\"],[\"attr\",\"$t3\",\"$t2\",\"new_zeros\"],[\"drop\",\"$t2\"],[\"move\",\"$t4\",\"num_tokens\"],[\"move\",\"$t5\",\"self\"],[\"attr\",\"$t6\",\"$t5\",\"hidden_size\"],[\"drop\",\"$t5\"],[\"tuple\",\"$t7\",[\"$t4\",\"$t6\"]],[\"drop\",\"$t4\",\"$t6\"],[\"call\",\"$t8\",\"$t3\",[\"$t7\"],[]],[\"drop\",\"$t3\",\"$t7\"],[\"move\",\"hidden_states\",\"$t8\"],[\"drop\",\"$t8\"],[\"global\",\"$t9\",\"CausalLMForwardOutput\"],[\"move\",\"$t10\",\"hidden_states\"],[\"call\",\"$t11\",\"$t9\",[],[[\"hidden_states\",\"$t10\"]]],[\"drop\",\"$t10\",\"$t9\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t11\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekModel.embed_input_ids · deepseek.py 155–176
+益 "DeepseekModel__embed_input_ids" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 155
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t1\",\"input_metadata\"],[\"attr\",\"$t2\",\"$t1\",\"is_prompt\"],[\"drop\",\"$t1\"],[\"move\",\"$t0\",\"$t2\"],[\"drop\",\"$t2\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 _attn_truth "[\"truth\",\"$t0\"]" 2 1 = "pc"
+            }
+        }
+        # 源 164
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"move\",\"cp_prefill\",\"$t0\"],[\"drop\",\"$t0\"],[\"move\",\"$t10\",\"cp_prefill\"]]]" 1 = "pc" }
+            艮 pc == 1 {
+                召 _attn_truth "[\"truth\",\"$t10\"]" 4 3 = "pc"
+            }
+        }
+        # 源 164
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t0\"],[\"global\",\"$t3\",\"PG\"],[\"attr\",\"$t4\",\"$t3\",\"context_parallel_group\"],[\"drop\",\"$t3\"],[\"call\",\"$t5\",\"$t4\",[],[]],[\"drop\",\"$t4\"],[\"attr\",\"$t6\",\"$t5\",\"size\"],[\"drop\",\"$t5\"],[\"call\",\"$t7\",\"$t6\",[],[]],[\"drop\",\"$t6\"],[\"const\",\"$t8\",1],[\"cmp\",\"$t9\",\"Gt\",\"$t7\",\"$t8\"],[\"drop\",\"$t7\",\"$t8\"],[\"move\",\"$t0\",\"$t9\"],[\"drop\",\"$t9\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                乾 "pc" 1
+            }
+        }
+        # 源 165
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"drop\",\"$t10\"],[\"move\",\"$t11\",\"self\"],[\"attr\",\"$t12\",\"$t11\",\"embed_tokens\"],[\"drop\",\"$t11\"],[\"move\",\"$t13\",\"input_metadata\"],[\"attr\",\"$t14\",\"$t13\",\"input_ids\"],[\"drop\",\"$t13\"],[\"call\",\"$t15\",\"$t12\",[\"$t14\"],[]],[\"drop\",\"$t12\",\"$t14\"]]]" 3 = "pc" }
+            艮 pc == 3 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t15\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+        # 源 165
+        艮 pc == 4 {
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"drop\",\"$t10\"]]]" 4 = "pc" }
+            艮 pc == 4 {
+                乾 "pc" 5
+            }
+        }
+        # 源 165
+        艮 pc == 5 {
+            艮 pc == 5 { 召 _attn_block "[\"block\",[[\"move\",\"$t16\",\"input_metadata\"],[\"attr\",\"$t17\",\"$t16\",\"prepare_for_mirror_cp\"],[\"drop\",\"$t16\"],[\"move\",\"$t18\",\"kv_caches\"],[\"attr\",\"$t19\",\"$t18\",\"block_size\"],[\"drop\",\"$t18\"],[\"move\",\"$t20\",\"kv_caches\"],[\"attr\",\"$t21\",\"$t20\",\"swa_block_size_kvstore\"],[\"drop\",\"$t20\"],[\"move\",\"$t22\",\"kv_caches\"],[\"attr\",\"$t23\",\"$t22\",\"model_metadata\"],[\"drop\",\"$t22\"],[\"attr\",\"$t24\",\"$t23\",\"window_size\"],[\"drop\",\"$t23\"],[\"call\",\"$t25\",\"$t17\",[],[[\"block_size\",\"$t19\"],[\"swa_block_size\",\"$t21\"],[\"window_size\",\"$t24\"]]],[\"drop\",\"$t17\",\"$t19\",\"$t21\",\"$t24\",\"$t25\"],[\"global\",\"$t26\",\"gather\"],[\"move\",\"$t27\",\"input_metadata\"],[\"attr\",\"$t28\",\"$t27\",\"input_ids\"],[\"drop\",\"$t27\"],[\"move\",\"$t29\",\"input_metadata\"],[\"attr\",\"$t30\",\"$t29\",\"mirror_cp_index\"],[\"drop\",\"$t29\"],[\"call\",\"$t31\",\"$t26\",[\"$t28\",\"$t30\"],[]]]]" 5 = "pc" }
+            艮 pc == 5 { 召 _attn_block "[\"block\",[[\"drop\",\"$t26\",\"$t28\",\"$t30\"],[\"move\",\"mirror_input_ids\",\"$t31\"],[\"drop\",\"$t31\"],[\"move\",\"$t32\",\"mirror_input_ids\"],[\"attr\",\"$t33\",\"$t32\",\"masked_fill_\"],[\"drop\",\"$t32\"],[\"move\",\"$t34\",\"input_metadata\"],[\"attr\",\"$t35\",\"$t34\",\"mirror_cp_index\"],[\"drop\",\"$t34\"],[\"const\",\"$t36\",0],[\"cmp\",\"$t37\",\"Lt\",\"$t35\",\"$t36\"],[\"drop\",\"$t35\",\"$t36\"],[\"const\",\"$t38\",1],[\"unary\",\"$t39\",\"USub\",\"$t38\"],[\"drop\",\"$t38\"],[\"call\",\"$t40\",\"$t33\",[\"$t37\",\"$t39\"],[]],[\"drop\",\"$t33\",\"$t37\",\"$t39\",\"$t40\"],[\"move\",\"$t41\",\"self\"],[\"attr\",\"$t42\",\"$t41\",\"embed_tokens\"],[\"drop\",\"$t41\"],[\"move\",\"$t43\",\"mirror_input_ids\"],[\"call\",\"$t44\",\"$t42\",[\"$t43\"],[]],[\"drop\",\"$t42\",\"$t43\"]]]" 5 = "pc" }
+            艮 pc == 5 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t44\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekModel.forward · deepseek.py 178–276
+益 "DeepseekModel__forward" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 178
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t0\",\"hidden_states\"],[\"const\",\"$t1\",null],[\"cmp\",\"$t2\",\"Is\",\"$t0\",\"$t1\"],[\"drop\",\"$t0\",\"$t1\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 _attn_truth "[\"truth\",\"$t2\"]" 1 2 = "pc"
+            }
+        }
+        # 源 185
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"drop\",\"$t2\"],[\"move\",\"$t3\",\"self\"],[\"attr\",\"$t4\",\"$t3\",\"embed_input_ids\"],[\"drop\",\"$t3\"],[\"move\",\"$t5\",\"kv_caches\"],[\"move\",\"$t6\",\"input_metadata\"],[\"call\",\"$t7\",\"$t4\",[\"$t5\",\"$t6\"],[]],[\"drop\",\"$t4\",\"$t5\",\"$t6\"],[\"move\",\"hidden_states\",\"$t7\"],[\"drop\",\"$t7\"]]]" 1 = "pc" }
+            艮 pc == 1 {
+                乾 "pc" 3
+            }
+        }
+        # 源 185
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t2\"],[\"move\",\"$t8\",\"input_metadata\"],[\"attr\",\"$t9\",\"$t8\",\"is_prompt\"],[\"drop\",\"$t8\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                召 _attn_truth "[\"truth\",\"$t9\"]" 7 5 = "pc"
+            }
+        }
+        # 源 185
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"const\",\"$t51\",null],[\"move\",\"residual\",\"$t51\"],[\"drop\",\"$t51\"],[\"global\",\"$t52\",\"CrossLayerRuntime\"],[\"call\",\"$t53\",\"$t52\",[],[]],[\"drop\",\"$t52\"],[\"move\",\"cross_layer_runtime\",\"$t53\"],[\"drop\",\"$t53\"]]]" 3 = "pc" }
+            艮 pc == 3 {
+                艮 debug == 1 { 乾 "pc" 13 } 不然 { 乾 "pc" 11 }
+            }
+        }
+        # 源 187
+        艮 pc == 4 {
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"drop\",\"$t16\"],[\"move\",\"$t17\",\"input_metadata\"],[\"attr\",\"$t18\",\"$t17\",\"prepare_for_mirror_cp\"],[\"drop\",\"$t17\"],[\"move\",\"$t19\",\"kv_caches\"],[\"attr\",\"$t20\",\"$t19\",\"block_size\"],[\"drop\",\"$t19\"],[\"move\",\"$t21\",\"kv_caches\"],[\"attr\",\"$t22\",\"$t21\",\"swa_block_size_kvstore\"],[\"drop\",\"$t21\"],[\"move\",\"$t23\",\"kv_caches\"],[\"attr\",\"$t24\",\"$t23\",\"model_metadata\"],[\"drop\",\"$t23\"],[\"attr\",\"$t25\",\"$t24\",\"window_size\"],[\"drop\",\"$t24\"],[\"call\",\"$t26\",\"$t18\",[],[[\"block_size\",\"$t20\"],[\"swa_block_size\",\"$t22\"],[\"window_size\",\"$t25\"]]],[\"drop\",\"$t18\",\"$t20\",\"$t22\",\"$t25\",\"$t26\"]]]" 4 = "pc" }
+            艮 pc == 4 {
+                艮 debug == 1 { 乾 "pc" 10 } 不然 { 乾 "pc" 8 }
+            }
+        }
+        # 源 187
+        艮 pc == 5 {
+            艮 pc == 5 { 召 _attn_block "[\"block\",[[\"drop\",\"$t16\",\"$t9\"]]]" 5 = "pc" }
+            艮 pc == 5 {
+                乾 "pc" 6
+            }
+        }
+        # 源 187
+        艮 pc == 6 {
+            艮 pc == 6 {
+                乾 "pc" 3
+            }
+        }
+        # 源 187
+        艮 pc == 7 {
+            艮 pc == 7 { 召 _attn_block "[\"block\",[[\"drop\",\"$t9\"],[\"global\",\"$t10\",\"PG\"],[\"attr\",\"$t11\",\"$t10\",\"context_parallel_group\"],[\"drop\",\"$t10\"],[\"call\",\"$t12\",\"$t11\",[],[]],[\"drop\",\"$t11\"],[\"attr\",\"$t13\",\"$t12\",\"size\"],[\"drop\",\"$t12\"],[\"call\",\"$t14\",\"$t13\",[],[]],[\"drop\",\"$t13\"],[\"const\",\"$t15\",1],[\"cmp\",\"$t16\",\"Gt\",\"$t14\",\"$t15\"],[\"drop\",\"$t14\",\"$t15\"]]]" 7 = "pc" }
+            艮 pc == 7 {
+                召 _attn_truth "[\"truth\",\"$t16\"]" 4 5 = "pc"
+            }
+        }
+        # 源 193
+        艮 pc == 8 {
+            艮 pc == 8 { 召 _attn_block "[\"block\",[[\"drop\",\"$t36\"]]]" 8 = "pc" }
+            艮 pc == 8 {
+                乾 "pc" 6
+            }
+        }
+        # 源 193
+        艮 pc == 9 {
+            艮 pc == 9 { 召 _attn_block "[\"block\",[[\"drop\",\"$t36\"],[\"const\",\"$t37\",\"Expected CP mirror rows: \"],[\"move\",\"$t38\",\"hidden_states\"],[\"attr\",\"$t39\",\"$t38\",\"size\"],[\"drop\",\"$t38\"],[\"const\",\"$t40\",0],[\"call\",\"$t41\",\"$t39\",[\"$t40\"],[]],[\"drop\",\"$t39\",\"$t40\"],[\"format\",\"$t42\",\"$t41\",-1],[\"drop\",\"$t41\"],[\"const\",\"$t43\",\" vs \"],[\"move\",\"$t44\",\"input_metadata\"],[\"attr\",\"$t45\",\"$t44\",\"mirror_cp_index\"],[\"drop\",\"$t44\"],[\"attr\",\"$t46\",\"$t45\",\"size\"],[\"drop\",\"$t45\"],[\"const\",\"$t47\",0],[\"call\",\"$t48\",\"$t46\",[\"$t47\"],[]],[\"drop\",\"$t46\",\"$t47\"],[\"format\",\"$t49\",\"$t48\",-1],[\"drop\",\"$t48\"],[\"join\",\"$t50\",[\"$t37\",\"$t42\",\"$t43\",\"$t49\"]],[\"drop\",\"$t37\",\"$t42\",\"$t43\",\"$t49\"],[\"assertion\",\"$t50\"]]]" 9 = "pc" }
+            艮 pc == 9 { 召 _attn_block "[\"block\",[[\"drop\",\"$t50\"]]]" 9 = "pc" }
+            艮 pc == 9 {
+                乾 "pc" 8
+            }
+        }
+        # 源 193
+        艮 pc == 10 {
+            艮 pc == 10 { 召 _attn_block "[\"block\",[[\"move\",\"$t27\",\"hidden_states\"],[\"attr\",\"$t28\",\"$t27\",\"size\"],[\"drop\",\"$t27\"],[\"const\",\"$t29\",0],[\"call\",\"$t30\",\"$t28\",[\"$t29\"],[]],[\"drop\",\"$t28\",\"$t29\"],[\"move\",\"$t31\",\"input_metadata\"],[\"attr\",\"$t32\",\"$t31\",\"mirror_cp_index\"],[\"drop\",\"$t31\"],[\"attr\",\"$t33\",\"$t32\",\"size\"],[\"drop\",\"$t32\"],[\"const\",\"$t34\",0],[\"call\",\"$t35\",\"$t33\",[\"$t34\"],[]],[\"drop\",\"$t33\",\"$t34\"],[\"cmp\",\"$t36\",\"Eq\",\"$t30\",\"$t35\"],[\"drop\",\"$t30\",\"$t35\"]]]" 10 = "pc" }
+            艮 pc == 10 {
+                召 _attn_truth "[\"truth\",\"$t36\"]" 8 9 = "pc"
+            }
+        }
+        # 源 200
+        艮 pc == 11 {
+            艮 pc == 11 { 召 _attn_block "[\"block\",[[\"drop\",\"$t61\"],[\"move\",\"$t64\",\"dflash\"],[\"const\",\"$t65\",null],[\"cmp\",\"$t66\",\"IsNot\",\"$t64\",\"$t65\"],[\"drop\",\"$t64\",\"$t65\"]]]" 11 = "pc" }
+            艮 pc == 11 {
+                召 _attn_truth "[\"truth\",\"$t66\"]" 14 15 = "pc"
+            }
+        }
+        # 源 200
+        艮 pc == 12 {
+            艮 pc == 12 { 召 _attn_block "[\"block\",[[\"drop\",\"$t61\"],[\"const\",\"$t62\",\"dflash_cfg.dspark_target_layer_ids 与 MTP head 类型不匹配\"],[\"assertion\",\"$t62\"],[\"drop\",\"$t62\"]]]" 12 = "pc" }
+            艮 pc == 12 {
+                乾 "pc" 11
+            }
+        }
+        # 源 200
+        艮 pc == 13 {
+            艮 pc == 13 { 召 _attn_block "[\"block\",[[\"move\",\"$t54\",\"dflash\"],[\"const\",\"$t55\",null],[\"cmp\",\"$t56\",\"IsNot\",\"$t54\",\"$t55\"],[\"drop\",\"$t54\",\"$t55\"],[\"global\",\"$t57\",\"bool\"],[\"move\",\"$t58\",\"self\"],[\"attr\",\"$t59\",\"$t58\",\"dflash_input_size\"],[\"drop\",\"$t58\"],[\"call\",\"$t60\",\"$t57\",[\"$t59\"],[]],[\"drop\",\"$t57\",\"$t59\"],[\"cmp\",\"$t61\",\"Eq\",\"$t56\",\"$t60\"],[\"drop\",\"$t56\",\"$t60\"]]]" 13 = "pc" }
+            艮 pc == 13 {
+                召 _attn_truth "[\"truth\",\"$t61\"]" 11 12 = "pc"
+            }
+        }
+        # 源 201
+        艮 pc == 14 {
+            艮 pc == 14 { 召 _attn_block "[\"block\",[[\"drop\",\"$t66\"],[\"move\",\"$t67\",\"hidden_states\"],[\"attr\",\"$t68\",\"$t67\",\"new_empty\"],[\"drop\",\"$t67\"],[\"move\",\"$t69\",\"hidden_states\"],[\"attr\",\"$t70\",\"$t69\",\"size\"],[\"drop\",\"$t69\"],[\"const\",\"$t71\",0],[\"call\",\"$t72\",\"$t70\",[\"$t71\"],[]],[\"drop\",\"$t70\",\"$t71\"],[\"move\",\"$t73\",\"self\"],[\"attr\",\"$t74\",\"$t73\",\"dflash_input_size\"],[\"drop\",\"$t73\"],[\"tuple\",\"$t75\",[\"$t72\",\"$t74\"]],[\"drop\",\"$t72\",\"$t74\"],[\"call\",\"$t76\",\"$t68\",[\"$t75\"],[]],[\"drop\",\"$t68\",\"$t75\"],[\"move\",\"$t63\",\"$t76\"],[\"drop\",\"$t76\"]]]" 14 = "pc" }
+            艮 pc == 14 {
+                乾 "pc" 16
+            }
+        }
+        # 源 201
+        艮 pc == 15 {
+            艮 pc == 15 { 召 _attn_block "[\"block\",[[\"drop\",\"$t66\"],[\"const\",\"$t77\",null],[\"move\",\"$t63\",\"$t77\"],[\"drop\",\"$t77\"]]]" 15 = "pc" }
+            艮 pc == 15 {
+                乾 "pc" 16
+            }
+        }
+        # 源 201
+        艮 pc == 16 {
+            艮 pc == 16 { 召 _attn_block "[\"block\",[[\"move\",\"dflash_input\",\"$t63\"],[\"drop\",\"$t63\"],[\"move\",\"$t78\",\"input_metadata\"],[\"move\",\"dflash_metadata\",\"$t78\"],[\"drop\",\"$t78\"],[\"dict\",\"$t79\",[]],[\"move\",\"ngram_embed_hooks\",\"$t79\"],[\"drop\",\"$t79\"],[\"move\",\"$t80\",\"self\"],[\"attr\",\"$t81\",\"$t80\",\"engram_runtime\"],[\"drop\",\"$t80\"],[\"const\",\"$t82\",null],[\"cmp\",\"$t83\",\"IsNot\",\"$t81\",\"$t82\"],[\"drop\",\"$t81\",\"$t82\"]]]" 16 = "pc" }
+            艮 pc == 16 {
+                召 _attn_truth "[\"truth\",\"$t83\"]" 17 18 = "pc"
+            }
+        }
+        # 源 205
+        艮 pc == 17 {
+            艮 pc == 17 { 召 _attn_block "[\"block\",[[\"drop\",\"$t83\"],[\"move\",\"$t84\",\"input_metadata\"],[\"attr\",\"$t85\",\"$t84\",\"prepare_ngram_token_ids\"],[\"drop\",\"$t84\"],[\"move\",\"$t86\",\"self\"],[\"attr\",\"$t87\",\"$t86\",\"cfg\"],[\"drop\",\"$t86\"],[\"attr\",\"$t88\",\"$t87\",\"engram\"],[\"drop\",\"$t87\"],[\"attr\",\"$t89\",\"$t88\",\"engram_max_ngram_size\"],[\"drop\",\"$t88\"],[\"global\",\"$t90\",\"CompressedTokenizer\"],[\"attr\",\"$t91\",\"$t90\",\"compressed_pad_token\"],[\"drop\",\"$t90\"],[\"global\",\"$t92\",\"CompressedTokenizer\"],[\"attr\",\"$t93\",\"$t92\",\"IMAGE_SENTINEL\"],[\"drop\",\"$t92\"],[\"call\",\"$t94\",\"$t85\",[],[[\"ngram_size\",\"$t89\"],[\"pad_token\",\"$t91\"],[\"image_sentinel\",\"$t93\"]]],[\"drop\",\"$t85\",\"$t89\",\"$t91\",\"$t93\"],[\"move\",\"ngram_token_ids\",\"$t94\"],[\"drop\",\"$t94\"]]]" 17 = "pc" }
+            艮 pc == 17 {
+                艮 debug == 1 { 乾 "pc" 22 } 不然 { 乾 "pc" 20 }
+            }
+        }
+        # 源 205
+        艮 pc == 18 {
+            艮 pc == 18 { 召 _attn_block "[\"block\",[[\"drop\",\"$t83\"]]]" 18 = "pc" }
+            艮 pc == 18 {
+                乾 "pc" 19
+            }
+        }
+        # 源 205
+        艮 pc == 19 {
+            艮 pc == 19 { 召 _attn_block "[\"block\",[[\"global\",\"$t110\",\"range\"],[\"move\",\"$t111\",\"self\"],[\"attr\",\"$t112\",\"$t111\",\"num_layers\"],[\"drop\",\"$t111\"],[\"call\",\"$t113\",\"$t110\",[\"$t112\"],[]],[\"drop\",\"$t110\",\"$t112\"],[\"iter\",\"$t114\",\"$t113\"],[\"drop\",\"$t113\"]]]" 19 = "pc" }
+            艮 pc == 19 {
+                乾 "pc" 23
+            }
+        }
+        # 源 211
+        艮 pc == 20 {
+            艮 pc == 20 { 召 _attn_block "[\"block\",[[\"drop\",\"$t97\"],[\"move\",\"$t98\",\"self\"],[\"attr\",\"$t99\",\"$t98\",\"engram_runtime\"],[\"drop\",\"$t98\"],[\"attr\",\"$t100\",\"$t99\",\"fetch\"],[\"drop\",\"$t99\"],[\"move\",\"$t101\",\"ngram_token_ids\"],[\"global\",\"$t102\",\"getattr\"],[\"move\",\"$t103\",\"input_metadata\"],[\"const\",\"$t104\",\"images_seq_mask\"],[\"const\",\"$t105\",null],[\"call\",\"$t106\",\"$t102\",[\"$t103\",\"$t104\",\"$t105\"],[]],[\"drop\",\"$t102\",\"$t103\",\"$t104\",\"$t105\"],[\"move\",\"$t107\",\"input_metadata\"],[\"attr\",\"$t108\",\"$t107\",\"is_prompt\"],[\"drop\",\"$t107\"],[\"call\",\"$t109\",\"$t100\",[\"$t101\",\"$t106\"],[[\"is_prompt\",\"$t108\"]]],[\"drop\",\"$t100\",\"$t101\",\"$t106\",\"$t108\"],[\"move\",\"ngram_embed_hooks\",\"$t109\"],[\"drop\",\"$t109\"]]]" 20 = "pc" }
+            艮 pc == 20 {
+                乾 "pc" 19
+            }
+        }
+        # 源 211
+        艮 pc == 21 {
+            艮 pc == 21 { 召 _attn_block "[\"block\",[[\"drop\",\"$t97\"],[\"assertion\"]]]" 21 = "pc" }
+            艮 pc == 21 {
+                乾 "pc" 20
+            }
+        }
+        # 源 211
+        艮 pc == 22 {
+            艮 pc == 22 { 召 _attn_block "[\"block\",[[\"move\",\"$t95\",\"ngram_token_ids\"],[\"const\",\"$t96\",null],[\"cmp\",\"$t97\",\"IsNot\",\"$t95\",\"$t96\"],[\"drop\",\"$t95\",\"$t96\"]]]" 22 = "pc" }
+            艮 pc == 22 {
+                召 _attn_truth "[\"truth\",\"$t97\"]" 20 21 = "pc"
+            }
+        }
+        # 源 218
+        艮 pc == 23 {
+            艮 pc == 23 { 召 _attn_block "[\"block\",[[\"next\",\"$t115\",\"$t116\",\"$t114\"]]]" 23 = "pc" }
+            艮 pc == 23 {
+                召 _attn_truth "[\"truth\",\"$t116\"]" 24 25 = "pc"
+            }
+        }
+        # 源 218
+        艮 pc == 24 {
+            艮 pc == 24 { 召 _attn_block "[\"block\",[[\"drop\",\"$t116\"],[\"move\",\"i\",\"$t115\"],[\"drop\",\"$t115\"],[\"move\",\"$t117\",\"input_metadata\"],[\"attr\",\"$t118\",\"$t117\",\"is_prompt\"],[\"drop\",\"$t117\"]]]" 24 = "pc" }
+            艮 pc == 24 {
+                召 _attn_truth "[\"truth\",\"$t118\"]" 29 27 = "pc"
+            }
+        }
+        # 源 218
+        艮 pc == 25 {
+            艮 pc == 25 { 召 _attn_block "[\"block\",[[\"drop\",\"$t114\",\"$t115\",\"$t116\"],[\"move\",\"$t183\",\"dflash\"],[\"const\",\"$t184\",null],[\"cmp\",\"$t185\",\"IsNot\",\"$t183\",\"$t184\"],[\"drop\",\"$t183\",\"$t184\"]]]" 25 = "pc" }
+            艮 pc == 25 {
+                召 _attn_truth "[\"truth\",\"$t185\"]" 39 40 = "pc"
+            }
+        }
+        # 源 219
+        艮 pc == 26 {
+            艮 pc == 26 { 召 _attn_block "[\"block\",[[\"drop\",\"$t122\"],[\"global\",\"$t123\",\"envs\"],[\"attr\",\"$t124\",\"$t123\",\"DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE\"],[\"drop\",\"$t123\"],[\"const\",\"$t125\",\"compact\"],[\"cmp\",\"$t126\",\"Eq\",\"$t124\",\"$t125\"],[\"drop\",\"$t124\",\"$t125\"]]]" 26 = "pc" }
+            艮 pc == 26 {
+                召 _attn_truth "[\"truth\",\"$t126\"]" 30 31 = "pc"
+            }
+        }
+        # 源 219
+        艮 pc == 27 {
+            艮 pc == 27 { 召 _attn_block "[\"block\",[[\"drop\",\"$t118\",\"$t122\"]]]" 27 = "pc" }
+            艮 pc == 27 {
+                乾 "pc" 28
+            }
+        }
+        # 源 219
+        艮 pc == 28 {
+            艮 pc == 28 { 召 _attn_block "[\"block\",[[\"global\",\"$t158\",\"Movable\"],[\"move\",\"$t159\",\"hidden_states\"],[\"call\",\"$t160\",\"$t158\",[\"$t159\"],[]],[\"drop\",\"$t158\",\"$t159\"],[\"move\",\"hidden_states\",\"$t160\"],[\"drop\",\"$t160\"],[\"move\",\"$t161\",\"self\"],[\"attr\",\"$t162\",\"$t161\",\"layers\"],[\"drop\",\"$t161\"],[\"move\",\"$t163\",\"i\"],[\"item\",\"$t164\",\"$t162\",\"$t163\"],[\"drop\",\"$t162\",\"$t163\"],[\"move\",\"$t165\",\"hidden_states\"],[\"move\",\"$t166\",\"kv_caches\"],[\"move\",\"$t167\",\"i\"],[\"item\",\"$t168\",\"$t166\",\"$t167\"],[\"drop\",\"$t166\",\"$t167\"],[\"move\",\"$t169\",\"input_metadata\"],[\"move\",\"$t170\",\"residual\"],[\"move\",\"$t171\",\"ngram_embed_hooks\"],[\"attr\",\"$t172\",\"$t171\",\"get\"],[\"drop\",\"$t171\"],[\"move\",\"$t173\",\"i\"],[\"call\",\"$t174\",\"$t172\",[\"$t173\"],[]]]]" 28 = "pc" }
+            艮 pc == 28 { 召 _attn_block "[\"block\",[[\"drop\",\"$t172\",\"$t173\"],[\"move\",\"$t175\",\"cross_layer_runtime\"],[\"move\",\"$t176\",\"dflash_input\"],[\"call\",\"$t177\",\"$t164\",[\"$t165\",\"$t168\",\"$t169\",\"$t170\"],[[\"embed_hook\",\"$t174\"],[\"cross_layer_runtime\",\"$t175\"],[\"dflash_input\",\"$t176\"]]],[\"drop\",\"$t164\",\"$t165\",\"$t168\",\"$t169\",\"$t170\",\"$t174\",\"$t175\",\"$t176\"],[\"unpack\",\"$t178\",\"$t177\",2],[\"drop\",\"$t177\"],[\"const\",\"$t179\",0],[\"item\",\"$t180\",\"$t178\",\"$t179\"],[\"drop\",\"$t179\"],[\"move\",\"hidden_states\",\"$t180\"],[\"drop\",\"$t180\"],[\"const\",\"$t181\",1],[\"item\",\"$t182\",\"$t178\",\"$t181\"],[\"drop\",\"$t178\",\"$t181\"],[\"move\",\"residual\",\"$t182\"],[\"drop\",\"$t182\"]]]" 28 = "pc" }
+            艮 pc == 28 {
+                乾 "pc" 23
+            }
+        }
+        # 源 219
+        艮 pc == 29 {
+            艮 pc == 29 { 召 _attn_block "[\"block\",[[\"drop\",\"$t118\"],[\"move\",\"$t119\",\"i\"],[\"move\",\"$t120\",\"self\"],[\"attr\",\"$t121\",\"$t120\",\"yoco_boundary_layer_idx\"],[\"drop\",\"$t120\"],[\"cmp\",\"$t122\",\"Eq\",\"$t119\",\"$t121\"],[\"drop\",\"$t119\",\"$t121\"]]]" 29 = "pc" }
+            艮 pc == 29 {
+                召 _attn_truth "[\"truth\",\"$t122\"]" 26 27 = "pc"
+            }
+        }
+        # 源 220
+        艮 pc == 30 {
+            艮 pc == 30 { 召 _attn_block "[\"block\",[[\"drop\",\"$t126\"],[\"move\",\"$t127\",\"input_metadata\"],[\"attr\",\"$t128\",\"$t127\",\"get_consumer_view\"],[\"drop\",\"$t127\"],[\"call\",\"$t129\",\"$t128\",[],[]],[\"drop\",\"$t128\"],[\"move\",\"consumer_metadata\",\"$t129\"],[\"drop\",\"$t129\"],[\"move\",\"$t130\",\"input_metadata\"],[\"move\",\"$t131\",\"cross_layer_runtime\"],[\"setattr\",\"$t131\",\"consumer_full_metadata\",\"$t130\"],[\"drop\",\"$t130\",\"$t131\"],[\"move\",\"$t132\",\"consumer_metadata\"],[\"move\",\"input_metadata\",\"$t132\"],[\"drop\",\"$t132\"],[\"move\",\"$t133\",\"self\"],[\"attr\",\"$t134\",\"$t133\",\"dflash_targets_in_consumer\"],[\"drop\",\"$t133\"]]]" 30 = "pc" }
+            艮 pc == 30 {
+                召 _attn_truth "[\"truth\",\"$t134\"]" 33 34 = "pc"
+            }
+        }
+        # 源 220
+        艮 pc == 31 {
+            艮 pc == 31 { 召 _attn_block "[\"block\",[[\"drop\",\"$t126\"],[\"move\",\"$t155\",\"input_metadata\"],[\"attr\",\"$t156\",\"$t155\",\"get_mask_view\"],[\"drop\",\"$t155\"],[\"call\",\"$t157\",\"$t156\",[],[]],[\"drop\",\"$t156\"],[\"move\",\"input_metadata\",\"$t157\"],[\"drop\",\"$t157\"]]]" 31 = "pc" }
+            艮 pc == 31 {
+                乾 "pc" 32
+            }
+        }
+        # 源 220
+        艮 pc == 32 {
+            艮 pc == 32 {
+                乾 "pc" 28
+            }
+        }
+        # 源 227
+        艮 pc == 33 {
+            艮 pc == 33 { 召 _attn_block "[\"block\",[[\"drop\",\"$t134\"],[\"global\",\"$t136\",\"PG\"],[\"attr\",\"$t137\",\"$t136\",\"context_parallel_group\"],[\"drop\",\"$t136\"],[\"call\",\"$t138\",\"$t137\",[],[]],[\"drop\",\"$t137\"],[\"attr\",\"$t139\",\"$t138\",\"size\"],[\"drop\",\"$t138\"],[\"call\",\"$t140\",\"$t139\",[],[]],[\"drop\",\"$t139\"],[\"const\",\"$t141\",1],[\"cmp\",\"$t142\",\"Gt\",\"$t140\",\"$t141\"],[\"drop\",\"$t140\",\"$t141\"]]]" 33 = "pc" }
+            艮 pc == 33 {
+                召 _attn_truth "[\"truth\",\"$t142\"]" 36 37 = "pc"
+            }
+        }
+        # 源 227
+        艮 pc == 34 {
+            艮 pc == 34 { 召 _attn_block "[\"block\",[[\"drop\",\"$t134\"]]]" 34 = "pc" }
+            艮 pc == 34 {
+                乾 "pc" 35
+            }
+        }
+        # 源 227
+        艮 pc == 35 {
+            艮 pc == 35 {
+                乾 "pc" 32
+            }
+        }
+        # 源 231
+        艮 pc == 36 {
+            艮 pc == 36 { 召 _attn_block "[\"block\",[[\"drop\",\"$t142\"],[\"move\",\"$t143\",\"consumer_metadata\"],[\"attr\",\"$t144\",\"$t143\",\"cp_mirror_len\"],[\"drop\",\"$t143\"],[\"move\",\"$t135\",\"$t144\"],[\"drop\",\"$t144\"]]]" 36 = "pc" }
+            艮 pc == 36 {
+                乾 "pc" 38
+            }
+        }
+        # 源 231
+        艮 pc == 37 {
+            艮 pc == 37 { 召 _attn_block "[\"block\",[[\"drop\",\"$t142\"],[\"move\",\"$t145\",\"consumer_metadata\"],[\"attr\",\"$t146\",\"$t145\",\"total_q\"],[\"drop\",\"$t145\"],[\"move\",\"$t135\",\"$t146\"],[\"drop\",\"$t146\"]]]" 37 = "pc" }
+            艮 pc == 37 {
+                乾 "pc" 38
+            }
+        }
+        # 源 231
+        艮 pc == 38 {
+            艮 pc == 38 { 召 _attn_block "[\"block\",[[\"move\",\"rows_c\",\"$t135\"],[\"drop\",\"$t135\"],[\"move\",\"$t147\",\"hidden_states\"],[\"attr\",\"$t148\",\"$t147\",\"new_empty\"],[\"drop\",\"$t147\"],[\"move\",\"$t149\",\"rows_c\"],[\"move\",\"$t150\",\"self\"],[\"attr\",\"$t151\",\"$t150\",\"dflash_input_size\"],[\"drop\",\"$t150\"],[\"tuple\",\"$t152\",[\"$t149\",\"$t151\"]],[\"drop\",\"$t149\",\"$t151\"],[\"call\",\"$t153\",\"$t148\",[\"$t152\"],[]],[\"drop\",\"$t148\",\"$t152\"],[\"move\",\"dflash_input\",\"$t153\"],[\"drop\",\"$t153\"],[\"move\",\"$t154\",\"consumer_metadata\"],[\"move\",\"dflash_metadata\",\"$t154\"],[\"drop\",\"$t154\"]]]" 38 = "pc" }
+            艮 pc == 38 {
+                乾 "pc" 35
+            }
+        }
+        # 源 248
+        艮 pc == 39 {
+            艮 pc == 39 { 召 _attn_block "[\"block\",[[\"drop\",\"$t185\"],[\"move\",\"$t186\",\"dflash\"],[\"attr\",\"$t187\",\"$t186\",\"update_main_cache\"],[\"drop\",\"$t186\"],[\"move\",\"$t188\",\"dflash_input\"],[\"move\",\"$t189\",\"dflash_metadata\"],[\"move\",\"$t190\",\"kv_caches\"],[\"call\",\"$t191\",\"$t187\",[\"$t188\",\"$t189\",\"$t190\"],[]],[\"drop\",\"$t187\",\"$t188\",\"$t189\",\"$t190\",\"$t191\"]]]" 39 = "pc" }
+            艮 pc == 39 {
+                乾 "pc" 41
+            }
+        }
+        # 源 248
+        艮 pc == 40 {
+            艮 pc == 40 { 召 _attn_block "[\"block\",[[\"drop\",\"$t185\"]]]" 40 = "pc" }
+            艮 pc == 40 {
+                乾 "pc" 41
+            }
+        }
+        # 源 248
+        艮 pc == 41 {
+            艮 pc == 41 { 召 _attn_block "[\"block\",[[\"move\",\"$t192\",\"self\"],[\"attr\",\"$t193\",\"$t192\",\"hc_enabled\"],[\"drop\",\"$t192\"]]]" 41 = "pc" }
+            艮 pc == 41 {
+                召 _attn_truth "[\"truth\",\"$t193\"]" 42 43 = "pc"
+            }
+        }
+        # 源 253
+        艮 pc == 42 {
+            艮 pc == 42 { 召 _attn_block "[\"block\",[[\"drop\",\"$t193\"],[\"move\",\"$t194\",\"hidden_states\"],[\"attr\",\"$t195\",\"$t194\",\"dim\"],[\"drop\",\"$t194\"],[\"call\",\"$t196\",\"$t195\",[],[]],[\"drop\",\"$t195\"],[\"const\",\"$t197\",2],[\"cmp\",\"$t198\",\"Eq\",\"$t196\",\"$t197\"],[\"drop\",\"$t196\",\"$t197\"]]]" 42 = "pc" }
+            艮 pc == 42 {
+                召 _attn_truth "[\"truth\",\"$t198\"]" 45 46 = "pc"
+            }
+        }
+        # 源 253
+        艮 pc == 43 {
+            艮 pc == 43 { 召 _attn_block "[\"block\",[[\"drop\",\"$t193\"],[\"move\",\"$t220\",\"hidden_states\"],[\"attr\",\"$t221\",\"$t220\",\"add_\"],[\"drop\",\"$t220\"],[\"move\",\"$t222\",\"residual\"],[\"call\",\"$t223\",\"$t221\",[\"$t222\"],[]],[\"drop\",\"$t221\",\"$t222\",\"$t223\"]]]" 43 = "pc" }
+            艮 pc == 43 {
+                乾 "pc" 44
+            }
+        }
+        # 源 253
+        艮 pc == 44 {
+            艮 pc == 44 { 召 _attn_block "[\"block\",[[\"move\",\"$t224\",\"self\"],[\"attr\",\"$t225\",\"$t224\",\"hc_enabled\"],[\"drop\",\"$t224\"]]]" 44 = "pc" }
+            艮 pc == 44 {
+                召 _attn_truth "[\"truth\",\"$t225\"]" 57 55 = "pc"
+            }
+        }
+        # 源 254
+        艮 pc == 45 {
+            艮 pc == 45 { 召 _attn_block "[\"block\",[[\"drop\",\"$t198\"],[\"global\",\"$t199\",\"HCLayerMixin\"],[\"attr\",\"$t200\",\"$t199\",\"hc_post\"],[\"drop\",\"$t199\"],[\"move\",\"$t201\",\"hidden_states\"],[\"move\",\"$t202\",\"residual\"],[\"call\",\"$t203\",\"$t200\",[\"$t201\",\"$t202\"],[]],[\"drop\",\"$t200\",\"$t201\",\"$t202\"],[\"move\",\"hidden_states\",\"$t203\"],[\"drop\",\"$t203\"]]]" 45 = "pc" }
+            艮 pc == 45 {
+                乾 "pc" 47
+            }
+        }
+        # 源 254
+        艮 pc == 46 {
+            艮 pc == 46 { 召 _attn_block "[\"block\",[[\"drop\",\"$t198\"]]]" 46 = "pc" }
+            艮 pc == 46 {
+                乾 "pc" 47
+            }
+        }
+        # 源 254
+        艮 pc == 47 {
+            艮 pc == 47 {
+                艮 debug == 1 { 乾 "pc" 50 } 不然 { 乾 "pc" 48 }
+            }
+        }
+        # 源 256
+        艮 pc == 48 {
+            艮 pc == 48 { 召 _attn_block "[\"block\",[[\"drop\",\"$t207\"],[\"move\",\"$t208\",\"self\"],[\"attr\",\"$t209\",\"$t208\",\"hc_shifted\"],[\"drop\",\"$t208\"]]]" 48 = "pc" }
+            艮 pc == 48 {
+                召 _attn_truth "[\"truth\",\"$t209\"]" 51 52 = "pc"
+            }
+        }
+        # 源 256
+        艮 pc == 49 {
+            艮 pc == 49 { 召 _attn_block "[\"block\",[[\"drop\",\"$t207\"],[\"assertion\"]]]" 49 = "pc" }
+            艮 pc == 49 {
+                乾 "pc" 48
+            }
+        }
+        # 源 256
+        艮 pc == 50 {
+            艮 pc == 50 { 召 _attn_block "[\"block\",[[\"move\",\"$t204\",\"hidden_states\"],[\"attr\",\"$t205\",\"$t204\",\"ndim\"],[\"drop\",\"$t204\"],[\"const\",\"$t206\",3],[\"cmp\",\"$t207\",\"Eq\",\"$t205\",\"$t206\"],[\"drop\",\"$t205\",\"$t206\"]]]" 50 = "pc" }
+            艮 pc == 50 {
+                召 _attn_truth "[\"truth\",\"$t207\"]" 48 49 = "pc"
+            }
+        }
+        # 源 257
+        艮 pc == 51 {
+            艮 pc == 51 { 召 _attn_block "[\"block\",[[\"drop\",\"$t209\"],[\"global\",\"$t210\",\"mhc_pre_apply_mix\"],[\"move\",\"$t211\",\"hidden_states\"],[\"move\",\"$t212\",\"residual\"],[\"attr\",\"$t213\",\"$t212\",\"pre_layer_mix\"],[\"drop\",\"$t212\"],[\"call\",\"$t214\",\"$t210\",[\"$t211\",\"$t213\"],[]],[\"drop\",\"$t210\",\"$t211\",\"$t213\"],[\"move\",\"hidden_states\",\"$t214\"],[\"drop\",\"$t214\"]]]" 51 = "pc" }
+            艮 pc == 51 {
+                乾 "pc" 53
+            }
+        }
+        # 源 257
+        艮 pc == 52 {
+            艮 pc == 52 { 召 _attn_block "[\"block\",[[\"drop\",\"$t209\"],[\"move\",\"$t215\",\"hidden_states\"],[\"attr\",\"$t216\",\"$t215\",\"flatten\"],[\"drop\",\"$t215\"],[\"const\",\"$t217\",1],[\"const\",\"$t218\",2],[\"call\",\"$t219\",\"$t216\",[\"$t217\",\"$t218\"],[]],[\"drop\",\"$t216\",\"$t217\",\"$t218\"],[\"move\",\"hidden_states\",\"$t219\"],[\"drop\",\"$t219\"]]]" 52 = "pc" }
+            艮 pc == 52 {
+                乾 "pc" 53
+            }
+        }
+        # 源 257
+        艮 pc == 53 {
+            艮 pc == 53 {
+                乾 "pc" 44
+            }
+        }
+        # 源 264
+        艮 pc == 54 {
+            艮 pc == 54 { 召 _attn_block "[\"block\",[[\"drop\",\"$t227\"],[\"move\",\"$t228\",\"hidden_states\"],[\"attr\",\"$t229\",\"$t228\",\"unflatten\"],[\"drop\",\"$t228\"],[\"const\",\"$t230\",1],[\"unary\",\"$t231\",\"USub\",\"$t230\"],[\"drop\",\"$t230\"],[\"move\",\"$t232\",\"self\"],[\"attr\",\"$t233\",\"$t232\",\"hc_head\"],[\"drop\",\"$t232\"],[\"attr\",\"$t234\",\"$t233\",\"hc_mult\"],[\"drop\",\"$t233\"],[\"const\",\"$t235\",1],[\"unary\",\"$t236\",\"USub\",\"$t235\"],[\"drop\",\"$t235\"],[\"tuple\",\"$t237\",[\"$t234\",\"$t236\"]],[\"drop\",\"$t234\",\"$t236\"],[\"call\",\"$t238\",\"$t229\",[\"$t231\",\"$t237\"],[]],[\"drop\",\"$t229\",\"$t231\",\"$t237\"],[\"move\",\"hidden_states\",\"$t238\"],[\"drop\",\"$t238\"],[\"move\",\"$t239\",\"self\"],[\"attr\",\"$t240\",\"$t239\",\"hc_head\"],[\"drop\",\"$t239\"]]]" 54 = "pc" }
+            艮 pc == 54 { 召 _attn_block "[\"block\",[[\"move\",\"$t241\",\"hidden_states\"],[\"call\",\"$t242\",\"$t240\",[\"$t241\"],[]],[\"drop\",\"$t240\",\"$t241\"],[\"move\",\"hidden_states\",\"$t242\"],[\"drop\",\"$t242\"]]]" 54 = "pc" }
+            艮 pc == 54 {
+                乾 "pc" 56
+            }
+        }
+        # 源 264
+        艮 pc == 55 {
+            艮 pc == 55 { 召 _attn_block "[\"block\",[[\"drop\",\"$t225\",\"$t227\"]]]" 55 = "pc" }
+            艮 pc == 55 {
+                乾 "pc" 56
+            }
+        }
+        # 源 264
+        艮 pc == 56 {
+            艮 pc == 56 { 召 _attn_block "[\"block\",[[\"move\",\"$t243\",\"self\"],[\"attr\",\"$t244\",\"$t243\",\"output_norm\"],[\"drop\",\"$t243\"],[\"move\",\"$t245\",\"hidden_states\"],[\"call\",\"$t246\",\"$t244\",[\"$t245\"],[]],[\"drop\",\"$t244\",\"$t245\"],[\"move\",\"hidden_states\",\"$t246\"],[\"drop\",\"$t246\"],[\"move\",\"$t247\",\"input_metadata\"],[\"attr\",\"$t248\",\"$t247\",\"is_prompt\"],[\"drop\",\"$t247\"]]]" 56 = "pc" }
+            艮 pc == 56 {
+                召 _attn_truth "[\"truth\",\"$t248\"]" 61 59 = "pc"
+            }
+        }
+        # 源 264
+        艮 pc == 57 {
+            艮 pc == 57 { 召 _attn_block "[\"block\",[[\"drop\",\"$t225\"],[\"move\",\"$t226\",\"self\"],[\"attr\",\"$t227\",\"$t226\",\"hc_shifted\"],[\"drop\",\"$t226\"]]]" 57 = "pc" }
+            艮 pc == 57 {
+                召 _attn_truth "[\"truth\",\"$t227\"]" 55 54 = "pc"
+            }
+        }
+        # 源 269
+        艮 pc == 58 {
+            艮 pc == 58 { 召 _attn_block "[\"block\",[[\"drop\",\"$t255\"],[\"global\",\"$t256\",\"userbuffer\"],[\"attr\",\"$t257\",\"$t256\",\"cp_session\"],[\"drop\",\"$t256\"],[\"call\",\"$t258\",\"$t257\",[],[]],[\"drop\",\"$t257\"],[\"enter\",\"$t258\",62],[\"drop\",\"$t258\"],[\"global\",\"$t259\",\"userbuffer\"],[\"attr\",\"$t260\",\"$t259\",\"cp\"],[\"drop\",\"$t259\"],[\"attr\",\"$t261\",\"$t260\",\"all_gather\"],[\"drop\",\"$t260\"],[\"move\",\"$t262\",\"hidden_states\"],[\"call\",\"$t263\",\"$t261\",[\"$t262\"],[]],[\"drop\",\"$t261\",\"$t262\"],[\"call\",\"$t264\",\"$t263\",[],[]],[\"drop\",\"$t263\"],[\"move\",\"gathered_hidden_states\",\"$t264\"],[\"drop\",\"$t264\"],[\"global\",\"$t265\",\"gather\"],[\"move\",\"$t266\",\"gathered_hidden_states\"],[\"move\",\"$t267\",\"input_metadata\"],[\"attr\",\"$t268\",\"$t267\",\"mirror_cp_reverse_index\"]]]" 58 = "pc" }
+            艮 pc == 58 { 召 _attn_block "[\"block\",[[\"drop\",\"$t267\"],[\"call\",\"$t269\",\"$t265\",[\"$t266\",\"$t268\"],[]],[\"drop\",\"$t265\",\"$t266\",\"$t268\"],[\"move\",\"hidden_states\",\"$t269\"],[\"drop\",\"$t269\"],[\"leave\"]]]" 58 = "pc" }
+            艮 pc == 58 {
+                乾 "pc" 62
+            }
+        }
+        # 源 269
+        艮 pc == 59 {
+            艮 pc == 59 { 召 _attn_block "[\"block\",[[\"drop\",\"$t248\",\"$t255\"]]]" 59 = "pc" }
+            艮 pc == 59 {
+                乾 "pc" 60
+            }
+        }
+        # 源 269
+        艮 pc == 60 {
+            艮 pc == 60 { 召 _attn_block "[\"block\",[[\"global\",\"$t270\",\"CausalLMForwardOutput\"],[\"move\",\"$t271\",\"hidden_states\"],[\"call\",\"$t272\",\"$t270\",[],[[\"hidden_states\",\"$t271\"]]],[\"drop\",\"$t270\",\"$t271\"]]]" 60 = "pc" }
+            艮 pc == 60 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t272\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+        # 源 269
+        艮 pc == 61 {
+            艮 pc == 61 { 召 _attn_block "[\"block\",[[\"drop\",\"$t248\"],[\"global\",\"$t249\",\"PG\"],[\"attr\",\"$t250\",\"$t249\",\"context_parallel_group\"],[\"drop\",\"$t249\"],[\"call\",\"$t251\",\"$t250\",[],[]],[\"drop\",\"$t250\"],[\"attr\",\"$t252\",\"$t251\",\"size\"],[\"drop\",\"$t251\"],[\"call\",\"$t253\",\"$t252\",[],[]],[\"drop\",\"$t252\"],[\"const\",\"$t254\",1],[\"cmp\",\"$t255\",\"Gt\",\"$t253\",\"$t254\"],[\"drop\",\"$t253\",\"$t254\"]]]" 61 = "pc" }
+            艮 pc == 61 {
+                召 _attn_truth "[\"truth\",\"$t255\"]" 58 59 = "pc"
+            }
+        }
+        # 源 270
+        艮 pc == 62 {
+            艮 pc == 62 { 召 _attn_block "[\"block\",[[\"prune\",[]]]]" 62 = "pc" }
+            艮 pc == 62 {
+                乾 "pc" 60
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM.__init__ · deepseek.py 280–343
+益 "DeepseekForCausalLM____init__" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 280
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"super\",\"$t0\",\"DeepseekForCausalLM\",\"self\"],[\"attr\",\"$t1\",\"$t0\",\"__init__\"],[\"drop\",\"$t0\"],[\"call\",\"$t2\",\"$t1\",[],[]],[\"drop\",\"$t1\",\"$t2\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                艮 debug == 1 { 乾 "pc" 3 } 不然 { 乾 "pc" 1 }
+            }
+        }
+        # 源 287
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"drop\",\"$t6\"],[\"move\",\"$t7\",\"cfg\"],[\"move\",\"$t8\",\"self\"],[\"setattr\",\"$t8\",\"cfg\",\"$t7\"],[\"drop\",\"$t7\",\"$t8\"],[\"move\",\"$t9\",\"cfg\"],[\"attr\",\"$t10\",\"$t9\",\"num_hidden_layers\"],[\"drop\",\"$t9\"],[\"move\",\"$t11\",\"self\"],[\"setattr\",\"$t11\",\"num_layers\",\"$t10\"],[\"drop\",\"$t10\",\"$t11\"],[\"move\",\"$t12\",\"cfg\"],[\"attr\",\"$t13\",\"$t12\",\"hidden_size\"],[\"drop\",\"$t12\"],[\"move\",\"$t14\",\"self\"],[\"setattr\",\"$t14\",\"hidden_size\",\"$t13\"],[\"drop\",\"$t13\",\"$t14\"],[\"global\",\"$t15\",\"len\"],[\"move\",\"$t16\",\"model\"],[\"attr\",\"$t17\",\"$t16\",\"module\"],[\"drop\",\"$t16\"],[\"attr\",\"$t18\",\"$t17\",\"module\"],[\"drop\",\"$t17\"],[\"call\",\"$t19\",\"$t15\",[\"$t18\"],[]]]]" 1 = "pc" }
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"drop\",\"$t15\",\"$t18\"],[\"const\",\"$t20\",2]]]" 1 = "pc" }
+            艮 pc == 1 {
+                召 _attn_numeric "[\"numeric\",\"Sub\",\"$t21\",\"$t19\",\"$t20\"]" "Sub" "$t21" 4 = "pc"
+            }
+        }
+        # 源 287
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t6\"],[\"assertion\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                乾 "pc" 1
+            }
+        }
+        # 源 287
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"global\",\"$t3\",\"isinstance\"],[\"move\",\"$t4\",\"model\"],[\"global\",\"$t5\",\"HFModelParameters\"],[\"call\",\"$t6\",\"$t3\",[\"$t4\",\"$t5\"],[]],[\"drop\",\"$t3\",\"$t4\",\"$t5\"]]]" 3 = "pc" }
+            艮 pc == 3 {
+                召 _attn_truth "[\"truth\",\"$t6\"]" 1 2 = "pc"
+            }
+        }
+        # 源 296
+        艮 pc == 4 {
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"drop\",\"$t19\",\"$t20\"],[\"move\",\"num_total_layers\",\"$t21\"],[\"drop\",\"$t21\"],[\"global\",\"$t22\",\"build_shared_layer_topology\"],[\"move\",\"$t23\",\"cfg\"],[\"move\",\"$t24\",\"num_total_layers\"],[\"call\",\"$t25\",\"$t22\",[\"$t23\",\"$t24\"],[]],[\"drop\",\"$t22\",\"$t23\",\"$t24\"],[\"move\",\"$t26\",\"self\"],[\"setattr\",\"$t26\",\"shared_topology\",\"$t25\"],[\"drop\",\"$t25\",\"$t26\"],[\"global\",\"$t27\",\"ModelMetadata\"],[\"move\",\"$t28\",\"cfg\"],[\"call\",\"$t29\",\"$t27\",[\"$t28\"],[]],[\"drop\",\"$t27\",\"$t28\"],[\"move\",\"$t30\",\"self\"],[\"setattr\",\"$t30\",\"model_metadata\",\"$t29\"],[\"drop\",\"$t29\",\"$t30\"],[\"move\",\"$t31\",\"self\"],[\"attr\",\"$t32\",\"$t31\",\"model_metadata\"],[\"drop\",\"$t31\"],[\"attr\",\"$t33\",\"$t32\",\"engram_enabled\"],[\"drop\",\"$t32\"],[\"move\",\"$t34\",\"self\"]]]" 4 = "pc" }
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"setattr\",\"$t34\",\"engram_enabled\",\"$t33\"],[\"drop\",\"$t33\",\"$t34\"],[\"move\",\"$t35\",\"self\"],[\"attr\",\"$t36\",\"$t35\",\"model_metadata\"],[\"drop\",\"$t35\"],[\"attr\",\"$t37\",\"$t36\",\"hc_enabled\"],[\"drop\",\"$t36\"],[\"move\",\"$t38\",\"self\"],[\"setattr\",\"$t38\",\"hc_enabled\",\"$t37\"],[\"drop\",\"$t37\",\"$t38\"],[\"move\",\"$t39\",\"self\"],[\"attr\",\"$t40\",\"$t39\",\"model_metadata\"],[\"drop\",\"$t39\"],[\"attr\",\"$t41\",\"$t40\",\"hc_shifted\"],[\"drop\",\"$t40\"],[\"move\",\"$t42\",\"self\"],[\"setattr\",\"$t42\",\"hc_shifted\",\"$t41\"],[\"drop\",\"$t41\",\"$t42\"],[\"global\",\"$t43\",\"envs\"],[\"attr\",\"$t44\",\"$t43\",\"DEEPINFER_USE_NEXTN_DECODE\"],[\"drop\",\"$t43\"],[\"move\",\"$t45\",\"self\"],[\"setattr\",\"$t45\",\"load_nextn\",\"$t44\"],[\"drop\",\"$t44\",\"$t45\"]]]" 4 = "pc" }
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"move\",\"$t46\",\"model\"],[\"attr\",\"$t47\",\"$t46\",\"module\"],[\"drop\",\"$t46\"],[\"attr\",\"$t48\",\"$t47\",\"module\"],[\"drop\",\"$t47\"],[\"move\",\"$t49\",\"cfg\"],[\"attr\",\"$t50\",\"$t49\",\"num_hidden_layers\"],[\"drop\",\"$t49\"],[\"const\",\"$t51\",1]]]" 4 = "pc" }
+            艮 pc == 4 {
+                召 _attn_numeric "[\"numeric\",\"Add\",\"$t52\",\"$t50\",\"$t51\"]" "Add" "$t52" 5 = "pc"
+            }
+        }
+        # 源 305
+        艮 pc == 5 {
+            艮 pc == 5 { 召 _attn_block "[\"block\",[[\"drop\",\"$t50\",\"$t51\"],[\"item\",\"$t53\",\"$t48\",\"$t52\"],[\"drop\",\"$t48\",\"$t52\"],[\"move\",\"head_module\",\"$t53\"],[\"drop\",\"$t53\"]]]" 5 = "pc" }
+            艮 pc == 5 {
+                艮 debug == 1 { 乾 "pc" 8 } 不然 { 乾 "pc" 6 }
+            }
+        }
+        # 源 306
+        艮 pc == 6 {
+            艮 pc == 6 { 召 _attn_block "[\"block\",[[\"drop\",\"$t57\"],[\"global\",\"$t64\",\"DeepseekModel\"],[\"move\",\"$t65\",\"model\"],[\"attr\",\"$t66\",\"$t65\",\"module\"],[\"drop\",\"$t65\"],[\"attr\",\"$t67\",\"$t66\",\"module\"],[\"drop\",\"$t66\"],[\"const\",\"$t68\",null],[\"move\",\"$t69\",\"cfg\"],[\"attr\",\"$t70\",\"$t69\",\"num_hidden_layers\"],[\"drop\",\"$t69\"],[\"const\",\"$t71\",1]]]" 6 = "pc" }
+            艮 pc == 6 {
+                召 _attn_numeric "[\"numeric\",\"Add\",\"$t72\",\"$t70\",\"$t71\"]" "Add" "$t72" 9 = "pc"
+            }
+        }
+        # 源 306
+        艮 pc == 7 {
+            艮 pc == 7 { 召 _attn_block "[\"block\",[[\"drop\",\"$t57\"],[\"const\",\"$t58\",\"type(head_module)=\"],[\"global\",\"$t59\",\"type\"],[\"move\",\"$t60\",\"head_module\"],[\"call\",\"$t61\",\"$t59\",[\"$t60\"],[]],[\"drop\",\"$t59\",\"$t60\"],[\"format\",\"$t62\",\"$t61\",114],[\"drop\",\"$t61\"],[\"join\",\"$t63\",[\"$t58\",\"$t62\"]],[\"drop\",\"$t58\",\"$t62\"],[\"assertion\",\"$t63\"],[\"drop\",\"$t63\"]]]" 7 = "pc" }
+            艮 pc == 7 {
+                乾 "pc" 6
+            }
+        }
+        # 源 306
+        艮 pc == 8 {
+            艮 pc == 8 { 召 _attn_block "[\"block\",[[\"global\",\"$t54\",\"isinstance\"],[\"move\",\"$t55\",\"head_module\"],[\"global\",\"$t56\",\"MainPredictHeadHC\"],[\"call\",\"$t57\",\"$t54\",[\"$t55\",\"$t56\"],[]],[\"drop\",\"$t54\",\"$t55\",\"$t56\"]]]" 8 = "pc" }
+            艮 pc == 8 {
+                召 _attn_truth "[\"truth\",\"$t57\"]" 6 7 = "pc"
+            }
+        }
+        # 源 308
+        艮 pc == 9 {
+            艮 pc == 9 { 召 _attn_block "[\"block\",[[\"drop\",\"$t70\",\"$t71\"],[\"const\",\"$t73\",null],[\"slice\",\"$t74\",\"$t68\",\"$t72\",\"$t73\"],[\"drop\",\"$t68\",\"$t72\",\"$t73\"],[\"item\",\"$t75\",\"$t67\",\"$t74\"],[\"drop\",\"$t67\",\"$t74\"],[\"move\",\"$t76\",\"head_module\"],[\"move\",\"$t77\",\"cfg\"],[\"move\",\"$t78\",\"self\"],[\"attr\",\"$t79\",\"$t78\",\"load_nextn\"],[\"drop\",\"$t78\"],[\"move\",\"$t80\",\"self\"],[\"attr\",\"$t81\",\"$t80\",\"shared_topology\"],[\"drop\",\"$t80\"],[\"call\",\"$t82\",\"$t64\",[\"$t75\",\"$t76\",\"$t77\",\"$t79\",\"$t81\"],[]],[\"drop\",\"$t64\",\"$t75\",\"$t76\",\"$t77\",\"$t79\",\"$t81\"],[\"move\",\"$t83\",\"self\"],[\"setattr\",\"$t83\",\"model\",\"$t82\"],[\"drop\",\"$t82\",\"$t83\"],[\"move\",\"$t84\",\"head_module\"],[\"attr\",\"$t85\",\"$t84\",\"shared_head\"],[\"drop\",\"$t84\"],[\"move\",\"head_module\",\"$t85\"],[\"drop\",\"$t85\"]]]" 9 = "pc" }
+            艮 pc == 9 {
+                艮 debug == 1 { 乾 "pc" 12 } 不然 { 乾 "pc" 10 }
+            }
+        }
+        # 源 317
+        艮 pc == 10 {
+            艮 pc == 10 { 召 _attn_block "[\"block\",[[\"drop\",\"$t89\"],[\"global\",\"$t90\",\"ParallelLMHead\"],[\"move\",\"$t91\",\"cfg\"],[\"attr\",\"$t92\",\"$t91\",\"vocab_size\"],[\"drop\",\"$t91\"],[\"move\",\"$t93\",\"self\"],[\"attr\",\"$t94\",\"$t93\",\"hidden_size\"],[\"drop\",\"$t93\"],[\"move\",\"$t95\",\"head_module\"],[\"attr\",\"$t96\",\"$t95\",\"head\"],[\"drop\",\"$t95\"],[\"attr\",\"$t97\",\"$t96\",\"weight\"],[\"drop\",\"$t96\"],[\"call\",\"$t98\",\"$t90\",[\"$t92\",\"$t94\"],[[\"weight\",\"$t97\"]]],[\"drop\",\"$t90\",\"$t92\",\"$t94\",\"$t97\"],[\"move\",\"$t99\",\"self\"],[\"setattr\",\"$t99\",\"lm_head\",\"$t98\"],[\"drop\",\"$t98\",\"$t99\"],[\"global\",\"$t100\",\"Sampler\"],[\"move\",\"$t101\",\"cfg\"],[\"attr\",\"$t102\",\"$t101\",\"vocab_size\"],[\"drop\",\"$t101\"],[\"move\",\"$t103\",\"cfg\"],[\"attr\",\"$t104\",\"$t103\",\"max_num_seqs\"]]]" 10 = "pc" }
+            艮 pc == 10 { 召 _attn_block "[\"block\",[[\"drop\",\"$t103\"],[\"call\",\"$t105\",\"$t100\",[\"$t102\",\"$t104\"],[]],[\"drop\",\"$t100\",\"$t102\",\"$t104\"],[\"move\",\"$t106\",\"self\"],[\"setattr\",\"$t106\",\"sampler\",\"$t105\"],[\"drop\",\"$t105\",\"$t106\"],[\"move\",\"$t108\",\"self\"],[\"attr\",\"$t109\",\"$t108\",\"load_nextn\"],[\"drop\",\"$t108\"]]]" 10 = "pc" }
+            艮 pc == 10 {
+                召 _attn_truth "[\"truth\",\"$t109\"]" 13 14 = "pc"
+            }
+        }
+        # 源 317
+        艮 pc == 11 {
+            艮 pc == 11 { 召 _attn_block "[\"block\",[[\"drop\",\"$t89\"],[\"assertion\"]]]" 11 = "pc" }
+            艮 pc == 11 {
+                乾 "pc" 10
+            }
+        }
+        # 源 317
+        艮 pc == 12 {
+            艮 pc == 12 { 召 _attn_block "[\"block\",[[\"global\",\"$t86\",\"isinstance\"],[\"move\",\"$t87\",\"head_module\"],[\"global\",\"$t88\",\"GPTHead\"],[\"call\",\"$t89\",\"$t86\",[\"$t87\",\"$t88\"],[]],[\"drop\",\"$t86\",\"$t87\",\"$t88\"]]]" 12 = "pc" }
+            艮 pc == 12 {
+                召 _attn_truth "[\"truth\",\"$t89\"]" 10 11 = "pc"
+            }
+        }
+        # 源 328
+        艮 pc == 13 {
+            艮 pc == 13 { 召 _attn_block "[\"block\",[[\"drop\",\"$t109\"],[\"global\",\"$t110\",\"DFlash\"],[\"move\",\"$t111\",\"model\"],[\"move\",\"$t112\",\"cfg\"],[\"move\",\"$t113\",\"self\"],[\"attr\",\"$t114\",\"$t113\",\"model\"],[\"drop\",\"$t113\"],[\"attr\",\"$t115\",\"$t114\",\"embed_tokens\"],[\"drop\",\"$t114\"],[\"move\",\"$t116\",\"self\"],[\"attr\",\"$t117\",\"$t116\",\"lm_head\"],[\"drop\",\"$t116\"],[\"call\",\"$t118\",\"$t110\",[\"$t111\",\"$t112\",\"$t115\",\"$t117\"],[]],[\"drop\",\"$t110\",\"$t111\",\"$t112\",\"$t115\",\"$t117\"],[\"move\",\"$t107\",\"$t118\"],[\"drop\",\"$t118\"]]]" 13 = "pc" }
+            艮 pc == 13 {
+                乾 "pc" 15
+            }
+        }
+        # 源 328
+        艮 pc == 14 {
+            艮 pc == 14 { 召 _attn_block "[\"block\",[[\"drop\",\"$t109\"],[\"const\",\"$t119\",null],[\"move\",\"$t107\",\"$t119\"],[\"drop\",\"$t119\"]]]" 14 = "pc" }
+            艮 pc == 14 {
+                乾 "pc" 15
+            }
+        }
+        # 源 328
+        艮 pc == 15 {
+            艮 pc == 15 { 召 _attn_block "[\"block\",[[\"move\",\"$t120\",\"self\"],[\"setattr\",\"$t120\",\"MTP_module\",\"$t107\"],[\"drop\",\"$t107\",\"$t120\"],[\"move\",\"$t122\",\"self\"],[\"attr\",\"$t123\",\"$t122\",\"MTP_module\"],[\"drop\",\"$t122\"],[\"const\",\"$t124\",null],[\"cmp\",\"$t125\",\"IsNot\",\"$t123\",\"$t124\"],[\"drop\",\"$t123\",\"$t124\"]]]" 15 = "pc" }
+            艮 pc == 15 {
+                召 _attn_truth "[\"truth\",\"$t125\"]" 16 17 = "pc"
+            }
+        }
+        # 源 329
+        艮 pc == 16 {
+            艮 pc == 16 { 召 _attn_block "[\"block\",[[\"drop\",\"$t125\"],[\"global\",\"$t126\",\"len\"],[\"move\",\"$t127\",\"self\"],[\"attr\",\"$t128\",\"$t127\",\"MTP_module\"],[\"drop\",\"$t127\"],[\"attr\",\"$t129\",\"$t128\",\"moe_layer_list\"],[\"drop\",\"$t128\"],[\"call\",\"$t130\",\"$t129\",[],[]],[\"drop\",\"$t129\"],[\"call\",\"$t131\",\"$t126\",[\"$t130\"],[]],[\"drop\",\"$t126\",\"$t130\"],[\"move\",\"$t121\",\"$t131\"],[\"drop\",\"$t131\"]]]" 16 = "pc" }
+            艮 pc == 16 {
+                乾 "pc" 18
+            }
+        }
+        # 源 329
+        艮 pc == 17 {
+            艮 pc == 17 { 召 _attn_block "[\"block\",[[\"drop\",\"$t125\"],[\"const\",\"$t132\",0],[\"move\",\"$t121\",\"$t132\"],[\"drop\",\"$t132\"]]]" 17 = "pc" }
+            艮 pc == 17 {
+                乾 "pc" 18
+            }
+        }
+        # 源 329
+        艮 pc == 18 {
+            艮 pc == 18 { 召 _attn_block "[\"block\",[[\"move\",\"$t133\",\"self\"],[\"setattr\",\"$t133\",\"num_mtp_moe_layers\",\"$t121\"],[\"drop\",\"$t121\",\"$t133\"],[\"move\",\"$t134\",\"self\"],[\"attr\",\"$t135\",\"$t134\",\"num_layers\"],[\"drop\",\"$t134\"],[\"move\",\"$t136\",\"self\"],[\"attr\",\"$t137\",\"$t136\",\"num_mtp_moe_layers\"],[\"drop\",\"$t136\"]]]" 18 = "pc" }
+            艮 pc == 18 {
+                召 _attn_numeric "[\"numeric\",\"Add\",\"$t138\",\"$t135\",\"$t137\"]" "Add" "$t138" 19 = "pc"
+            }
+        }
+        # 源 333
+        艮 pc == 19 {
+            艮 pc == 19 { 召 _attn_block "[\"block\",[[\"drop\",\"$t135\",\"$t137\"],[\"move\",\"$t139\",\"self\"],[\"setattr\",\"$t139\",\"num_moe_layers\",\"$t138\"],[\"drop\",\"$t138\",\"$t139\"],[\"list\",\"$t140\",[]],[\"attr\",\"$t141\",\"$t140\",\"extend\"],[\"move\",\"$t142\",\"self\"],[\"attr\",\"$t143\",\"$t142\",\"model\"],[\"drop\",\"$t142\"],[\"attr\",\"$t144\",\"$t143\",\"layers\"],[\"drop\",\"$t143\"],[\"star_list\",\"$t145\",\"$t144\"],[\"drop\",\"$t144\"],[\"call\",\"$t146\",\"$t141\",[\"$t145\"],[]],[\"drop\",\"$t141\",\"$t145\",\"$t146\"],[\"attr\",\"$t147\",\"$t140\",\"extend\"],[\"move\",\"$t149\",\"self\"],[\"attr\",\"$t150\",\"$t149\",\"MTP_module\"],[\"drop\",\"$t149\"],[\"const\",\"$t151\",null],[\"cmp\",\"$t152\",\"IsNot\",\"$t150\",\"$t151\"],[\"drop\",\"$t150\",\"$t151\"]]]" 19 = "pc" }
+            艮 pc == 19 {
+                召 _attn_truth "[\"truth\",\"$t152\"]" 20 21 = "pc"
+            }
+        }
+        # 源 334
+        艮 pc == 20 {
+            艮 pc == 20 { 召 _attn_block "[\"block\",[[\"drop\",\"$t152\"],[\"move\",\"$t153\",\"self\"],[\"attr\",\"$t154\",\"$t153\",\"MTP_module\"],[\"drop\",\"$t153\"],[\"attr\",\"$t155\",\"$t154\",\"moe_layer_list\"],[\"drop\",\"$t154\"],[\"call\",\"$t156\",\"$t155\",[],[]],[\"drop\",\"$t155\"],[\"move\",\"$t148\",\"$t156\"],[\"drop\",\"$t156\"]]]" 20 = "pc" }
+            艮 pc == 20 {
+                乾 "pc" 22
+            }
+        }
+        # 源 334
+        艮 pc == 21 {
+            艮 pc == 21 { 召 _attn_block "[\"block\",[[\"drop\",\"$t152\"],[\"list\",\"$t157\",[]],[\"move\",\"$t148\",\"$t157\"],[\"drop\",\"$t157\"]]]" 21 = "pc" }
+            艮 pc == 21 {
+                乾 "pc" 22
+            }
+        }
+        # 源 334
+        艮 pc == 22 {
+            艮 pc == 22 { 召 _attn_block "[\"block\",[[\"star_list\",\"$t158\",\"$t148\"],[\"drop\",\"$t148\"],[\"call\",\"$t159\",\"$t147\",[\"$t158\"],[]],[\"drop\",\"$t147\",\"$t158\",\"$t159\"],[\"move\",\"moe_layers\",\"$t140\"],[\"drop\",\"$t140\"],[\"move\",\"$t160\",\"moe_layers\"],[\"iter\",\"$t161\",\"$t160\"],[\"drop\",\"$t160\"],[\"list\",\"$t162\",[]]]]" 22 = "pc" }
+            艮 pc == 22 {
+                乾 "pc" 23
+            }
+        }
+        # 源 338
+        艮 pc == 23 {
+            艮 pc == 23 { 召 _attn_block "[\"block\",[[\"next\",\"$t163\",\"$t164\",\"$t161\"]]]" 23 = "pc" }
+            艮 pc == 23 {
+                召 _attn_truth "[\"truth\",\"$t164\"]" 24 25 = "pc"
+            }
+        }
+        # 源 338
+        艮 pc == 24 {
+            艮 pc == 24 { 召 _attn_block "[\"block\",[[\"drop\",\"$t164\"],[\"move\",\"$t165\",\"$t163\"],[\"drop\",\"$t163\"],[\"attr\",\"$t166\",\"$t162\",\"append\"],[\"move\",\"$t167\",\"$t165\"],[\"drop\",\"$t165\"],[\"attr\",\"$t168\",\"$t167\",\"mlp\"],[\"drop\",\"$t167\"],[\"call\",\"$t169\",\"$t166\",[\"$t168\"],[]],[\"drop\",\"$t166\",\"$t168\",\"$t169\"]]]" 24 = "pc" }
+            艮 pc == 24 {
+                乾 "pc" 23
+            }
+        }
+        # 源 338
+        艮 pc == 25 {
+            艮 pc == 25 { 召 _attn_block "[\"block\",[[\"drop\",\"$t161\",\"$t163\",\"$t164\"],[\"move\",\"moes\",\"$t162\"],[\"drop\",\"$t162\"],[\"move\",\"$t170\",\"self\"],[\"attr\",\"$t171\",\"$t170\",\"_init_eplb\"],[\"drop\",\"$t170\"],[\"move\",\"$t172\",\"moes\"],[\"move\",\"$t173\",\"cfg\"],[\"call\",\"$t174\",\"$t171\",[\"$t172\",\"$t173\"],[]],[\"drop\",\"$t171\",\"$t172\",\"$t173\",\"$t174\"],[\"global\",\"$t175\",\"torch\"],[\"attr\",\"$t176\",\"$t175\",\"cuda\"],[\"drop\",\"$t175\"],[\"attr\",\"$t177\",\"$t176\",\"empty_cache\"],[\"drop\",\"$t176\"],[\"call\",\"$t178\",\"$t177\",[],[]],[\"drop\",\"$t177\",\"$t178\"],[\"move\",\"$t179\",\"self\"],[\"attr\",\"$t180\",\"$t179\",\"allocate_userbuffer\"],[\"drop\",\"$t179\"],[\"call\",\"$t181\",\"$t180\",[],[]],[\"drop\",\"$t180\",\"$t181\"],[\"const\",\"$t182\",null]]]" 25 = "pc" }
+            艮 pc == 25 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t182\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM._init_eplb · deepseek.py 346–387
+益 "DeepseekForCausalLM___init_eplb" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 346
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"dict\",\"$t0\",[]],[\"move\",\"grouped_moes\",\"$t0\"],[\"drop\",\"$t0\"],[\"global\",\"$t1\",\"enumerate\"],[\"move\",\"$t2\",\"moes\"],[\"call\",\"$t3\",\"$t1\",[\"$t2\"],[]],[\"drop\",\"$t1\",\"$t2\"],[\"iter\",\"$t4\",\"$t3\"],[\"drop\",\"$t3\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                乾 "pc" 1
+            }
+        }
+        # 源 354
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"next\",\"$t5\",\"$t6\",\"$t4\"]]]" 1 = "pc" }
+            艮 pc == 1 {
+                召 _attn_truth "[\"truth\",\"$t6\"]" 2 3 = "pc"
+            }
+        }
+        # 源 354
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t6\"],[\"unpack\",\"$t7\",\"$t5\",2],[\"drop\",\"$t5\"],[\"const\",\"$t8\",0],[\"item\",\"$t9\",\"$t7\",\"$t8\"],[\"drop\",\"$t8\"],[\"move\",\"global_layer_index\",\"$t9\"],[\"drop\",\"$t9\"],[\"const\",\"$t10\",1],[\"item\",\"$t11\",\"$t7\",\"$t10\"],[\"drop\",\"$t10\",\"$t7\"],[\"move\",\"moe\",\"$t11\"],[\"drop\",\"$t11\"],[\"move\",\"$t12\",\"moe\"],[\"move\",\"$t13\",\"$t12\"],[\"drop\",\"$t12\"],[\"move\",\"$t17\",\"$t13\"],[\"attr\",\"$t18\",\"$t17\",\"gate_up_proj_weight\"],[\"drop\",\"$t17\"],[\"move\",\"$t19\",\"$t13\"],[\"drop\",\"$t13\"],[\"attr\",\"$t20\",\"$t19\",\"down_proj_weight\"],[\"drop\",\"$t19\"],[\"list\",\"$t21\",[\"$t18\",\"$t20\"]]]]" 2 = "pc" }
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t18\",\"$t20\"],[\"move\",\"$t15\",\"$t21\"],[\"drop\",\"$t21\"],[\"move\",\"$t22\",\"$t15\"],[\"const\",\"$t23\",0],[\"item\",\"$t24\",\"$t22\",\"$t23\"],[\"drop\",\"$t22\",\"$t23\"],[\"attr\",\"$t25\",\"$t24\",\"element_size\"],[\"drop\",\"$t24\"],[\"call\",\"$t26\",\"$t25\",[],[]],[\"drop\",\"$t25\"],[\"const\",\"$t27\",1],[\"cmp\",\"$t28\",\"Eq\",\"$t26\",\"$t27\"],[\"drop\",\"$t26\",\"$t27\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                召 _attn_truth "[\"truth\",\"$t28\"]" 5 6 = "pc"
+            }
+        }
+        # 源 354
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"drop\",\"$t4\",\"$t5\",\"$t6\"],[\"list\",\"$t88\",[]],[\"move\",\"groups\",\"$t88\"],[\"drop\",\"$t88\"],[\"global\",\"$t89\",\"torch\"],[\"attr\",\"$t90\",\"$t89\",\"device\"],[\"drop\",\"$t89\"],[\"const\",\"$t91\",\"cuda\"],[\"call\",\"$t92\",\"$t90\",[\"$t91\"],[]],[\"drop\",\"$t90\",\"$t91\"],[\"enter\",\"$t92\",18],[\"drop\",\"$t92\"],[\"move\",\"$t93\",\"grouped_moes\"],[\"attr\",\"$t94\",\"$t93\",\"values\"],[\"drop\",\"$t93\"],[\"call\",\"$t95\",\"$t94\",[],[]],[\"drop\",\"$t94\"],[\"iter\",\"$t96\",\"$t95\"],[\"drop\",\"$t95\"]]]" 3 = "pc" }
+            艮 pc == 3 {
+                乾 "pc" 19
+            }
+        }
+        # 源 355
+        艮 pc == 4 {
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"move\",\"weights\",\"$t16\"],[\"drop\",\"$t16\"],[\"move\",\"$t61\",\"moe\"],[\"attr\",\"$t62\",\"$t61\",\"num_logical_experts\"],[\"drop\",\"$t61\"],[\"move\",\"$t63\",\"moe\"],[\"attr\",\"$t64\",\"$t63\",\"num_physical_experts\"],[\"drop\",\"$t63\"],[\"move\",\"$t65\",\"moe\"],[\"attr\",\"$t66\",\"$t65\",\"num_routed_experts\"],[\"drop\",\"$t65\"],[\"move\",\"$t67\",\"moe\"],[\"attr\",\"$t68\",\"$t67\",\"num_extra_experts\"],[\"drop\",\"$t67\"],[\"move\",\"$t69\",\"moe\"],[\"attr\",\"$t70\",\"$t69\",\"ep_group\"],[\"drop\",\"$t69\"],[\"global\",\"$t71\",\"tuple\"],[\"move\",\"$t72\",\"weights\"],[\"iter\",\"$t73\",\"$t72\"],[\"drop\",\"$t72\"],[\"generator\",\"$t74\",\"DeepseekForCausalLM._init_eplb._genexpr_362_21\",\"$t73\",\"weight\"],[\"drop\",\"$t73\"],[\"call\",\"$t75\",\"$t71\",[\"$t74\"],[]]]]" 4 = "pc" }
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"drop\",\"$t71\",\"$t74\"],[\"tuple\",\"$t76\",[\"$t62\",\"$t64\",\"$t66\",\"$t68\",\"$t70\",\"$t75\"]],[\"drop\",\"$t62\",\"$t64\",\"$t66\",\"$t68\",\"$t70\",\"$t75\"],[\"move\",\"layout\",\"$t76\"],[\"drop\",\"$t76\"],[\"move\",\"$t77\",\"grouped_moes\"],[\"attr\",\"$t78\",\"$t77\",\"setdefault\"],[\"drop\",\"$t77\"],[\"move\",\"$t79\",\"layout\"],[\"list\",\"$t80\",[]],[\"call\",\"$t81\",\"$t78\",[\"$t79\",\"$t80\"],[]],[\"drop\",\"$t78\",\"$t79\",\"$t80\"],[\"attr\",\"$t82\",\"$t81\",\"append\"],[\"drop\",\"$t81\"],[\"move\",\"$t83\",\"global_layer_index\"],[\"move\",\"$t84\",\"moe\"],[\"move\",\"$t85\",\"weights\"],[\"tuple\",\"$t86\",[\"$t83\",\"$t84\",\"$t85\"]],[\"drop\",\"$t83\",\"$t84\",\"$t85\"],[\"call\",\"$t87\",\"$t82\",[\"$t86\"],[]],[\"drop\",\"$t82\",\"$t86\",\"$t87\"]]]" 4 = "pc" }
+            艮 pc == 4 {
+                乾 "pc" 1
+            }
+        }
+        # 源 349
+        艮 pc == 5 {
+            艮 pc == 5 { 召 _attn_block "[\"block\",[[\"drop\",\"$t28\"],[\"move\",\"$t29\",\"$t15\"],[\"move\",\"$t30\",\"$t15\"],[\"drop\",\"$t15\"],[\"iter\",\"$t31\",\"$t30\"],[\"drop\",\"$t30\"],[\"list\",\"$t32\",[]]]]" 5 = "pc" }
+            艮 pc == 5 {
+                乾 "pc" 8
+            }
+        }
+        # 源 349
+        艮 pc == 6 {
+            艮 pc == 6 { 召 _attn_block "[\"block\",[[\"drop\",\"$t28\"]]]" 6 = "pc" }
+            艮 pc == 6 {
+                乾 "pc" 7
+            }
+        }
+        # 源 349
+        艮 pc == 7 {
+            艮 pc == 7 { 召 _attn_block "[\"block\",[[\"move\",\"$t42\",\"$t15\"],[\"drop\",\"$t15\"],[\"iter\",\"$t43\",\"$t42\"],[\"drop\",\"$t42\"],[\"list\",\"$t44\",[]]]]" 7 = "pc" }
+            艮 pc == 7 {
+                乾 "pc" 12
+            }
+        }
+        # 源 350
+        艮 pc == 8 {
+            艮 pc == 8 { 召 _attn_block "[\"block\",[[\"next\",\"$t33\",\"$t34\",\"$t31\"]]]" 8 = "pc" }
+            艮 pc == 8 {
+                召 _attn_truth "[\"truth\",\"$t34\"]" 9 10 = "pc"
+            }
+        }
+        # 源 350
+        艮 pc == 9 {
+            艮 pc == 9 { 召 _attn_block "[\"block\",[[\"drop\",\"$t34\"],[\"move\",\"$t35\",\"$t33\"],[\"drop\",\"$t33\"],[\"attr\",\"$t36\",\"$t32\",\"append\"],[\"move\",\"$t37\",\"$t35\"],[\"drop\",\"$t35\"],[\"attr\",\"$t38\",\"$t37\",\"sf\"],[\"drop\",\"$t37\"],[\"attr\",\"$t39\",\"$t38\",\"mT\"],[\"drop\",\"$t38\"],[\"call\",\"$t40\",\"$t36\",[\"$t39\"],[]],[\"drop\",\"$t36\",\"$t39\",\"$t40\"]]]" 9 = "pc" }
+            艮 pc == 9 {
+                乾 "pc" 8
+            }
+        }
+        # 源 350
+        艮 pc == 10 {
+            艮 pc == 10 { 召 _attn_block "[\"block\",[[\"drop\",\"$t31\",\"$t33\",\"$t34\"]]]" 10 = "pc" }
+            艮 pc == 10 {
+                召 _attn_numeric "[\"numeric\",\"IAdd\",\"$t41\",\"$t29\",\"$t32\"]" "IAdd" "$t41" 11 = "pc"
+            }
+        }
+        # 源 350
+        艮 pc == 11 {
+            艮 pc == 11 { 召 _attn_block "[\"block\",[[\"drop\",\"$t29\",\"$t32\"],[\"move\",\"$t15\",\"$t41\"],[\"drop\",\"$t41\"]]]" 11 = "pc" }
+            艮 pc == 11 {
+                乾 "pc" 7
+            }
+        }
+        # 源 351
+        艮 pc == 12 {
+            艮 pc == 12 { 召 _attn_block "[\"block\",[[\"next\",\"$t45\",\"$t46\",\"$t43\"]]]" 12 = "pc" }
+            艮 pc == 12 {
+                召 _attn_truth "[\"truth\",\"$t46\"]" 13 14 = "pc"
+            }
+        }
+        # 源 351
+        艮 pc == 13 {
+            艮 pc == 13 { 召 _attn_block "[\"block\",[[\"drop\",\"$t46\"],[\"move\",\"$t47\",\"$t45\"],[\"drop\",\"$t45\"],[\"attr\",\"$t48\",\"$t44\",\"append\"],[\"move\",\"$t50\",\"$t47\"],[\"attr\",\"$t51\",\"$t50\",\"stride\"],[\"drop\",\"$t50\"],[\"const\",\"$t52\",1],[\"unary\",\"$t53\",\"USub\",\"$t52\"],[\"drop\",\"$t52\"],[\"call\",\"$t54\",\"$t51\",[\"$t53\"],[]],[\"drop\",\"$t51\",\"$t53\"],[\"const\",\"$t55\",1],[\"cmp\",\"$t56\",\"NotEq\",\"$t54\",\"$t55\"],[\"drop\",\"$t54\",\"$t55\"]]]" 13 = "pc" }
+            艮 pc == 13 {
+                召 _attn_truth "[\"truth\",\"$t56\"]" 15 16 = "pc"
+            }
+        }
+        # 源 351
+        艮 pc == 14 {
+            艮 pc == 14 { 召 _attn_block "[\"block\",[[\"drop\",\"$t43\",\"$t45\",\"$t46\"],[\"move\",\"$t16\",\"$t44\"],[\"drop\",\"$t44\"]]]" 14 = "pc" }
+            艮 pc == 14 {
+                乾 "pc" 4
+            }
+        }
+        # 源 351
+        艮 pc == 15 {
+            艮 pc == 15 { 召 _attn_block "[\"block\",[[\"drop\",\"$t56\"],[\"move\",\"$t57\",\"$t47\"],[\"drop\",\"$t47\"],[\"attr\",\"$t58\",\"$t57\",\"mT\"],[\"drop\",\"$t57\"],[\"move\",\"$t49\",\"$t58\"],[\"drop\",\"$t58\"]]]" 15 = "pc" }
+            艮 pc == 15 {
+                乾 "pc" 17
+            }
+        }
+        # 源 351
+        艮 pc == 16 {
+            艮 pc == 16 { 召 _attn_block "[\"block\",[[\"drop\",\"$t56\"],[\"move\",\"$t59\",\"$t47\"],[\"drop\",\"$t47\"],[\"move\",\"$t49\",\"$t59\"],[\"drop\",\"$t59\"]]]" 16 = "pc" }
+            艮 pc == 16 {
+                乾 "pc" 17
+            }
+        }
+        # 源 351
+        艮 pc == 17 {
+            艮 pc == 17 { 召 _attn_block "[\"block\",[[\"call\",\"$t60\",\"$t48\",[\"$t49\"],[]],[\"drop\",\"$t48\",\"$t49\",\"$t60\"]]]" 17 = "pc" }
+            艮 pc == 17 {
+                乾 "pc" 12
+            }
+        }
+        # 源 367
+        艮 pc == 18 {
+            艮 pc == 18 { 召 _attn_block "[\"block\",[[\"prune\",[]],[\"global\",\"$t176\",\"logger\"],[\"attr\",\"$t177\",\"$t176\",\"info\"],[\"drop\",\"$t176\"],[\"const\",\"$t178\",\"EPLB initialized with \"],[\"global\",\"$t179\",\"len\"],[\"move\",\"$t180\",\"groups\"],[\"call\",\"$t181\",\"$t179\",[\"$t180\"],[]],[\"drop\",\"$t179\",\"$t180\"],[\"format\",\"$t182\",\"$t181\",-1],[\"drop\",\"$t181\"],[\"const\",\"$t183\",\" homogeneous layout group(s)\"],[\"join\",\"$t184\",[\"$t178\",\"$t182\",\"$t183\"]],[\"drop\",\"$t178\",\"$t182\",\"$t183\"],[\"call\",\"$t185\",\"$t177\",[\"$t184\"],[]],[\"drop\",\"$t177\",\"$t184\",\"$t185\"],[\"const\",\"$t186\",null]]]" 18 = "pc" }
+            艮 pc == 18 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t186\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+        # 源 368
+        艮 pc == 19 {
+            艮 pc == 19 { 召 _attn_block "[\"block\",[[\"next\",\"$t97\",\"$t98\",\"$t96\"]]]" 19 = "pc" }
+            艮 pc == 19 {
+                召 _attn_truth "[\"truth\",\"$t98\"]" 20 21 = "pc"
+            }
+        }
+        # 源 368
+        艮 pc == 20 {
+            艮 pc == 20 { 召 _attn_block "[\"block\",[[\"drop\",\"$t98\"],[\"move\",\"group\",\"$t97\"],[\"drop\",\"$t97\"],[\"move\",\"$t99\",\"group\"],[\"const\",\"$t100\",0],[\"item\",\"$t101\",\"$t99\",\"$t100\"],[\"drop\",\"$t100\",\"$t99\"],[\"const\",\"$t102\",1],[\"item\",\"$t103\",\"$t101\",\"$t102\"],[\"drop\",\"$t101\",\"$t102\"],[\"move\",\"example_moe\",\"$t103\"],[\"drop\",\"$t103\"],[\"global\",\"$t104\",\"eplb\"],[\"attr\",\"$t105\",\"$t104\",\"ExpertLoadBalancer\"],[\"drop\",\"$t104\"],[\"move\",\"$t106\",\"group\"],[\"iter\",\"$t107\",\"$t106\"],[\"drop\",\"$t106\"],[\"list\",\"$t108\",[]]]]" 20 = "pc" }
+            艮 pc == 20 {
+                乾 "pc" 22
+            }
+        }
+        # 源 368
+        艮 pc == 21 {
+            艮 pc == 21 { 召 _attn_block "[\"block\",[[\"drop\",\"$t96\",\"$t97\",\"$t98\"],[\"global\",\"$t166\",\"eplb\"],[\"attr\",\"$t167\",\"$t166\",\"set_current\"],[\"drop\",\"$t166\"],[\"global\",\"$t168\",\"eplb\"],[\"attr\",\"$t169\",\"$t168\",\"ExpertLoadBalancerManager\"],[\"drop\",\"$t168\"],[\"move\",\"$t170\",\"groups\"],[\"global\",\"$t171\",\"len\"],[\"move\",\"$t172\",\"moes\"],[\"call\",\"$t173\",\"$t171\",[\"$t172\"],[]],[\"drop\",\"$t171\",\"$t172\"],[\"call\",\"$t174\",\"$t169\",[\"$t170\",\"$t173\"],[]],[\"drop\",\"$t169\",\"$t170\",\"$t173\"],[\"call\",\"$t175\",\"$t167\",[\"$t174\"],[]],[\"drop\",\"$t167\",\"$t174\",\"$t175\"],[\"leave\"]]]" 21 = "pc" }
+            艮 pc == 21 {
+                乾 "pc" 18
+            }
+        }
+        # 源 370
+        艮 pc == 22 {
+            艮 pc == 22 { 召 _attn_block "[\"block\",[[\"next\",\"$t109\",\"$t110\",\"$t107\"]]]" 22 = "pc" }
+            艮 pc == 22 {
+                召 _attn_truth "[\"truth\",\"$t110\"]" 23 24 = "pc"
+            }
+        }
+        # 源 370
+        艮 pc == 23 {
+            艮 pc == 23 { 召 _attn_block "[\"block\",[[\"drop\",\"$t110\"],[\"unpack\",\"$t114\",\"$t109\",3],[\"drop\",\"$t109\"],[\"const\",\"$t115\",0],[\"item\",\"$t116\",\"$t114\",\"$t115\"],[\"drop\",\"$t115\"],[\"move\",\"$t112\",\"$t116\"],[\"drop\",\"$t112\",\"$t116\"],[\"const\",\"$t117\",1],[\"item\",\"$t118\",\"$t114\",\"$t117\"],[\"drop\",\"$t117\"],[\"move\",\"$t112\",\"$t118\"],[\"drop\",\"$t112\",\"$t118\"],[\"const\",\"$t119\",2],[\"item\",\"$t120\",\"$t114\",\"$t119\"],[\"drop\",\"$t114\",\"$t119\"],[\"move\",\"$t113\",\"$t120\"],[\"drop\",\"$t120\"],[\"attr\",\"$t121\",\"$t108\",\"append\"],[\"move\",\"$t122\",\"$t113\"],[\"drop\",\"$t113\"],[\"call\",\"$t123\",\"$t121\",[\"$t122\"],[]],[\"drop\",\"$t121\",\"$t122\",\"$t123\"]]]" 23 = "pc" }
+            艮 pc == 23 {
+                乾 "pc" 22
+            }
+        }
+        # 源 370
+        艮 pc == 24 {
+            艮 pc == 24 { 召 _attn_block "[\"block\",[[\"drop\",\"$t107\",\"$t109\",\"$t110\"],[\"global\",\"$t124\",\"len\"],[\"move\",\"$t125\",\"group\"],[\"call\",\"$t126\",\"$t124\",[\"$t125\"],[]],[\"drop\",\"$t124\",\"$t125\"],[\"move\",\"$t127\",\"example_moe\"],[\"attr\",\"$t128\",\"$t127\",\"num_logical_experts\"],[\"drop\",\"$t127\"],[\"move\",\"$t129\",\"example_moe\"],[\"attr\",\"$t130\",\"$t129\",\"num_physical_experts\"],[\"drop\",\"$t129\"],[\"move\",\"$t131\",\"example_moe\"],[\"attr\",\"$t132\",\"$t131\",\"ep_group\"],[\"drop\",\"$t131\"],[\"move\",\"$t133\",\"example_moe\"],[\"attr\",\"$t134\",\"$t133\",\"num_routed_experts\"],[\"drop\",\"$t133\"],[\"move\",\"$t135\",\"example_moe\"],[\"attr\",\"$t136\",\"$t135\",\"num_extra_experts\"],[\"drop\",\"$t135\"],[\"move\",\"$t137\",\"cfg\"],[\"attr\",\"$t138\",\"$t137\",\"engine_type\"],[\"drop\",\"$t137\"],[\"global\",\"$t139\",\"EngineType\"]]]" 24 = "pc" }
+            艮 pc == 24 { 召 _attn_block "[\"block\",[[\"attr\",\"$t140\",\"$t139\",\"NORMAL\"],[\"drop\",\"$t139\"],[\"cmp\",\"$t141\",\"Eq\",\"$t138\",\"$t140\"],[\"drop\",\"$t138\",\"$t140\"],[\"call\",\"$t142\",\"$t105\",[\"$t108\",\"$t126\",\"$t128\",\"$t130\",\"$t132\",\"$t134\",\"$t136\"],[[\"is_normal_engine\",\"$t141\"]]],[\"drop\",\"$t105\",\"$t108\",\"$t126\",\"$t128\",\"$t130\",\"$t132\",\"$t134\",\"$t136\",\"$t141\"],[\"move\",\"load_balancer\",\"$t142\"],[\"drop\",\"$t142\"],[\"move\",\"$t143\",\"groups\"],[\"attr\",\"$t144\",\"$t143\",\"append\"],[\"drop\",\"$t143\"],[\"move\",\"$t145\",\"load_balancer\"],[\"move\",\"$t146\",\"group\"],[\"iter\",\"$t147\",\"$t146\"],[\"drop\",\"$t146\"],[\"list\",\"$t148\",[]]]]" 24 = "pc" }
+            艮 pc == 24 {
+                乾 "pc" 25
+            }
+        }
+        # 源 380
+        艮 pc == 25 {
+            艮 pc == 25 { 召 _attn_block "[\"block\",[[\"next\",\"$t149\",\"$t150\",\"$t147\"]]]" 25 = "pc" }
+            艮 pc == 25 {
+                召 _attn_truth "[\"truth\",\"$t150\"]" 26 27 = "pc"
+            }
+        }
+        # 源 380
+        艮 pc == 26 {
+            艮 pc == 26 { 召 _attn_block "[\"block\",[[\"drop\",\"$t150\"],[\"unpack\",\"$t154\",\"$t149\",3],[\"drop\",\"$t149\"],[\"const\",\"$t155\",0],[\"item\",\"$t156\",\"$t154\",\"$t155\"],[\"drop\",\"$t155\"],[\"move\",\"$t151\",\"$t156\"],[\"drop\",\"$t156\"],[\"const\",\"$t157\",1],[\"item\",\"$t158\",\"$t154\",\"$t157\"],[\"drop\",\"$t157\"],[\"move\",\"$t153\",\"$t158\"],[\"drop\",\"$t153\",\"$t158\"],[\"const\",\"$t159\",2],[\"item\",\"$t160\",\"$t154\",\"$t159\"],[\"drop\",\"$t154\",\"$t159\"],[\"move\",\"$t153\",\"$t160\"],[\"drop\",\"$t153\",\"$t160\"],[\"attr\",\"$t161\",\"$t148\",\"append\"],[\"move\",\"$t162\",\"$t151\"],[\"drop\",\"$t151\"],[\"call\",\"$t163\",\"$t161\",[\"$t162\"],[]],[\"drop\",\"$t161\",\"$t162\",\"$t163\"]]]" 26 = "pc" }
+            艮 pc == 26 {
+                乾 "pc" 25
+            }
+        }
+        # 源 380
+        艮 pc == 27 {
+            艮 pc == 27 { 召 _attn_block "[\"block\",[[\"drop\",\"$t147\",\"$t149\",\"$t150\"],[\"tuple\",\"$t164\",[\"$t145\",\"$t148\"]],[\"drop\",\"$t145\",\"$t148\"],[\"call\",\"$t165\",\"$t144\",[\"$t164\"],[]],[\"drop\",\"$t144\",\"$t164\",\"$t165\"]]]" 27 = "pc" }
+            艮 pc == 27 {
+                乾 "pc" 19
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM.__del__ · deepseek.py 389–391
+益 "DeepseekForCausalLM____del__" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 389
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"global\",\"$t0\",\"eplb\"],[\"const\",\"$t1\",null],[\"cmp\",\"$t2\",\"IsNot\",\"$t0\",\"$t1\"],[\"drop\",\"$t0\",\"$t1\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 _attn_truth "[\"truth\",\"$t2\"]" 1 2 = "pc"
+            }
+        }
+        # 源 390
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"drop\",\"$t2\"],[\"global\",\"$t3\",\"eplb\"],[\"attr\",\"$t4\",\"$t3\",\"destroy_current\"],[\"drop\",\"$t3\"],[\"call\",\"$t5\",\"$t4\",[],[]],[\"drop\",\"$t4\",\"$t5\"]]]" 1 = "pc" }
+            艮 pc == 1 {
+                乾 "pc" 3
+            }
+        }
+        # 源 390
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t2\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                乾 "pc" 3
+            }
+        }
+        # 源 390
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"const\",\"$t6\",null]]]" 3 = "pc" }
+            艮 pc == 3 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t6\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM.allocate_output · deepseek.py 393–394
+益 "DeepseekForCausalLM__allocate_output" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 393
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t0\",\"self\"],[\"attr\",\"$t1\",\"$t0\",\"model\"],[\"drop\",\"$t0\"],[\"attr\",\"$t2\",\"$t1\",\"allocate_output\"],[\"drop\",\"$t1\"],[\"move\",\"$t3\",\"num_tokens\"],[\"call\",\"$t4\",\"$t2\",[\"$t3\"],[]],[\"drop\",\"$t2\",\"$t3\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t4\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM.forward · deepseek.py 396–402
+益 "DeepseekForCausalLM__forward" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 396
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t0\",\"self\"],[\"attr\",\"$t1\",\"$t0\",\"model\"],[\"drop\",\"$t0\"],[\"move\",\"$t2\",\"kv_caches\"],[\"move\",\"$t3\",\"input_metadata\"],[\"move\",\"$t4\",\"hidden_states\"],[\"move\",\"$t5\",\"self\"],[\"attr\",\"$t6\",\"$t5\",\"MTP_module\"],[\"drop\",\"$t5\"],[\"call\",\"$t7\",\"$t1\",[\"$t2\",\"$t3\",\"$t4\",\"$t6\"],[]],[\"drop\",\"$t1\",\"$t2\",\"$t3\",\"$t4\",\"$t6\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t7\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM.sample · deepseek.py 404–431
+益 "DeepseekForCausalLM__sample" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 404
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t0\",\"model_output\"],[\"attr\",\"$t1\",\"$t0\",\"move\"],[\"drop\",\"$t0\"],[\"call\",\"$t2\",\"$t1\",[],[]],[\"drop\",\"$t1\"],[\"move\",\"output\",\"$t2\"],[\"drop\",\"$t2\"],[\"move\",\"$t3\",\"self\"],[\"attr\",\"$t4\",\"$t3\",\"sampler\"],[\"drop\",\"$t3\"],[\"move\",\"$t5\",\"self\"],[\"attr\",\"$t6\",\"$t5\",\"MTP_module\"],[\"drop\",\"$t5\"],[\"move\",\"$t7\",\"self\"],[\"attr\",\"$t8\",\"$t7\",\"lm_head\"],[\"drop\",\"$t7\"],[\"attr\",\"$t9\",\"$t8\",\"weight\"],[\"drop\",\"$t8\"],[\"global\",\"$t10\",\"Movable\"],[\"move\",\"$t11\",\"output\"],[\"attr\",\"$t12\",\"$t11\",\"hidden_states\"],[\"drop\",\"$t11\"],[\"call\",\"$t13\",\"$t10\",[\"$t12\"],[]],[\"drop\",\"$t10\",\"$t12\"]]]" 0 = "pc" }
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t14\",\"sampler_inputs\"],[\"move\",\"$t15\",\"input_metadata\"],[\"move\",\"$t16\",\"kv_caches\"],[\"move\",\"$t17\",\"seq_metadata_list\"],[\"call\",\"$t18\",\"$t4\",[\"$t6\"],[[\"embedding\",\"$t9\"],[\"hidden_states\",\"$t13\"],[\"sampler_inputs\",\"$t14\"],[\"main_input_metadata\",\"$t15\"],[\"nextn_kv_caches\",\"$t16\"],[\"seq_metadata_list\",\"$t17\"]]],[\"drop\",\"$t13\",\"$t14\",\"$t15\",\"$t16\",\"$t17\",\"$t4\",\"$t6\",\"$t9\"],[\"move\",\"sampler_output\",\"$t18\"],[\"drop\",\"$t18\"],[\"global\",\"$t19\",\"eplb\"],[\"attr\",\"$t20\",\"$t19\",\"current\"],[\"drop\",\"$t19\"],[\"call\",\"$t21\",\"$t20\",[],[]],[\"drop\",\"$t20\"],[\"move\",\"expert_lb\",\"$t21\"],[\"drop\",\"$t21\"],[\"move\",\"$t22\",\"expert_lb\"],[\"const\",\"$t23\",null],[\"cmp\",\"$t24\",\"IsNot\",\"$t22\",\"$t23\"],[\"drop\",\"$t22\",\"$t23\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 _attn_truth "[\"truth\",\"$t24\"]" 1 2 = "pc"
+            }
+        }
+        # 源 424
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"drop\",\"$t24\"],[\"move\",\"$t25\",\"expert_lb\"],[\"attr\",\"$t26\",\"$t25\",\"step\"],[\"drop\",\"$t25\"],[\"move\",\"$t27\",\"input_metadata\"],[\"attr\",\"$t28\",\"$t27\",\"is_prompt\"],[\"drop\",\"$t27\"],[\"call\",\"$t29\",\"$t26\",[\"$t28\"],[]],[\"drop\",\"$t26\",\"$t28\",\"$t29\"],[\"closure\",\"_moe_lb_post_func\",\"DeepseekForCausalLM.sample._moe_lb_post_func\",[\"expert_lb\",\"sampler_output\"]],[\"move\",\"$t30\",\"sampler_output\"],[\"attr\",\"$t31\",\"$t30\",\"post_funcs\"],[\"drop\",\"$t30\"],[\"attr\",\"$t32\",\"$t31\",\"append\"],[\"drop\",\"$t31\"],[\"move\",\"$t33\",\"_moe_lb_post_func\"],[\"call\",\"$t34\",\"$t32\",[\"$t33\"],[]],[\"drop\",\"$t32\",\"$t33\",\"$t34\"]]]" 1 = "pc" }
+            艮 pc == 1 {
+                乾 "pc" 3
+            }
+        }
+        # 源 424
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t24\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                乾 "pc" 3
+            }
+        }
+        # 源 424
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"move\",\"$t35\",\"sampler_output\"]]]" 3 = "pc" }
+            艮 pc == 3 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t35\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM.simulated_moe_imbalance · deepseek.py 434–447
+益 "DeepseekForCausalLM__simulated_moe_imbalance" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 434
+        艮 pc == 0 {
+            艮 pc == 0 {
+                艮 debug == 1 { 乾 "pc" 3 } 不然 { 乾 "pc" 1 }
+            }
+        }
+        # 源 439
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"drop\",\"$t2\"],[\"move\",\"$t3\",\"self\"],[\"attr\",\"$t4\",\"$t3\",\"modules\"],[\"drop\",\"$t3\"],[\"call\",\"$t5\",\"$t4\",[],[]],[\"drop\",\"$t4\"],[\"iter\",\"$t6\",\"$t5\"],[\"drop\",\"$t5\"],[\"list\",\"$t7\",[]]]]" 1 = "pc" }
+            艮 pc == 1 {
+                乾 "pc" 4
+            }
+        }
+        # 源 439
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t2\"],[\"assertion\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                乾 "pc" 1
+            }
+        }
+        # 源 439
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"move\",\"$t0\",\"ratio\"],[\"const\",\"$t1\",1.0],[\"cmp\",\"$t2\",\"GtE\",\"$t0\",\"$t1\"],[\"drop\",\"$t0\",\"$t1\"]]]" 3 = "pc" }
+            艮 pc == 3 {
+                召 _attn_truth "[\"truth\",\"$t2\"]" 1 2 = "pc"
+            }
+        }
+        # 源 440
+        艮 pc == 4 {
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"drop\",\"$t10\",\"$t14\"],[\"next\",\"$t8\",\"$t9\",\"$t6\"]]]" 4 = "pc" }
+            艮 pc == 4 {
+                召 _attn_truth "[\"truth\",\"$t9\"]" 5 6 = "pc"
+            }
+        }
+        # 源 440
+        艮 pc == 5 {
+            艮 pc == 5 { 召 _attn_block "[\"block\",[[\"drop\",\"$t9\"],[\"move\",\"$t10\",\"$t8\"],[\"drop\",\"$t8\"],[\"global\",\"$t11\",\"isinstance\"],[\"move\",\"$t12\",\"$t10\"],[\"global\",\"$t13\",\"DeepseekMoE\"],[\"call\",\"$t14\",\"$t11\",[\"$t12\",\"$t13\"],[]],[\"drop\",\"$t11\",\"$t12\",\"$t13\"]]]" 5 = "pc" }
+            艮 pc == 5 {
+                召 _attn_truth "[\"truth\",\"$t14\"]" 7 4 = "pc"
+            }
+        }
+        # 源 440
+        艮 pc == 6 {
+            艮 pc == 6 { 召 _attn_block "[\"block\",[[\"drop\",\"$t6\",\"$t8\",\"$t9\"],[\"move\",\"moes\",\"$t7\"],[\"drop\",\"$t7\"],[\"move\",\"$t18\",\"moes\"],[\"iter\",\"$t19\",\"$t18\"],[\"drop\",\"$t18\"]]]" 6 = "pc" }
+            艮 pc == 6 {
+                乾 "pc" 8
+            }
+        }
+        # 源 440
+        艮 pc == 7 {
+            艮 pc == 7 { 召 _attn_block "[\"block\",[[\"drop\",\"$t14\"],[\"attr\",\"$t15\",\"$t7\",\"append\"],[\"move\",\"$t16\",\"$t10\"],[\"drop\",\"$t10\"],[\"call\",\"$t17\",\"$t15\",[\"$t16\"],[]],[\"drop\",\"$t15\",\"$t16\",\"$t17\"]]]" 7 = "pc" }
+            艮 pc == 7 {
+                乾 "pc" 4
+            }
+        }
+        # 源 441
+        艮 pc == 8 {
+            艮 pc == 8 { 召 _attn_block "[\"block\",[[\"next\",\"$t20\",\"$t21\",\"$t19\"]]]" 8 = "pc" }
+            艮 pc == 8 {
+                召 _attn_truth "[\"truth\",\"$t21\"]" 9 10 = "pc"
+            }
+        }
+        # 源 441
+        艮 pc == 9 {
+            艮 pc == 9 { 召 _attn_block "[\"block\",[[\"drop\",\"$t21\"],[\"move\",\"moe\",\"$t20\"],[\"drop\",\"$t20\"],[\"move\",\"$t22\",\"ratio\"],[\"move\",\"$t23\",\"moe\"],[\"setattr\",\"$t23\",\"simulated_imbalance_ratio\",\"$t22\"],[\"drop\",\"$t22\",\"$t23\"]]]" 9 = "pc" }
+            艮 pc == 9 {
+                乾 "pc" 8
+            }
+        }
+        # 源 441
+        艮 pc == 10 {
+            艮 pc == 10 { 召 _attn_block "[\"block\",[[\"drop\",\"$t19\",\"$t20\",\"$t21\"],[\"move\",\"$t24\",\"moes\"]]]" 10 = "pc" }
+            艮 pc == 10 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t24\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM.allocate_userbuffer · deepseek.py 449–487
+益 "DeepseekForCausalLM__allocate_userbuffer" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 449
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"global\",\"$t0\",\"logger\"],[\"attr\",\"$t1\",\"$t0\",\"info\"],[\"drop\",\"$t0\"],[\"const\",\"$t2\",\"DeepseekForCausalLM::allocate_userbuffer start\"],[\"call\",\"$t3\",\"$t1\",[\"$t2\"],[]],[\"drop\",\"$t1\",\"$t2\",\"$t3\"],[\"move\",\"$t4\",\"self\"],[\"attr\",\"$t5\",\"$t4\",\"hidden_size\"],[\"drop\",\"$t4\"],[\"const\",\"$t6\",2]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 _attn_numeric "[\"numeric\",\"Mult\",\"$t7\",\"$t5\",\"$t6\"]" "Mult" "$t7" 1 = "pc"
+            }
+        }
+        # 源 452
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"drop\",\"$t5\",\"$t6\"],[\"move\",\"max_ag_bytes_per_token\",\"$t7\"],[\"drop\",\"$t7\"],[\"global\",\"$t8\",\"envs\"],[\"attr\",\"$t9\",\"$t8\",\"DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE\"],[\"drop\",\"$t8\"],[\"const\",\"$t10\",\"compact\"],[\"cmp\",\"$t11\",\"Eq\",\"$t9\",\"$t10\"],[\"drop\",\"$t10\",\"$t9\"]]]" 1 = "pc" }
+            艮 pc == 1 {
+                召 _attn_truth "[\"truth\",\"$t11\"]" 5 3 = "pc"
+            }
+        }
+        # 源 454
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t16\"],[\"global\",\"$t17\",\"max\"],[\"move\",\"$t18\",\"max_ag_bytes_per_token\"],[\"global\",\"$t19\",\"getattr\"],[\"move\",\"$t20\",\"self\"],[\"attr\",\"$t21\",\"$t20\",\"cfg\"],[\"drop\",\"$t20\"],[\"const\",\"$t22\",\"hc_mult\"],[\"const\",\"$t23\",1],[\"call\",\"$t24\",\"$t19\",[\"$t21\",\"$t22\",\"$t23\"],[]],[\"drop\",\"$t19\",\"$t21\",\"$t22\",\"$t23\"],[\"move\",\"$t25\",\"self\"],[\"attr\",\"$t26\",\"$t25\",\"hidden_size\"],[\"drop\",\"$t25\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                召 _attn_numeric "[\"numeric\",\"Mult\",\"$t27\",\"$t24\",\"$t26\"]" "Mult" "$t27" 6 = "pc"
+            }
+        }
+        # 源 454
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"drop\",\"$t11\",\"$t16\"]]]" 3 = "pc" }
+            艮 pc == 3 {
+                乾 "pc" 4
+            }
+        }
+        # 源 454
+        艮 pc == 4 {
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"move\",\"$t31\",\"self\"],[\"attr\",\"$t32\",\"$t31\",\"cfg\"],[\"drop\",\"$t31\"],[\"attr\",\"$t33\",\"$t32\",\"max_num_prefilling_tokens\"],[\"drop\",\"$t32\"],[\"move\",\"max_num_tokens\",\"$t33\"],[\"drop\",\"$t33\"],[\"global\",\"$t34\",\"max\"],[\"list\",\"$t35\",[]],[\"attr\",\"$t36\",\"$t35\",\"append\"],[\"const\",\"$t37\",1],[\"call\",\"$t38\",\"$t36\",[\"$t37\"],[]],[\"drop\",\"$t36\",\"$t37\",\"$t38\"],[\"attr\",\"$t39\",\"$t35\",\"extend\"],[\"move\",\"$t40\",\"self\"],[\"attr\",\"$t41\",\"$t40\",\"model_metadata\"],[\"drop\",\"$t40\"],[\"attr\",\"$t42\",\"$t41\",\"kv_compress_ratio_list\"],[\"drop\",\"$t41\"],[\"star_list\",\"$t43\",\"$t42\"],[\"drop\",\"$t42\"],[\"call\",\"$t44\",\"$t39\",[\"$t43\"],[]],[\"drop\",\"$t39\",\"$t43\",\"$t44\"],[\"call\",\"$t45\",\"$t34\",[\"$t35\"],[]]]]" 4 = "pc" }
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"drop\",\"$t34\",\"$t35\"],[\"move\",\"max_compress_ratio\",\"$t45\"],[\"drop\",\"$t45\"],[\"global\",\"$t46\",\"min\"],[\"move\",\"$t47\",\"self\"],[\"attr\",\"$t48\",\"$t47\",\"cfg\"],[\"drop\",\"$t47\"],[\"attr\",\"$t49\",\"$t48\",\"max_num_batched_tokens\"],[\"drop\",\"$t48\"],[\"move\",\"$t50\",\"self\"],[\"attr\",\"$t51\",\"$t50\",\"cfg\"],[\"drop\",\"$t50\"],[\"attr\",\"$t52\",\"$t51\",\"max_num_seqs\"],[\"drop\",\"$t51\"],[\"global\",\"$t53\",\"envs\"],[\"attr\",\"$t54\",\"$t53\",\"DEEPINFER_MAX_BACKTRACKING_TOKENS\"],[\"drop\",\"$t53\"],[\"move\",\"$t55\",\"max_compress_ratio\"]]]" 4 = "pc" }
+            艮 pc == 4 {
+                召 _attn_numeric "[\"numeric\",\"Add\",\"$t56\",\"$t54\",\"$t55\"]" "Add" "$t56" 8 = "pc"
+            }
+        }
+        # 源 454
+        艮 pc == 5 {
+            艮 pc == 5 { 召 _attn_block "[\"block\",[[\"drop\",\"$t11\"],[\"move\",\"$t12\",\"self\"],[\"attr\",\"$t13\",\"$t12\",\"model\"],[\"drop\",\"$t12\"],[\"attr\",\"$t14\",\"$t13\",\"yoco_boundary_layer_idx\"],[\"drop\",\"$t13\"],[\"const\",\"$t15\",null],[\"cmp\",\"$t16\",\"IsNot\",\"$t14\",\"$t15\"],[\"drop\",\"$t14\",\"$t15\"]]]" 5 = "pc" }
+            艮 pc == 5 {
+                召 _attn_truth "[\"truth\",\"$t16\"]" 2 3 = "pc"
+            }
+        }
+        # 源 457
+        艮 pc == 6 {
+            艮 pc == 6 { 召 _attn_block "[\"block\",[[\"drop\",\"$t24\",\"$t26\"],[\"const\",\"$t28\",2]]]" 6 = "pc" }
+            艮 pc == 6 {
+                召 _attn_numeric "[\"numeric\",\"Mult\",\"$t29\",\"$t27\",\"$t28\"]" "Mult" "$t29" 7 = "pc"
+            }
+        }
+        # 源 457
+        艮 pc == 7 {
+            艮 pc == 7 { 召 _attn_block "[\"block\",[[\"drop\",\"$t27\",\"$t28\"],[\"call\",\"$t30\",\"$t17\",[\"$t18\",\"$t29\"],[]],[\"drop\",\"$t17\",\"$t18\",\"$t29\"],[\"move\",\"max_ag_bytes_per_token\",\"$t30\"],[\"drop\",\"$t30\"]]]" 7 = "pc" }
+            艮 pc == 7 {
+                乾 "pc" 4
+            }
+        }
+        # 源 461
+        艮 pc == 8 {
+            艮 pc == 8 { 召 _attn_block "[\"block\",[[\"drop\",\"$t54\",\"$t55\"],[\"const\",\"$t57\",1]]]" 8 = "pc" }
+            艮 pc == 8 {
+                召 _attn_numeric "[\"numeric\",\"Sub\",\"$t58\",\"$t56\",\"$t57\"]" "Sub" "$t58" 9 = "pc"
+            }
+        }
+        # 源 461
+        艮 pc == 9 {
+            艮 pc == 9 { 召 _attn_block "[\"block\",[[\"drop\",\"$t56\",\"$t57\"]]]" 9 = "pc" }
+            艮 pc == 9 {
+                召 _attn_numeric "[\"numeric\",\"Mult\",\"$t59\",\"$t52\",\"$t58\"]" "Mult" "$t59" 10 = "pc"
+            }
+        }
+        # 源 461
+        艮 pc == 10 {
+            艮 pc == 10 { 召 _attn_block "[\"block\",[[\"drop\",\"$t52\",\"$t58\"],[\"call\",\"$t60\",\"$t46\",[\"$t49\",\"$t59\"],[]],[\"drop\",\"$t46\",\"$t49\",\"$t59\"],[\"move\",\"max_tail_tokens\",\"$t60\"],[\"drop\",\"$t60\"],[\"move\",\"$t61\",\"max_num_tokens\"],[\"move\",\"$t62\",\"max_ag_bytes_per_token\"]]]" 10 = "pc" }
+            艮 pc == 10 {
+                召 _attn_numeric "[\"numeric\",\"Mult\",\"$t63\",\"$t61\",\"$t62\"]" "Mult" "$t63" 11 = "pc"
+            }
+        }
+        # 源 465
+        艮 pc == 11 {
+            艮 pc == 11 { 召 _attn_block "[\"block\",[[\"drop\",\"$t61\",\"$t62\"],[\"move\",\"max_ag_bytes_per_rank\",\"$t63\"],[\"drop\",\"$t63\"],[\"global\",\"$t64\",\"list\"],[\"move\",\"$t65\",\"self\"],[\"attr\",\"$t66\",\"$t65\",\"model\"],[\"drop\",\"$t65\"],[\"attr\",\"$t67\",\"$t66\",\"layers\"],[\"drop\",\"$t66\"],[\"call\",\"$t68\",\"$t64\",[\"$t67\"],[]],[\"drop\",\"$t64\",\"$t67\"],[\"move\",\"decoder_layers\",\"$t68\"],[\"drop\",\"$t68\"],[\"move\",\"$t69\",\"self\"],[\"attr\",\"$t70\",\"$t69\",\"num_mtp_moe_layers\"],[\"drop\",\"$t69\"],[\"const\",\"$t71\",0],[\"cmp\",\"$t72\",\"Gt\",\"$t70\",\"$t71\"],[\"drop\",\"$t70\",\"$t71\"]]]" 11 = "pc" }
+            艮 pc == 11 {
+                召 _attn_truth "[\"truth\",\"$t72\"]" 12 13 = "pc"
+            }
+        }
+        # 源 469
+        艮 pc == 12 {
+            艮 pc == 12 { 召 _attn_block "[\"block\",[[\"drop\",\"$t72\"],[\"move\",\"$t73\",\"decoder_layers\"],[\"move\",\"$t74\",\"self\"],[\"attr\",\"$t75\",\"$t74\",\"MTP_module\"],[\"drop\",\"$t74\"],[\"attr\",\"$t76\",\"$t75\",\"moe_layer_list\"],[\"drop\",\"$t75\"],[\"call\",\"$t77\",\"$t76\",[],[]],[\"drop\",\"$t76\"]]]" 12 = "pc" }
+            艮 pc == 12 {
+                召 _attn_numeric "[\"numeric\",\"IAdd\",\"$t78\",\"$t73\",\"$t77\"]" "IAdd" "$t78" 15 = "pc"
+            }
+        }
+        # 源 469
+        艮 pc == 13 {
+            艮 pc == 13 { 召 _attn_block "[\"block\",[[\"drop\",\"$t72\"]]]" 13 = "pc" }
+            艮 pc == 13 {
+                乾 "pc" 14
+            }
+        }
+        # 源 469
+        艮 pc == 14 {
+            艮 pc == 14 { 召 _attn_block "[\"block\",[[\"move\",\"$t79\",\"decoder_layers\"],[\"iter\",\"$t80\",\"$t79\"],[\"drop\",\"$t79\"]]]" 14 = "pc" }
+            艮 pc == 14 {
+                乾 "pc" 16
+            }
+        }
+        # 源 470
+        艮 pc == 15 {
+            艮 pc == 15 { 召 _attn_block "[\"block\",[[\"drop\",\"$t73\",\"$t77\"],[\"move\",\"decoder_layers\",\"$t78\"],[\"drop\",\"$t78\"]]]" 15 = "pc" }
+            艮 pc == 15 {
+                乾 "pc" 14
+            }
+        }
+        # 源 471
+        艮 pc == 16 {
+            艮 pc == 16 { 召 _attn_block "[\"block\",[[\"next\",\"$t81\",\"$t82\",\"$t80\"]]]" 16 = "pc" }
+            艮 pc == 16 {
+                召 _attn_truth "[\"truth\",\"$t82\"]" 17 18 = "pc"
+            }
+        }
+        # 源 471
+        艮 pc == 17 {
+            艮 pc == 17 { 召 _attn_block "[\"block\",[[\"drop\",\"$t82\"],[\"move\",\"decoder_layer\",\"$t81\"],[\"drop\",\"$t81\"],[\"move\",\"$t83\",\"decoder_layer\"],[\"attr\",\"$t84\",\"$t83\",\"mlp\"],[\"drop\",\"$t83\"],[\"attr\",\"$t85\",\"$t84\",\"allocate_userbuffer\"],[\"drop\",\"$t84\"],[\"call\",\"$t86\",\"$t85\",[],[]],[\"drop\",\"$t85\",\"$t86\"],[\"global\",\"$t87\",\"max\"],[\"move\",\"$t88\",\"max_ag_bytes_per_rank\"],[\"move\",\"$t89\",\"decoder_layer\"],[\"attr\",\"$t90\",\"$t89\",\"self_attn\"],[\"drop\",\"$t89\"],[\"attr\",\"$t91\",\"$t90\",\"get_max_ag_bytes_per_rank\"],[\"drop\",\"$t90\"],[\"move\",\"$t92\",\"max_num_tokens\"],[\"move\",\"$t93\",\"max_tail_tokens\"],[\"call\",\"$t94\",\"$t91\",[\"$t92\",\"$t93\"],[]],[\"drop\",\"$t91\",\"$t92\",\"$t93\"],[\"call\",\"$t95\",\"$t87\",[\"$t88\",\"$t94\"],[]],[\"drop\",\"$t87\",\"$t88\",\"$t94\"],[\"move\",\"max_ag_bytes_per_rank\",\"$t95\"]]]" 17 = "pc" }
+            艮 pc == 17 { 召 _attn_block "[\"block\",[[\"drop\",\"$t95\"]]]" 17 = "pc" }
+            艮 pc == 17 {
+                乾 "pc" 16
+            }
+        }
+        # 源 471
+        艮 pc == 18 {
+            艮 pc == 18 { 召 _attn_block "[\"block\",[[\"drop\",\"$t80\",\"$t81\",\"$t82\"],[\"global\",\"$t96\",\"userbuffer\"],[\"attr\",\"$t97\",\"$t96\",\"allocate_cp\"],[\"drop\",\"$t96\"],[\"global\",\"$t98\",\"PG\"],[\"attr\",\"$t99\",\"$t98\",\"context_parallel_group\"],[\"drop\",\"$t98\"],[\"call\",\"$t100\",\"$t99\",[],[]],[\"drop\",\"$t99\"],[\"move\",\"$t101\",\"max_ag_bytes_per_rank\"],[\"call\",\"$t102\",\"$t97\",[\"$t100\"],[[\"max_ag_bytes_per_rank\",\"$t101\"]]],[\"drop\",\"$t100\",\"$t101\",\"$t102\",\"$t97\"],[\"move\",\"$t103\",\"self\"],[\"attr\",\"$t104\",\"$t103\",\"model\"],[\"drop\",\"$t103\"],[\"attr\",\"$t105\",\"$t104\",\"engram_runtime\"],[\"drop\",\"$t104\"],[\"const\",\"$t106\",null],[\"cmp\",\"$t107\",\"IsNot\",\"$t105\",\"$t106\"],[\"drop\",\"$t105\",\"$t106\"]]]" 18 = "pc" }
+            艮 pc == 18 {
+                召 _attn_truth "[\"truth\",\"$t107\"]" 19 20 = "pc"
+            }
+        }
+        # 源 484
+        艮 pc == 19 {
+            艮 pc == 19 { 召 _attn_block "[\"block\",[[\"drop\",\"$t107\"],[\"move\",\"$t108\",\"self\"],[\"attr\",\"$t109\",\"$t108\",\"model\"],[\"drop\",\"$t108\"],[\"attr\",\"$t110\",\"$t109\",\"engram_runtime\"],[\"drop\",\"$t109\"],[\"attr\",\"$t111\",\"$t110\",\"initialize\"],[\"drop\",\"$t110\"],[\"call\",\"$t112\",\"$t111\",[],[]],[\"drop\",\"$t111\",\"$t112\"]]]" 19 = "pc" }
+            艮 pc == 19 {
+                乾 "pc" 21
+            }
+        }
+        # 源 484
+        艮 pc == 20 {
+            艮 pc == 20 { 召 _attn_block "[\"block\",[[\"drop\",\"$t107\"]]]" 20 = "pc" }
+            艮 pc == 20 {
+                乾 "pc" 21
+            }
+        }
+        # 源 484
+        艮 pc == 21 {
+            艮 pc == 21 { 召 _attn_block "[\"block\",[[\"global\",\"$t113\",\"logger\"],[\"attr\",\"$t114\",\"$t113\",\"info\"],[\"drop\",\"$t113\"],[\"const\",\"$t115\",\"DeepseekForCausalLM::allocate_userbuffer done\"],[\"call\",\"$t116\",\"$t114\",[\"$t115\"],[]],[\"drop\",\"$t114\",\"$t115\",\"$t116\"],[\"const\",\"$t117\",null]]]" 21 = "pc" }
+            艮 pc == 21 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t117\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM.load_model · deepseek.py 491–566
+益 "DeepseekForCausalLM__load_model" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 491
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"global\",\"$t0\",\"logger\"],[\"attr\",\"$t1\",\"$t0\",\"info\"],[\"drop\",\"$t0\"],[\"const\",\"$t2\",\"Loading weights from \"],[\"move\",\"$t3\",\"model_path\"],[\"format\",\"$t4\",\"$t3\",-1],[\"drop\",\"$t3\"],[\"const\",\"$t5\",\" ...\"],[\"join\",\"$t6\",[\"$t2\",\"$t4\",\"$t5\"]],[\"drop\",\"$t2\",\"$t4\",\"$t5\"],[\"call\",\"$t7\",\"$t1\",[\"$t6\"],[]],[\"drop\",\"$t1\",\"$t6\",\"$t7\"],[\"global\",\"$t8\",\"torch\"],[\"attr\",\"$t9\",\"$t8\",\"cuda\"],[\"drop\",\"$t8\"],[\"attr\",\"$t10\",\"$t9\",\"synchronize\"],[\"drop\",\"$t9\"],[\"call\",\"$t11\",\"$t10\",[],[]],[\"drop\",\"$t10\",\"$t11\"],[\"global\",\"$t12\",\"torch\"],[\"attr\",\"$t13\",\"$t12\",\"cuda\"],[\"drop\",\"$t12\"],[\"attr\",\"$t14\",\"$t13\",\"reset_peak_memory_stats\"],[\"drop\",\"$t13\"]]]" 0 = "pc" }
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"call\",\"$t15\",\"$t14\",[],[]],[\"drop\",\"$t14\",\"$t15\"],[\"global\",\"$t16\",\"time\"],[\"attr\",\"$t17\",\"$t16\",\"perf_counter\"],[\"drop\",\"$t16\"],[\"call\",\"$t18\",\"$t17\",[],[]],[\"drop\",\"$t17\"],[\"move\",\"load_started\",\"$t18\"],[\"move\",\"started\",\"$t18\"],[\"drop\",\"$t18\"],[\"global\",\"$t19\",\"finalize_model_config\"],[\"move\",\"$t20\",\"model_cfg\"],[\"call\",\"$t21\",\"$t19\",[\"$t20\"],[]],[\"drop\",\"$t19\",\"$t20\"],[\"move\",\"model_cfg\",\"$t21\"],[\"drop\",\"$t21\"],[\"move\",\"$t23\",\"model_cfg\"],[\"attr\",\"$t24\",\"$t23\",\"gpt\"],[\"drop\",\"$t23\"],[\"attr\",\"$t25\",\"$t24\",\"use_fp4_sparse_kv\"],[\"drop\",\"$t24\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 _attn_truth "[\"truth\",\"$t25\"]" 1 2 = "pc"
+            }
+        }
+        # 源 504
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"drop\",\"$t25\"],[\"const\",\"$t26\",\"FP4\"],[\"move\",\"$t22\",\"$t26\"],[\"drop\",\"$t26\"]]]" 1 = "pc" }
+            艮 pc == 1 {
+                乾 "pc" 3
+            }
+        }
+        # 源 504
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t25\"],[\"const\",\"$t27\",\"MXFP8\"],[\"move\",\"$t22\",\"$t27\"],[\"drop\",\"$t27\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                乾 "pc" 3
+            }
+        }
+        # 源 504
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"move\",\"main_kv_dtype\",\"$t22\"],[\"drop\",\"$t22\"],[\"global\",\"$t28\",\"logger\"],[\"attr\",\"$t29\",\"$t28\",\"info\"],[\"drop\",\"$t28\"],[\"const\",\"$t30\",\"FP8 block size: 32; Routed experts fp4: \"],[\"move\",\"$t31\",\"model_cfg\"],[\"attr\",\"$t32\",\"$t31\",\"gpt\"],[\"drop\",\"$t31\"],[\"attr\",\"$t33\",\"$t32\",\"mxfp4\"],[\"drop\",\"$t32\"],[\"format\",\"$t34\",\"$t33\",-1],[\"drop\",\"$t33\"],[\"const\",\"$t35\",\"; Main KV: \"],[\"move\",\"$t36\",\"main_kv_dtype\"],[\"format\",\"$t37\",\"$t36\",-1],[\"drop\",\"$t36\"],[\"const\",\"$t38\",\"; Indexer QK: FP4\"],[\"join\",\"$t39\",[\"$t30\",\"$t34\",\"$t35\",\"$t37\",\"$t38\"]],[\"drop\",\"$t30\",\"$t34\",\"$t35\",\"$t37\",\"$t38\"],[\"call\",\"$t40\",\"$t29\",[\"$t39\"],[]],[\"drop\",\"$t29\",\"$t39\",\"$t40\"],[\"import_from\",\"deepinfer.hugging_face\",[[\"HFCoverage\",\"HFCoverage\"],[\"cover_tied_parameters\",\"cover_tied_parameters\"],[\"log_load_phase\",\"log_load_phase\"],[\"model_params\",\"model_params\"],[\"prepare_hf_coverage\",\"prepare_hf_coverage\"]]],[\"global\",\"$t41\",\"Path\"]]]" 3 = "pc" }
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"move\",\"$t42\",\"model_path\"],[\"call\",\"$t43\",\"$t41\",[\"$t42\"],[]],[\"drop\",\"$t41\",\"$t42\"],[\"move\",\"hf_dir\",\"$t43\"],[\"drop\",\"$t43\"],[\"move\",\"$t45\",\"skip_load\"]]]" 3 = "pc" }
+            艮 pc == 3 {
+                召 _attn_truth "[\"truth\",\"$t45\"]" 4 5 = "pc"
+            }
+        }
+        # 源 511
+        艮 pc == 4 {
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"drop\",\"$t45\"],[\"move\",\"$t46\",\"HFCoverage\"],[\"call\",\"$t47\",\"$t46\",[],[]],[\"drop\",\"$t46\"],[\"move\",\"$t44\",\"$t47\"],[\"drop\",\"$t47\"]]]" 4 = "pc" }
+            艮 pc == 4 {
+                乾 "pc" 6
+            }
+        }
+        # 源 511
+        艮 pc == 5 {
+            艮 pc == 5 { 召 _attn_block "[\"block\",[[\"drop\",\"$t45\"],[\"move\",\"$t48\",\"prepare_hf_coverage\"],[\"move\",\"$t49\",\"model_cfg\"],[\"attr\",\"$t50\",\"$t49\",\"gpt\"],[\"drop\",\"$t49\"],[\"move\",\"$t51\",\"hf_dir\"],[\"call\",\"$t52\",\"$t48\",[\"$t50\"],[[\"hf_dir\",\"$t51\"]]],[\"drop\",\"$t48\",\"$t50\",\"$t51\"],[\"move\",\"$t44\",\"$t52\"],[\"drop\",\"$t52\"]]]" 5 = "pc" }
+            艮 pc == 5 {
+                乾 "pc" 6
+            }
+        }
+        # 源 511
+        艮 pc == 6 {
+            艮 pc == 6 { 召 _attn_block "[\"block\",[[\"move\",\"hf_coverage\",\"$t44\"],[\"drop\",\"$t44\"],[\"global\",\"$t53\",\"build_model_on_meta\"],[\"move\",\"$t54\",\"model_cfg\"],[\"call\",\"$t55\",\"$t53\",[\"$t54\"],[]],[\"drop\",\"$t53\",\"$t54\"],[\"move\",\"gpt\",\"$t55\"],[\"drop\",\"$t55\"],[\"move\",\"$t56\",\"skip_load\"]]]" 6 = "pc" }
+            艮 pc == 6 {
+                召 _attn_truth "[\"truth\",\"$t56\"]" 8 7 = "pc"
+            }
+        }
+        # 源 513
+        艮 pc == 7 {
+            艮 pc == 7 { 召 _attn_block "[\"block\",[[\"drop\",\"$t56\"],[\"move\",\"$t57\",\"cover_tied_parameters\"],[\"move\",\"$t58\",\"hf_coverage\"],[\"global\",\"$t59\",\"set\"],[\"move\",\"$t60\",\"model_params\"],[\"move\",\"$t61\",\"gpt\"],[\"call\",\"$t62\",\"$t60\",[\"$t61\"],[]],[\"drop\",\"$t60\",\"$t61\"],[\"call\",\"$t63\",\"$t59\",[\"$t62\"],[]],[\"drop\",\"$t59\",\"$t62\"],[\"move\",\"$t64\",\"model_cfg\"],[\"attr\",\"$t65\",\"$t64\",\"gpt\"],[\"drop\",\"$t64\"],[\"attr\",\"$t66\",\"$t65\",\"num_hidden_layers\"],[\"drop\",\"$t65\"],[\"call\",\"$t67\",\"$t57\",[\"$t58\",\"$t63\"],[[\"n_layer\",\"$t66\"]]],[\"drop\",\"$t57\",\"$t58\",\"$t63\",\"$t66\"],[\"move\",\"hf_coverage\",\"$t67\"],[\"drop\",\"$t67\"]]]" 7 = "pc" }
+            艮 pc == 7 {
+                乾 "pc" 9
+            }
+        }
+        # 源 513
+        艮 pc == 8 {
+            艮 pc == 8 { 召 _attn_block "[\"block\",[[\"drop\",\"$t56\"]]]" 8 = "pc" }
+            艮 pc == 8 {
+                乾 "pc" 9
+            }
+        }
+        # 源 513
+        艮 pc == 9 {
+            艮 pc == 9 { 召 _attn_block "[\"block\",[[\"move\",\"$t68\",\"log_load_phase\"],[\"const\",\"$t69\",\"plan_build\"],[\"move\",\"$t70\",\"started\"],[\"call\",\"$t71\",\"$t68\",[\"$t69\",\"$t70\"],[]],[\"drop\",\"$t68\",\"$t69\",\"$t70\"],[\"move\",\"started\",\"$t71\"],[\"drop\",\"$t71\"],[\"global\",\"$t73\",\"envs\"],[\"attr\",\"$t74\",\"$t73\",\"DEEPINFER_ENGRAM_FORCE_GPU_STORAGE\"],[\"drop\",\"$t73\"]]]" 9 = "pc" }
+            艮 pc == 9 {
+                召 _attn_truth "[\"truth\",\"$t74\"]" 10 11 = "pc"
+            }
+        }
+        # 源 518
+        艮 pc == 10 {
+            艮 pc == 10 { 召 _attn_block "[\"block\",[[\"drop\",\"$t74\"],[\"const\",\"$t75\",\"cuda\"],[\"move\",\"$t72\",\"$t75\"],[\"drop\",\"$t75\"]]]" 10 = "pc" }
+            艮 pc == 10 {
+                乾 "pc" 12
+            }
+        }
+        # 源 518
+        艮 pc == 11 {
+            艮 pc == 11 { 召 _attn_block "[\"block\",[[\"drop\",\"$t74\"],[\"const\",\"$t76\",\"cpu\"],[\"move\",\"$t72\",\"$t76\"],[\"drop\",\"$t76\"]]]" 11 = "pc" }
+            艮 pc == 11 {
+                乾 "pc" 12
+            }
+        }
+        # 源 518
+        艮 pc == 12 {
+            艮 pc == 12 { 召 _attn_block "[\"block\",[[\"move\",\"engram_device\",\"$t72\"],[\"drop\",\"$t72\"],[\"dict\",\"$t77\",[]],[\"move\",\"materialized_by_name\",\"$t77\"],[\"drop\",\"$t77\"],[\"move\",\"$t78\",\"gpt\"],[\"attr\",\"$t79\",\"$t78\",\"named_modules\"],[\"drop\",\"$t78\"],[\"call\",\"$t80\",\"$t79\",[],[]],[\"drop\",\"$t79\"],[\"iter\",\"$t81\",\"$t80\"],[\"drop\",\"$t80\"]]]" 12 = "pc" }
+            艮 pc == 12 {
+                乾 "pc" 13
+            }
+        }
+        # 源 520
+        艮 pc == 13 {
+            艮 pc == 13 { 召 _attn_block "[\"block\",[[\"next\",\"$t82\",\"$t83\",\"$t81\"]]]" 13 = "pc" }
+            艮 pc == 13 {
+                召 _attn_truth "[\"truth\",\"$t83\"]" 14 15 = "pc"
+            }
+        }
+        # 源 520
+        艮 pc == 14 {
+            艮 pc == 14 { 召 _attn_block "[\"block\",[[\"drop\",\"$t83\"],[\"unpack\",\"$t84\",\"$t82\",2],[\"drop\",\"$t82\"],[\"const\",\"$t85\",0],[\"item\",\"$t86\",\"$t84\",\"$t85\"],[\"drop\",\"$t85\"],[\"move\",\"nm\",\"$t86\"],[\"drop\",\"$t86\"],[\"const\",\"$t87\",1],[\"item\",\"$t88\",\"$t84\",\"$t87\"],[\"drop\",\"$t84\",\"$t87\"],[\"move\",\"m\",\"$t88\"],[\"drop\",\"$t88\"],[\"move\",\"$t89\",\"m\"],[\"attr\",\"$t90\",\"$t89\",\"named_parameters\"],[\"drop\",\"$t89\"],[\"const\",\"$t91\",false],[\"call\",\"$t92\",\"$t90\",[],[[\"recurse\",\"$t91\"]]],[\"drop\",\"$t90\",\"$t91\"],[\"iter\",\"$t93\",\"$t92\"],[\"drop\",\"$t92\"]]]" 14 = "pc" }
+            艮 pc == 14 {
+                乾 "pc" 16
+            }
+        }
+        # 源 520
+        艮 pc == 15 {
+            艮 pc == 15 { 召 _attn_block "[\"block\",[[\"drop\",\"$t81\",\"$t82\",\"$t83\"],[\"delete\",\"m\"],[\"delete\",\"materialized_p\"],[\"delete\",\"materialized_by_name\"],[\"move\",\"$t249\",\"log_load_phase\"],[\"const\",\"$t250\",\"materialize\"],[\"move\",\"$t251\",\"started\"],[\"call\",\"$t252\",\"$t249\",[\"$t250\",\"$t251\"],[]],[\"drop\",\"$t249\",\"$t250\",\"$t251\"],[\"move\",\"started\",\"$t252\"],[\"drop\",\"$t252\"],[\"move\",\"$t253\",\"model_cfg\"],[\"attr\",\"$t254\",\"$t253\",\"gpt\"],[\"drop\",\"$t253\"],[\"attr\",\"$t255\",\"$t254\",\"engram\"],[\"drop\",\"$t254\"]]]" 15 = "pc" }
+            艮 pc == 15 {
+                召 _attn_truth "[\"truth\",\"$t255\"]" 47 48 = "pc"
+            }
+        }
+        # 源 521
+        艮 pc == 16 {
+            艮 pc == 16 { 召 _attn_block "[\"block\",[[\"next\",\"$t94\",\"$t95\",\"$t93\"]]]" 16 = "pc" }
+            艮 pc == 16 {
+                召 _attn_truth "[\"truth\",\"$t95\"]" 17 18 = "pc"
+            }
+        }
+        # 源 521
+        艮 pc == 17 {
+            艮 pc == 17 { 召 _attn_block "[\"block\",[[\"drop\",\"$t95\"],[\"unpack\",\"$t96\",\"$t94\",2],[\"drop\",\"$t94\"],[\"const\",\"$t97\",0],[\"item\",\"$t98\",\"$t96\",\"$t97\"],[\"drop\",\"$t97\"],[\"move\",\"pn\",\"$t98\"],[\"drop\",\"$t98\"],[\"const\",\"$t99\",1],[\"item\",\"$t100\",\"$t96\",\"$t99\"],[\"drop\",\"$t96\",\"$t99\"],[\"move\",\"p\",\"$t100\"],[\"drop\",\"$t100\"],[\"global\",\"$t102\",\"getattr\"],[\"move\",\"$t103\",\"p\"],[\"const\",\"$t104\",\"is_engram\"],[\"const\",\"$t105\",false],[\"call\",\"$t106\",\"$t102\",[\"$t103\",\"$t104\",\"$t105\"],[]],[\"drop\",\"$t102\",\"$t103\",\"$t104\",\"$t105\"]]]" 17 = "pc" }
+            艮 pc == 17 {
+                召 _attn_truth "[\"truth\",\"$t106\"]" 19 20 = "pc"
+            }
+        }
+        # 源 521
+        艮 pc == 18 {
+            艮 pc == 18 { 召 _attn_block "[\"block\",[[\"drop\",\"$t93\",\"$t94\",\"$t95\"]]]" 18 = "pc" }
+            艮 pc == 18 {
+                乾 "pc" 13
+            }
+        }
+        # 源 522
+        艮 pc == 19 {
+            艮 pc == 19 { 召 _attn_block "[\"block\",[[\"drop\",\"$t106\"],[\"move\",\"$t107\",\"engram_device\"],[\"move\",\"$t101\",\"$t107\"],[\"drop\",\"$t107\"]]]" 19 = "pc" }
+            艮 pc == 19 {
+                乾 "pc" 21
+            }
+        }
+        # 源 522
+        艮 pc == 20 {
+            艮 pc == 20 { 召 _attn_block "[\"block\",[[\"drop\",\"$t106\"],[\"const\",\"$t108\",\"cuda\"],[\"move\",\"$t101\",\"$t108\"],[\"drop\",\"$t108\"]]]" 20 = "pc" }
+            艮 pc == 20 {
+                乾 "pc" 21
+            }
+        }
+        # 源 522
+        艮 pc == 21 {
+            艮 pc == 21 { 召 _attn_block "[\"block\",[[\"move\",\"device\",\"$t101\"],[\"drop\",\"$t101\"],[\"const\",\"$t111\",\"experts.linear1\"],[\"move\",\"$t112\",\"nm\"],[\"cmp\",\"$t113\",\"In\",\"$t111\",\"$t112\"],[\"drop\",\"$t111\",\"$t112\"],[\"move\",\"$t110\",\"$t113\"],[\"drop\",\"$t113\"]]]" 21 = "pc" }
+            艮 pc == 21 {
+                召 _attn_truth "[\"truth\",\"$t110\"]" 23 24 = "pc"
+            }
+        }
+        # 源 523
+        艮 pc == 22 {
+            艮 pc == 22 { 召 _attn_block "[\"block\",[[\"move\",\"packed_fp4\",\"$t109\"],[\"drop\",\"$t109\"],[\"move\",\"$t120\",\"hf_coverage\"],[\"attr\",\"$t121\",\"$t120\",\"aliases\"],[\"drop\",\"$t120\"],[\"attr\",\"$t122\",\"$t121\",\"get\"],[\"drop\",\"$t121\"],[\"move\",\"$t123\",\"nm\"],[\"format\",\"$t124\",\"$t123\",-1],[\"drop\",\"$t123\"],[\"const\",\"$t125\",\".\"],[\"move\",\"$t126\",\"pn\"],[\"format\",\"$t127\",\"$t126\",-1],[\"drop\",\"$t126\"],[\"join\",\"$t128\",[\"$t124\",\"$t125\",\"$t127\"]],[\"drop\",\"$t124\",\"$t125\",\"$t127\"],[\"call\",\"$t129\",\"$t122\",[\"$t128\"],[]],[\"drop\",\"$t122\",\"$t128\"],[\"move\",\"alias_source\",\"$t129\"],[\"drop\",\"$t129\"],[\"move\",\"$t130\",\"alias_source\"],[\"const\",\"$t131\",null],[\"cmp\",\"$t132\",\"IsNot\",\"$t130\",\"$t131\"],[\"drop\",\"$t130\",\"$t131\"]]]" 22 = "pc" }
+            艮 pc == 22 {
+                召 _attn_truth "[\"truth\",\"$t132\"]" 26 27 = "pc"
+            }
+        }
+        # 源 523
+        艮 pc == 23 {
+            艮 pc == 23 { 召 _attn_block "[\"block\",[[\"move\",\"$t109\",\"$t110\"],[\"drop\",\"$t110\"]]]" 23 = "pc" }
+            艮 pc == 23 {
+                召 _attn_truth "[\"truth\",\"$t109\"]" 25 22 = "pc"
+            }
+        }
+        # 源 523
+        艮 pc == 24 {
+            艮 pc == 24 { 召 _attn_block "[\"block\",[[\"drop\",\"$t110\"],[\"const\",\"$t114\",\"experts.linear2\"],[\"move\",\"$t115\",\"nm\"],[\"cmp\",\"$t116\",\"In\",\"$t114\",\"$t115\"],[\"drop\",\"$t114\",\"$t115\"],[\"move\",\"$t110\",\"$t116\"],[\"drop\",\"$t116\"]]]" 24 = "pc" }
+            艮 pc == 24 {
+                乾 "pc" 23
+            }
+        }
+        # 源 523
+        艮 pc == 25 {
+            艮 pc == 25 { 召 _attn_block "[\"block\",[[\"drop\",\"$t109\"],[\"move\",\"$t117\",\"model_cfg\"],[\"attr\",\"$t118\",\"$t117\",\"gpt\"],[\"drop\",\"$t117\"],[\"attr\",\"$t119\",\"$t118\",\"mxfp4\"],[\"drop\",\"$t118\"],[\"move\",\"$t109\",\"$t119\"],[\"drop\",\"$t119\"]]]" 25 = "pc" }
+            艮 pc == 25 {
+                乾 "pc" 22
+            }
+        }
+        # 源 525
+        艮 pc == 26 {
+            艮 pc == 26 { 召 _attn_block "[\"block\",[[\"drop\",\"$t132\"],[\"move\",\"$t133\",\"materialized_by_name\"],[\"move\",\"$t134\",\"alias_source\"],[\"item\",\"$t135\",\"$t133\",\"$t134\"],[\"drop\",\"$t133\",\"$t134\"],[\"move\",\"source\",\"$t135\"],[\"drop\",\"$t135\"]]]" 26 = "pc" }
+            艮 pc == 26 {
+                艮 debug == 1 { 乾 "pc" 31 } 不然 { 乾 "pc" 29 }
+            }
+        }
+        # 源 525
+        艮 pc == 27 {
+            艮 pc == 27 { 召 _attn_block "[\"block\",[[\"drop\",\"$t132\"],[\"move\",\"$t163\",\"skip_load\"]]]" 27 = "pc" }
+            艮 pc == 27 {
+                召 _attn_truth "[\"truth\",\"$t163\"]" 34 33 = "pc"
+            }
+        }
+        # 源 525
+        艮 pc == 28 {
+            艮 pc == 28 { 召 _attn_block "[\"block\",[[\"global\",\"$t209\",\"set\"],[\"move\",\"$t210\",\"p\"],[\"attr\",\"$t211\",\"$t210\",\"__dict__\"],[\"drop\",\"$t210\"],[\"attr\",\"$t212\",\"$t211\",\"keys\"],[\"drop\",\"$t211\"],[\"call\",\"$t213\",\"$t212\",[],[]],[\"drop\",\"$t212\"],[\"call\",\"$t214\",\"$t209\",[\"$t213\"],[]],[\"drop\",\"$t209\",\"$t213\"],[\"global\",\"$t215\",\"set\"],[\"move\",\"$t216\",\"materialized_p\"],[\"attr\",\"$t217\",\"$t216\",\"__dict__\"],[\"drop\",\"$t216\"],[\"attr\",\"$t218\",\"$t217\",\"keys\"],[\"drop\",\"$t217\"],[\"call\",\"$t219\",\"$t218\",[],[]],[\"drop\",\"$t218\"],[\"call\",\"$t220\",\"$t215\",[\"$t219\"],[]],[\"drop\",\"$t215\",\"$t219\"]]]" 28 = "pc" }
+            艮 pc == 28 {
+                召 _attn_numeric "[\"numeric\",\"Sub\",\"$t221\",\"$t214\",\"$t220\"]" "Sub" "$t221" 42 = "pc"
+            }
+        }
+        # 源 527
+        艮 pc == 29 {
+            艮 pc == 29 { 召 _attn_block "[\"block\",[[\"drop\",\"$t145\"],[\"global\",\"$t156\",\"torch\"],[\"attr\",\"$t157\",\"$t156\",\"nn\"],[\"drop\",\"$t156\"],[\"attr\",\"$t158\",\"$t157\",\"Parameter\"],[\"drop\",\"$t157\"],[\"move\",\"$t159\",\"source\"],[\"attr\",\"$t160\",\"$t159\",\"data\"],[\"drop\",\"$t159\"],[\"const\",\"$t161\",false],[\"call\",\"$t162\",\"$t158\",[\"$t160\"],[[\"requires_grad\",\"$t161\"]]],[\"drop\",\"$t158\",\"$t160\",\"$t161\"],[\"move\",\"materialized_p\",\"$t162\"],[\"drop\",\"$t162\"]]]" 29 = "pc" }
+            艮 pc == 29 {
+                乾 "pc" 28
+            }
+        }
+        # 源 527
+        艮 pc == 30 {
+            艮 pc == 30 { 召 _attn_block "[\"block\",[[\"drop\",\"$t140\",\"$t145\"],[\"const\",\"$t146\",\"Incompatible HF tie: \"],[\"move\",\"$t147\",\"nm\"],[\"format\",\"$t148\",\"$t147\",-1],[\"drop\",\"$t147\"],[\"const\",\"$t149\",\".\"],[\"move\",\"$t150\",\"pn\"],[\"format\",\"$t151\",\"$t150\",-1],[\"drop\",\"$t150\"],[\"const\",\"$t152\",\" -> \"],[\"move\",\"$t153\",\"alias_source\"],[\"format\",\"$t154\",\"$t153\",-1],[\"drop\",\"$t153\"],[\"join\",\"$t155\",[\"$t146\",\"$t148\",\"$t149\",\"$t151\",\"$t152\",\"$t154\"]],[\"drop\",\"$t146\",\"$t148\",\"$t149\",\"$t151\",\"$t152\",\"$t154\"],[\"assertion\",\"$t155\"],[\"drop\",\"$t155\"]]]" 30 = "pc" }
+            艮 pc == 30 {
+                乾 "pc" 29
+            }
+        }
+        # 源 527
+        艮 pc == 31 {
+            艮 pc == 31 { 召 _attn_block "[\"block\",[[\"move\",\"$t136\",\"p\"],[\"attr\",\"$t137\",\"$t136\",\"shape\"],[\"drop\",\"$t136\"],[\"move\",\"$t138\",\"source\"],[\"attr\",\"$t139\",\"$t138\",\"shape\"],[\"drop\",\"$t138\"],[\"cmp\",\"$t140\",\"Eq\",\"$t137\",\"$t139\"],[\"drop\",\"$t137\",\"$t139\"]]]" 31 = "pc" }
+            艮 pc == 31 {
+                召 _attn_truth "[\"truth\",\"$t140\"]" 32 30 = "pc"
+            }
+        }
+        # 源 527
+        艮 pc == 32 {
+            艮 pc == 32 { 召 _attn_block "[\"block\",[[\"drop\",\"$t140\"],[\"move\",\"$t141\",\"p\"],[\"attr\",\"$t142\",\"$t141\",\"dtype\"],[\"drop\",\"$t141\"],[\"move\",\"$t143\",\"source\"],[\"attr\",\"$t144\",\"$t143\",\"dtype\"],[\"drop\",\"$t143\"],[\"cmp\",\"$t145\",\"Eq\",\"$t142\",\"$t144\"],[\"drop\",\"$t142\",\"$t144\"]]]" 32 = "pc" }
+            艮 pc == 32 {
+                召 _attn_truth "[\"truth\",\"$t145\"]" 29 30 = "pc"
+            }
+        }
+        # 源 531
+        艮 pc == 33 {
+            艮 pc == 33 { 召 _attn_block "[\"block\",[[\"drop\",\"$t163\"],[\"global\",\"$t164\",\"materialize_hf_parameter\"],[\"move\",\"$t165\",\"p\"],[\"move\",\"$t166\",\"device\"],[\"move\",\"$t167\",\"packed_fp4\"],[\"call\",\"$t168\",\"$t164\",[\"$t165\"],[[\"device\",\"$t166\"],[\"packed_fp4\",\"$t167\"]]],[\"drop\",\"$t164\",\"$t165\",\"$t166\",\"$t167\"],[\"move\",\"materialized_p\",\"$t168\"],[\"drop\",\"$t168\"]]]" 33 = "pc" }
+            艮 pc == 33 {
+                乾 "pc" 35
+            }
+        }
+        # 源 531
+        艮 pc == 34 {
+            艮 pc == 34 { 召 _attn_block "[\"block\",[[\"drop\",\"$t163\"],[\"global\",\"$t169\",\"torch\"],[\"attr\",\"$t170\",\"$t169\",\"nn\"],[\"drop\",\"$t169\"],[\"attr\",\"$t171\",\"$t170\",\"Parameter\"],[\"drop\",\"$t170\"],[\"global\",\"$t172\",\"torch\"],[\"attr\",\"$t173\",\"$t172\",\"zeros\"],[\"drop\",\"$t172\"],[\"move\",\"$t174\",\"p\"],[\"attr\",\"$t175\",\"$t174\",\"shape\"],[\"drop\",\"$t174\"],[\"move\",\"$t176\",\"p\"],[\"attr\",\"$t177\",\"$t176\",\"dtype\"],[\"drop\",\"$t176\"],[\"move\",\"$t178\",\"device\"],[\"call\",\"$t179\",\"$t173\",[\"$t175\"],[[\"dtype\",\"$t177\"],[\"device\",\"$t178\"]]],[\"drop\",\"$t173\",\"$t175\",\"$t177\",\"$t178\"],[\"const\",\"$t180\",false],[\"call\",\"$t181\",\"$t171\",[\"$t179\"],[[\"requires_grad\",\"$t180\"]]],[\"drop\",\"$t171\",\"$t179\",\"$t180\"],[\"move\",\"materialized_p\",\"$t181\"],[\"drop\",\"$t181\"],[\"global\",\"$t182\",\"hasattr\"]]]" 34 = "pc" }
+            艮 pc == 34 { 召 _attn_block "[\"block\",[[\"move\",\"$t183\",\"p\"],[\"const\",\"$t184\",\"sf\"],[\"call\",\"$t185\",\"$t182\",[\"$t183\",\"$t184\"],[]],[\"drop\",\"$t182\",\"$t183\",\"$t184\"]]]" 34 = "pc" }
+            艮 pc == 34 {
+                召 _attn_truth "[\"truth\",\"$t185\"]" 36 37 = "pc"
+            }
+        }
+        # 源 531
+        艮 pc == 35 {
+            艮 pc == 35 {
+                乾 "pc" 28
+            }
+        }
+        # 源 535
+        艮 pc == 36 {
+            艮 pc == 36 { 召 _attn_block "[\"block\",[[\"drop\",\"$t185\"],[\"global\",\"$t186\",\"torch\"],[\"attr\",\"$t187\",\"$t186\",\"ones\"],[\"drop\",\"$t186\"],[\"move\",\"$t188\",\"p\"],[\"attr\",\"$t189\",\"$t188\",\"sf\"],[\"drop\",\"$t188\"],[\"attr\",\"$t190\",\"$t189\",\"shape\"],[\"drop\",\"$t189\"],[\"const\",\"$t191\",\"cuda\"],[\"global\",\"$t192\",\"torch\"],[\"attr\",\"$t193\",\"$t192\",\"float32\"],[\"drop\",\"$t192\"],[\"call_star\",\"$t194\",\"$t187\",\"$t190\",[[\"device\",\"$t191\"],[\"dtype\",\"$t193\"]]],[\"drop\",\"$t187\",\"$t190\",\"$t191\",\"$t193\"],[\"move\",\"$t195\",\"materialized_p\"],[\"setattr\",\"$t195\",\"sf\",\"$t194\"],[\"drop\",\"$t194\",\"$t195\"]]]" 36 = "pc" }
+            艮 pc == 36 {
+                乾 "pc" 38
+            }
+        }
+        # 源 535
+        艮 pc == 37 {
+            艮 pc == 37 { 召 _attn_block "[\"block\",[[\"drop\",\"$t185\"]]]" 37 = "pc" }
+            艮 pc == 37 {
+                乾 "pc" 38
+            }
+        }
+        # 源 535
+        艮 pc == 38 {
+            艮 pc == 38 { 召 _attn_block "[\"block\",[[\"global\",\"$t196\",\"init_dummy_weight\"],[\"move\",\"$t197\",\"materialized_p\"],[\"move\",\"$t198\",\"model_cfg\"],[\"attr\",\"$t199\",\"$t198\",\"gpt\"],[\"drop\",\"$t198\"],[\"attr\",\"$t200\",\"$t199\",\"mxfp4\"],[\"drop\",\"$t199\"],[\"call\",\"$t201\",\"$t196\",[\"$t197\",\"$t200\"],[]],[\"drop\",\"$t196\",\"$t197\",\"$t200\",\"$t201\"],[\"move\",\"$t202\",\"packed_fp4\"]]]" 38 = "pc" }
+            艮 pc == 38 {
+                召 _attn_truth "[\"truth\",\"$t202\"]" 39 40 = "pc"
+            }
+        }
+        # 源 538
+        艮 pc == 39 {
+            艮 pc == 39 { 召 _attn_block "[\"block\",[[\"drop\",\"$t202\"],[\"global\",\"$t203\",\"process_moe_weight\"],[\"move\",\"$t204\",\"materialized_p\"],[\"move\",\"$t205\",\"p\"],[\"attr\",\"$t206\",\"$t205\",\"n_experts\"],[\"drop\",\"$t205\"],[\"const\",\"$t207\",true],[\"call\",\"$t208\",\"$t203\",[\"$t204\"],[[\"n_experts\",\"$t206\"],[\"use_fp4\",\"$t207\"]]],[\"drop\",\"$t203\",\"$t204\",\"$t206\",\"$t207\"],[\"move\",\"materialized_p\",\"$t208\"],[\"drop\",\"$t208\"]]]" 39 = "pc" }
+            艮 pc == 39 {
+                乾 "pc" 41
+            }
+        }
+        # 源 538
+        艮 pc == 40 {
+            艮 pc == 40 { 召 _attn_block "[\"block\",[[\"drop\",\"$t202\"]]]" 40 = "pc" }
+            艮 pc == 40 {
+                乾 "pc" 41
+            }
+        }
+        # 源 538
+        艮 pc == 41 {
+            艮 pc == 41 {
+                乾 "pc" 35
+            }
+        }
+        # 源 540
+        艮 pc == 42 {
+            艮 pc == 42 { 召 _attn_block "[\"block\",[[\"drop\",\"$t214\",\"$t220\"],[\"const\",\"$t222\",\"sf\"],[\"set\",\"$t223\",[\"$t222\"]],[\"drop\",\"$t222\"]]]" 42 = "pc" }
+            艮 pc == 42 {
+                召 _attn_numeric "[\"numeric\",\"Sub\",\"$t224\",\"$t221\",\"$t223\"]" "Sub" "$t224" 43 = "pc"
+            }
+        }
+        # 源 540
+        艮 pc == 43 {
+            艮 pc == 43 { 召 _attn_block "[\"block\",[[\"drop\",\"$t221\",\"$t223\"],[\"iter\",\"$t225\",\"$t224\"],[\"drop\",\"$t224\"]]]" 43 = "pc" }
+            艮 pc == 43 {
+                乾 "pc" 44
+            }
+        }
+        # 源 540
+        艮 pc == 44 {
+            艮 pc == 44 { 召 _attn_block "[\"block\",[[\"next\",\"$t226\",\"$t227\",\"$t225\"]]]" 44 = "pc" }
+            艮 pc == 44 {
+                召 _attn_truth "[\"truth\",\"$t227\"]" 45 46 = "pc"
+            }
+        }
+        # 源 540
+        艮 pc == 45 {
+            艮 pc == 45 { 召 _attn_block "[\"block\",[[\"drop\",\"$t227\"],[\"move\",\"k\",\"$t226\"],[\"drop\",\"$t226\"],[\"global\",\"$t228\",\"setattr\"],[\"move\",\"$t229\",\"materialized_p\"],[\"move\",\"$t230\",\"k\"],[\"global\",\"$t231\",\"getattr\"],[\"move\",\"$t232\",\"p\"],[\"move\",\"$t233\",\"k\"],[\"call\",\"$t234\",\"$t231\",[\"$t232\",\"$t233\"],[]],[\"drop\",\"$t231\",\"$t232\",\"$t233\"],[\"call\",\"$t235\",\"$t228\",[\"$t229\",\"$t230\",\"$t234\"],[]],[\"drop\",\"$t228\",\"$t229\",\"$t230\",\"$t234\",\"$t235\"]]]" 45 = "pc" }
+            艮 pc == 45 {
+                乾 "pc" 44
+            }
+        }
+        # 源 540
+        艮 pc == 46 {
+            艮 pc == 46 { 召 _attn_block "[\"block\",[[\"drop\",\"$t225\",\"$t226\",\"$t227\"],[\"global\",\"$t236\",\"setattr\"],[\"move\",\"$t237\",\"m\"],[\"move\",\"$t238\",\"pn\"],[\"move\",\"$t239\",\"materialized_p\"],[\"call\",\"$t240\",\"$t236\",[\"$t237\",\"$t238\",\"$t239\"],[]],[\"drop\",\"$t236\",\"$t237\",\"$t238\",\"$t239\",\"$t240\"],[\"move\",\"$t241\",\"materialized_p\"],[\"move\",\"$t242\",\"materialized_by_name\"],[\"move\",\"$t243\",\"nm\"],[\"format\",\"$t244\",\"$t243\",-1],[\"drop\",\"$t243\"],[\"const\",\"$t245\",\".\"],[\"move\",\"$t246\",\"pn\"],[\"format\",\"$t247\",\"$t246\",-1],[\"drop\",\"$t246\"],[\"join\",\"$t248\",[\"$t244\",\"$t245\",\"$t247\"]],[\"drop\",\"$t244\",\"$t245\",\"$t247\"],[\"setitem\",\"$t242\",\"$t248\",\"$t241\"],[\"drop\",\"$t241\",\"$t242\",\"$t248\"]]]" 46 = "pc" }
+            艮 pc == 46 {
+                乾 "pc" 16
+            }
+        }
+        # 源 547
+        艮 pc == 47 {
+            艮 pc == 47 { 召 _attn_block "[\"block\",[[\"drop\",\"$t255\"],[\"global\",\"$t256\",\"EngramRuntime\"],[\"attr\",\"$t257\",\"$t256\",\"preallocate\"],[\"drop\",\"$t256\"],[\"move\",\"$t258\",\"model_cfg\"],[\"attr\",\"$t259\",\"$t258\",\"gpt\"],[\"drop\",\"$t258\"],[\"attr\",\"$t260\",\"$t259\",\"engram\"],[\"drop\",\"$t259\"],[\"attr\",\"$t261\",\"$t260\",\"engram_layer_ids\"],[\"drop\",\"$t260\"],[\"iter\",\"$t262\",\"$t261\"],[\"drop\",\"$t261\"],[\"list\",\"$t263\",[]]]]" 47 = "pc" }
+            艮 pc == 47 {
+                乾 "pc" 50
+            }
+        }
+        # 源 547
+        艮 pc == 48 {
+            艮 pc == 48 { 召 _attn_block "[\"block\",[[\"drop\",\"$t255\"]]]" 48 = "pc" }
+            艮 pc == 48 {
+                乾 "pc" 49
+            }
+        }
+        # 源 547
+        艮 pc == 49 {
+            艮 pc == 49 { 召 _attn_block "[\"block\",[[\"move\",\"$t280\",\"log_load_phase\"],[\"const\",\"$t281\",\"engram_preallocate\"],[\"move\",\"$t282\",\"started\"],[\"call\",\"$t283\",\"$t280\",[\"$t281\",\"$t282\"],[]],[\"drop\",\"$t280\",\"$t281\",\"$t282\"],[\"move\",\"started\",\"$t283\"],[\"drop\",\"$t283\"],[\"move\",\"$t284\",\"skip_load\"]]]" 49 = "pc" }
+            艮 pc == 49 {
+                召 _attn_truth "[\"truth\",\"$t284\"]" 55 54 = "pc"
+            }
+        }
+        # 源 548
+        艮 pc == 50 {
+            艮 pc == 50 { 召 _attn_block "[\"block\",[[\"next\",\"$t264\",\"$t265\",\"$t262\"]]]" 50 = "pc" }
+            艮 pc == 50 {
+                召 _attn_truth "[\"truth\",\"$t265\"]" 51 52 = "pc"
+            }
+        }
+        # 源 548
+        艮 pc == 51 {
+            艮 pc == 51 { 召 _attn_block "[\"block\",[[\"drop\",\"$t265\"],[\"move\",\"$t266\",\"$t264\"],[\"drop\",\"$t264\"],[\"attr\",\"$t267\",\"$t263\",\"append\"],[\"move\",\"$t268\",\"gpt\"],[\"attr\",\"$t269\",\"$t268\",\"module\"],[\"drop\",\"$t268\"],[\"attr\",\"$t270\",\"$t269\",\"module\"],[\"drop\",\"$t269\"],[\"move\",\"$t271\",\"$t266\"],[\"drop\",\"$t266\"],[\"const\",\"$t272\",1]]]" 51 = "pc" }
+            艮 pc == 51 {
+                召 _attn_numeric "[\"numeric\",\"Add\",\"$t273\",\"$t271\",\"$t272\"]" "Add" "$t273" 53 = "pc"
+            }
+        }
+        # 源 548
+        艮 pc == 52 {
+            艮 pc == 52 { 召 _attn_block "[\"block\",[[\"drop\",\"$t262\",\"$t264\",\"$t265\"],[\"move\",\"$t277\",\"model_cfg\"],[\"attr\",\"$t278\",\"$t277\",\"gpt\"],[\"drop\",\"$t277\"],[\"call\",\"$t279\",\"$t257\",[\"$t263\",\"$t278\"],[]],[\"drop\",\"$t257\",\"$t263\",\"$t278\",\"$t279\"]]]" 52 = "pc" }
+            艮 pc == 52 {
+                乾 "pc" 49
+            }
+        }
+        # 源 548
+        艮 pc == 53 {
+            艮 pc == 53 { 召 _attn_block "[\"block\",[[\"drop\",\"$t271\",\"$t272\"],[\"item\",\"$t274\",\"$t270\",\"$t273\"],[\"drop\",\"$t270\",\"$t273\"],[\"attr\",\"$t275\",\"$t274\",\"engram_embedding\"],[\"drop\",\"$t274\"],[\"call\",\"$t276\",\"$t267\",[\"$t275\"],[]],[\"drop\",\"$t267\",\"$t275\",\"$t276\"]]]" 53 = "pc" }
+            艮 pc == 53 {
+                乾 "pc" 50
+            }
+        }
+        # 源 554
+        艮 pc == 54 {
+            艮 pc == 54 { 召 _attn_block "[\"block\",[[\"drop\",\"$t284\"],[\"global\",\"$t285\",\"load_hf_checkpoint\"],[\"move\",\"$t286\",\"gpt\"],[\"move\",\"$t287\",\"hf_dir\"],[\"move\",\"$t288\",\"hf_coverage\"],[\"call\",\"$t289\",\"$t285\",[\"$t286\"],[[\"hf_dir\",\"$t287\"],[\"hf_coverage\",\"$t288\"]]],[\"drop\",\"$t285\",\"$t286\",\"$t287\",\"$t288\",\"$t289\"]]]" 54 = "pc" }
+            艮 pc == 54 {
+                乾 "pc" 56
+            }
+        }
+        # 源 554
+        艮 pc == 55 {
+            艮 pc == 55 { 召 _attn_block "[\"block\",[[\"drop\",\"$t284\"]]]" 55 = "pc" }
+            艮 pc == 55 {
+                乾 "pc" 56
+            }
+        }
+        # 源 554
+        艮 pc == 56 {
+            艮 pc == 56 { 召 _attn_block "[\"block\",[[\"move\",\"$t290\",\"log_load_phase\"],[\"const\",\"$t291\",\"checkpoint\"],[\"move\",\"$t292\",\"started\"],[\"call\",\"$t293\",\"$t290\",[\"$t291\",\"$t292\"],[]],[\"drop\",\"$t290\",\"$t291\",\"$t292\"],[\"move\",\"started\",\"$t293\"],[\"drop\",\"$t293\"],[\"global\",\"$t294\",\"torch\"],[\"attr\",\"$t295\",\"$t294\",\"cuda\"],[\"drop\",\"$t294\"],[\"attr\",\"$t296\",\"$t295\",\"memory_allocated\"],[\"drop\",\"$t295\"],[\"call\",\"$t297\",\"$t296\",[],[]],[\"drop\",\"$t296\"],[\"move\",\"allocated_before\",\"$t297\"],[\"drop\",\"$t297\"],[\"move\",\"$t298\",\"cls\"],[\"attr\",\"$t299\",\"$t298\",\"from_model_cfg\"],[\"drop\",\"$t298\"],[\"move\",\"$t300\",\"gpt\"],[\"move\",\"$t301\",\"model_cfg\"],[\"call\",\"$t302\",\"$t299\",[\"$t300\",\"$t301\"],[]],[\"drop\",\"$t299\",\"$t300\",\"$t301\"],[\"move\",\"model\",\"$t302\"]]]" 56 = "pc" }
+            艮 pc == 56 { 召 _attn_block "[\"block\",[[\"drop\",\"$t302\"],[\"delete\",\"gpt\"],[\"move\",\"$t303\",\"log_load_phase\"],[\"const\",\"$t304\",\"runtime_adapt\"],[\"move\",\"$t305\",\"started\"],[\"call\",\"$t306\",\"$t303\",[\"$t304\",\"$t305\"],[]],[\"drop\",\"$t303\",\"$t304\",\"$t305\",\"$t306\"],[\"move\",\"$t307\",\"log_load_phase\"],[\"const\",\"$t308\",\"total\"],[\"move\",\"$t309\",\"load_started\"],[\"call\",\"$t310\",\"$t307\",[\"$t308\",\"$t309\"],[]],[\"drop\",\"$t307\",\"$t308\",\"$t309\",\"$t310\"],[\"global\",\"$t311\",\"torch\"],[\"attr\",\"$t312\",\"$t311\",\"cuda\"],[\"drop\",\"$t311\"],[\"attr\",\"$t313\",\"$t312\",\"memory_allocated\"],[\"drop\",\"$t312\"],[\"call\",\"$t314\",\"$t313\",[],[]],[\"drop\",\"$t313\"],[\"move\",\"allocated_after\",\"$t314\"],[\"drop\",\"$t314\"],[\"global\",\"$t315\",\"logger\"],[\"attr\",\"$t316\",\"$t315\",\"info\"],[\"drop\",\"$t315\"]]]" 56 = "pc" }
+            艮 pc == 56 { 召 _attn_block "[\"block\",[[\"const\",\"$t317\",\"Memory allocated: builder=\"],[\"move\",\"$t318\",\"allocated_before\"],[\"const\",\"$t319\",2],[\"const\",\"$t320\",30],[\"bin\",\"$t321\",\"Pow\",\"$t319\",\"$t320\"],[\"drop\",\"$t319\",\"$t320\"]]]" 56 = "pc" }
+            艮 pc == 56 {
+                召 _attn_numeric "[\"numeric\",\"Div\",\"$t322\",\"$t318\",\"$t321\"]" "Div" "$t322" 57 = "pc"
+            }
+        }
+        # 源 564
+        艮 pc == 57 {
+            艮 pc == 57 { 召 _attn_block "[\"block\",[[\"drop\",\"$t318\",\"$t321\"],[\"const\",\"$t323\",\".3f\"],[\"join\",\"$t324\",[\"$t323\"]],[\"drop\",\"$t323\"],[\"format\",\"$t325\",\"$t322\",-1,\"$t324\"],[\"drop\",\"$t322\",\"$t324\"],[\"const\",\"$t326\",\" GiB, deepinfer=\"],[\"move\",\"$t327\",\"allocated_after\"],[\"const\",\"$t328\",2],[\"const\",\"$t329\",30],[\"bin\",\"$t330\",\"Pow\",\"$t328\",\"$t329\"],[\"drop\",\"$t328\",\"$t329\"]]]" 57 = "pc" }
+            艮 pc == 57 {
+                召 _attn_numeric "[\"numeric\",\"Div\",\"$t331\",\"$t327\",\"$t330\"]" "Div" "$t331" 58 = "pc"
+            }
+        }
+        # 源 564
+        艮 pc == 58 {
+            艮 pc == 58 { 召 _attn_block "[\"block\",[[\"drop\",\"$t327\",\"$t330\"],[\"const\",\"$t332\",\".3f\"],[\"join\",\"$t333\",[\"$t332\"]],[\"drop\",\"$t332\"],[\"format\",\"$t334\",\"$t331\",-1,\"$t333\"],[\"drop\",\"$t331\",\"$t333\"],[\"const\",\"$t335\",\" GiB.\"],[\"join\",\"$t336\",[\"$t317\",\"$t325\",\"$t326\",\"$t334\",\"$t335\"]],[\"drop\",\"$t317\",\"$t325\",\"$t326\",\"$t334\",\"$t335\"],[\"call\",\"$t337\",\"$t316\",[\"$t336\"],[]],[\"drop\",\"$t316\",\"$t336\",\"$t337\"],[\"move\",\"$t338\",\"model\"]]]" 58 = "pc" }
+            艮 pc == 58 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t338\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM.from_model_cfg · deepseek.py 569–570
+益 "DeepseekForCausalLM__from_model_cfg" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 569
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t0\",\"cls\"],[\"move\",\"$t1\",\"gpt\"],[\"move\",\"$t2\",\"model_cfg\"],[\"attr\",\"$t3\",\"$t2\",\"gpt\"],[\"drop\",\"$t2\"],[\"call\",\"$t4\",\"$t0\",[\"$t1\",\"$t3\"],[]],[\"drop\",\"$t0\",\"$t1\",\"$t3\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t4\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekModel._init_yoco._genexpr_137_26 · deepseek.py 137–137
+益 "DeepseekModel___init_yoco___genexpr_137_26" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 137
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t0\",\"layer_id\"],[\"move\",\"$t1\",\"cfg\"],[\"attr\",\"$t2\",\"$t1\",\"n_prefill_layer\"],[\"drop\",\"$t1\"],[\"cmp\",\"$t3\",\"Lt\",\"$t0\",\"$t2\"],[\"drop\",\"$t0\",\"$t2\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t3\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM._init_eplb._genexpr_362_21 · deepseek.py 362–362
+益 "DeepseekForCausalLM___init_eplb___genexpr_362_21" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 362
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"global\",\"$t0\",\"tuple\"],[\"move\",\"$t1\",\"weight\"],[\"attr\",\"$t2\",\"$t1\",\"shape\"],[\"drop\",\"$t1\"],[\"call\",\"$t3\",\"$t0\",[\"$t2\"],[]],[\"drop\",\"$t0\",\"$t2\"],[\"move\",\"$t4\",\"weight\"],[\"attr\",\"$t5\",\"$t4\",\"dtype\"],[\"drop\",\"$t4\"],[\"tuple\",\"$t6\",[\"$t3\",\"$t5\"]],[\"drop\",\"$t3\",\"$t5\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t6\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM.sample._moe_lb_post_func · deepseek.py 427–428
+益 "DeepseekForCausalLM__sample___moe_lb_post_func" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 427
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t0\",\"expert_lb\"],[\"attr\",\"$t1\",\"$t0\",\"take_moe_load_balance_ratio\"],[\"drop\",\"$t0\"],[\"call\",\"$t2\",\"$t1\",[],[]],[\"drop\",\"$t1\"],[\"move\",\"$t3\",\"sampler_output\"],[\"setattr\",\"$t3\",\"moe_load_balance_ratio\",\"$t2\"],[\"drop\",\"$t2\",\"$t3\"],[\"const\",\"$t4\",null]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t4\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+# DeepseekForCausalLM.simulated_moe_imbalance.__finally__ · deepseek.py 443–447
+益 "DeepseekForCausalLM__simulated_moe_imbalance____finally__" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 443
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t0\",\"moes\"],[\"iter\",\"$t1\",\"$t0\"],[\"drop\",\"$t0\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                乾 "pc" 1
+            }
+        }
+        # 源 446
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"next\",\"$t2\",\"$t3\",\"$t1\"]]]" 1 = "pc" }
+            艮 pc == 1 {
+                召 _attn_truth "[\"truth\",\"$t3\"]" 2 3 = "pc"
+            }
+        }
+        # 源 446
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t3\"],[\"move\",\"moe\",\"$t2\"],[\"drop\",\"$t2\"],[\"const\",\"$t4\",0.0],[\"move\",\"$t5\",\"moe\"],[\"setattr\",\"$t5\",\"simulated_imbalance_ratio\",\"$t4\"],[\"drop\",\"$t4\",\"$t5\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                乾 "pc" 1
+            }
+        }
+        # 源 446
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"drop\",\"$t1\",\"$t2\",\"$t3\"],[\"const\",\"$t6\",null]]]" 3 = "pc" }
+            艮 pc == 3 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t6\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+艮 篇终

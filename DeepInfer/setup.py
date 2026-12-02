@@ -303,6 +303,7 @@ setuptools.setup(
             "sequence.dao", "_sequence_driver.dao", "mtp_varlen.dao", "_mtp_driver.dao",
         ],
         "deepinfer.model_executor.layers": ["target_sampling.dao", "_target_sampling_driver.dao"],
+        "deepinfer.model_executor.models": ["deepseek.dao", "_deepseek_driver.dao"],
         "deepinfer.model_executor.models.mtp": ["dflash.dao", "_dflash_driver.dao"],
         "deepinfer.worker": ["worker.dao", "_worker_driver.dao", "model_runner.dao", "_model_runner_driver.dao"],
         "deepinfer.model_executor.models.v4_modules": [
