@@ -293,12 +293,14 @@ def run(api):
             expected=independent_prompt(h,e,src.selected_prompt_indices,lp.prompt_tokens.tolist(),lp.logits.temperatures.tolist(),force,
                                         model.target_sampling.output_norm.weight)
             # Observe the deferred per-request lists immediately before the native worker consumes them.
+            deferred = []
             def update(requests, values):
                 same_prompt(values,expected)
+                deferred.append(marked(values))
                 return native.update_prompt_logprobs(requests,values)
             with patch.dict(post_env,{"update_prompt_logprobs":update}):
                 post(NS(is_driver_worker=True),md,output,True)
-            assert not output.post_funcs and output.prompt_logprobs[1:]==[[],[]]
+            assert len(deferred) == 1 and not output.post_funcs and output.prompt_logprobs[1:]==[[],[]]
             same_prompt([output.prompt_logprobs[0],None,md[2].prompt_logprobs],expected)
             first_events=list(events)
             # Two fresh requests share a batch with the final chunk of the third request.
@@ -309,7 +311,7 @@ def run(api):
             post(NS(is_driver_worker=True),next_md,second,True)
             same_prompt([second.prompt_logprobs[0],None,second.prompt_logprobs[2]],[expected[0],None,expected[2]*2])
             assert first_events.count("record")==1 and "query" not in first_events and events.count("wait")==1
-            samples[label]={"tokens":output.token_ids.tolist(),"so_status":output.so_status,"deferred":marked(expected),
+            samples[label]={"tokens":output.token_ids.tolist(),"so_status":output.so_status,"deferred":deferred[0],
                             "request_accumulated":marked(second.prompt_logprobs),"events":list(events)}
         model=setup()
         chunked=inputs(api,"with")
