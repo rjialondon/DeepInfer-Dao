@@ -1,4 +1,4 @@
-# V4 attention on Xianglu
+# V4 attention, sparse index selection and experts on Xianglu
 
 The original Python entry points in `deepinfer.model_executor.models.v4_modules.attn` now send attention control flow to `attn.dao`. This includes main-model prefill and decode, as well as DFlash main-cache updates and draft attention. PyTorch holds the tensors, weights and cache storage. Device kernels and collectives still use the configured backend. Set `DEEPINFER_DAO_FURNACE` to the absolute path of the published Xianglu executable before starting the workers. The Python package installs the Dao driver and module next to their host. [Runtime download and checksums](scheduler-dao.md#get-the-runtime)
 
@@ -47,3 +47,20 @@ python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
     --index-original "$work/original/DeepInfer" --index-previous "$work/previous/DeepInfer" \
     --report "$work/index-packaging.json"
 ```
+
+## Mixture of experts
+
+The decoder calls the original `DeepseekMoE` Python interface. Its expert routing, dispatch, computation and combination logic runs through `_mlp_driver.dao` and `mlp.dao`. The expert host uses the adjacent attention transport with its own furnace process. PyTorch holds the weights and tensors. The configured backend still provides the device kernels and communication.
+
+The CPU comparison exercises all 22 expert entry points. It runs the original decoder with all eight combinations of the original and Dao attention, indexer and expert layer. In a separate four-token test, changing one BF16 coefficient for physical expert 2 changes only output element `[2, 0]`. The test checks the route and every output element against an independent per-token calculation. Two Gloo ranks also exchange real CPU tensors and compare the returned contributions against the DeepEP reference, including a rank with no local routes.
+
+Use two temporary DeepInfer trees for this check. Set `original` to the `DeepInfer/` directory from `e52cbdd` and `previous` to the one from `732326d`. Both need the numerical reference files from their own revision. The workflow lists the exact paths and commands for extracting only those files. Set `work` to a writable temporary directory. [Reference files and CPU workflow](../../.github/workflows/mlp-dao.yml)
+
+```sh
+python -I -B DeepInfer/scripts/check_mlp.py --project DeepInfer \
+    --original "$original" --previous "$previous" --report "$work/mlp.json"
+python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
+    --mlp-original "$original" --mlp-previous "$previous" --report "$work/packaging.json"
+```
+
+The second command builds a wheel from the source distribution, moves the installed package and repeats the same comparison. Both checks use controlled weights and CPU numerical references. Full-model accuracy, device kernels and multi-accelerator throughput require separate measurements.

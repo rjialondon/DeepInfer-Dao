@@ -25,6 +25,8 @@ ATTENTION_PACKAGE = "deepinfer.model_executor.models.v4_modules"
 ATTENTION_DIR = Path(*ATTENTION_PACKAGE.split("."))
 ATTENTION_FILES = ("attn.py", "_attn_runtime.py", "_attn_driver.dao", "attn.dao")
 INDEX_FILES = ("index_attn.py", "_index_attn_runtime.py", "_index_attn_driver.dao", "index_attn.dao")
+MLP_FILES = ("mlp.py", "_mlp_runtime.py", "_mlp_driver.dao", "mlp.dao")
+MODEL_FILES = (*ATTENTION_FILES, *INDEX_FILES, *MLP_FILES)
 HEADERS = ("scheduler.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
 
 
@@ -79,16 +81,16 @@ def probe_attention_install(installed):
         os.sched_getaffinity = lambda pid: {0}
     sys.path.insert(0, str(installed))
     directory = installed / ATTENTION_DIR
-    for module in ("attn", "_attn_runtime", "index_attn", "_index_attn_runtime"):
+    for module in (Path(name).stem for name in MODEL_FILES if name.endswith(".py")):
         spec = importlib.util.find_spec(f"{ATTENTION_PACKAGE}.{module}")
         assert spec is not None and Path(spec.origin).resolve() == directory / f"{module}.py"
     package = files(ATTENTION_PACKAGE)
-    for filename in (*ATTENTION_FILES, *INDEX_FILES):
+    for filename in MODEL_FILES:
         resource = Path(package.joinpath(filename))
         assert resource.is_file() and resource.resolve() == directory / filename
 
 
-def check(root, tmp, native, attention_original, index_original, index_previous):
+def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -107,7 +109,7 @@ def check(root, tmp, native, attention_original, index_original, index_previous)
     for name in (*PROGRAMS, *HEADERS):
         assert (unpacked / "csrc/engine" / name).read_bytes() == (root / "csrc/engine" / name).read_bytes()
     model_hashes = {}
-    for name in (*ATTENTION_FILES, *INDEX_FILES):
+    for name in MODEL_FILES:
         source_bytes = (root / ATTENTION_DIR / name).read_bytes()
         assert (unpacked / ATTENTION_DIR / name).read_bytes() == source_bytes
         model_hashes[name] = hashlib.sha256(source_bytes).hexdigest()
@@ -199,9 +201,10 @@ int main() {
         "explicit_override": True,
         "attention_files_sha256": {name: model_hashes[name] for name in ATTENTION_FILES},
         "index_attention_files_sha256": {name: model_hashes[name] for name in INDEX_FILES},
+        "mlp_files_sha256": {name: model_hashes[name] for name in MLP_FILES},
     }
     attention_dir = relocated / ATTENTION_DIR
-    if attention_original or index_original:
+    if attention_original or index_original or mlp_original:
         run(*python, this, "probe-attention", relocated, cwd=tmp, env=env)
     if attention_original:
         report = tmp / "installed-attention.json"
@@ -236,6 +239,23 @@ int main() {
             assert hashlib.sha256(actual.read_bytes()).hexdigest() == model_hashes[name]
         assert all(execution["driver_starts"][role] > 0 for role in ("attention", "index"))
         result["installed_index_attention"] = evidence
+    if mlp_original:
+        for name in (*ATTENTION_FILES, *INDEX_FILES):
+            assert (mlp_previous / ATTENTION_DIR / name).read_bytes() == (attention_dir / name).read_bytes()
+        report = tmp / "installed-mlp.json"
+        run(*python, root / "scripts/check_mlp.py", "--project", relocated, "--original", mlp_original,
+            "--previous", mlp_previous, "--report", report, cwd=tmp, env=env)
+        evidence = json.loads(report.read_bytes())
+        execution = evidence["execution"]["attn=dao/index=dao/mlp=dao"]
+        for role, component in (("attn", ATTENTION_FILES), ("index", INDEX_FILES), ("mlp", MLP_FILES)):
+            module, host, driver, _ = component
+            for field, name in (("module_paths", module), ("host_paths", host), ("driver_paths", driver)):
+                actual = Path(execution[field][role]).resolve()
+                assert actual == attention_dir / name, (role, field, actual)
+                assert hashlib.sha256(actual.read_bytes()).hexdigest() == model_hashes[name]
+            assert execution["driver_starts"][role] > 0
+            assert execution["driver_sha256"][role] == model_hashes[driver]
+        result["installed_mlp"] = evidence
     return result
 
 
@@ -253,15 +273,21 @@ if __name__ == "__main__":
         parser.add_argument("--attention-original", type=Path, help="also run the attention regression from the relocated wheel against this original DeepInfer tree")
         parser.add_argument("--index-original", type=Path, help="original DeepInfer tree for the installed sparse indexer regression")
         parser.add_argument("--index-previous", type=Path, help="previous DeepInfer delivery with Dao attention and the original indexer")
+        parser.add_argument("--mlp-original", type=Path, help="original DeepInfer tree for the installed expert-layer regression")
+        parser.add_argument("--mlp-previous", type=Path, help="previous delivery with Dao attention and indexer and the original expert layer")
         parser.add_argument("--report", type=Path, help="write the packaging observations to a JSON file")
         args = parser.parse_args()
         if bool(args.index_original) != bool(args.index_previous):
             parser.error("supply --index-original and --index-previous together")
+        if bool(args.mlp_original) != bool(args.mlp_previous):
+            parser.error("supply --mlp-original and --mlp-previous together")
         with tempfile.TemporaryDirectory(prefix="deepinfer-scheduler-wheel-", dir=os.environ.get("RUNNER_TEMP", "/tmp")) as path:
             result = check(args.root.resolve(), Path(path).resolve(), args.native,
                            args.attention_original.resolve() if args.attention_original else None,
                            args.index_original.resolve() if args.index_original else None,
-                           args.index_previous.resolve() if args.index_previous else None)
+                           args.index_previous.resolve() if args.index_previous else None,
+                           args.mlp_original.resolve() if args.mlp_original else None,
+                           args.mlp_previous.resolve() if args.mlp_previous else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))

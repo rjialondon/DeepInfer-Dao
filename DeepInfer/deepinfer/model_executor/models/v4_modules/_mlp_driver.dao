@@ -1,0 +1,125 @@
+震 卷首 展
+家人 "mlp" "mlp.dao"
+离 "_copy_column_major_sf" mlp "_copy_column_major_sf"
+离 "process_moe_weight" mlp "process_moe_weight"
+离 "_convert_mega_moe_weight" mlp "_convert_mega_moe_weight"
+离 "_grouped_gemm" mlp "_grouped_gemm"
+离 "_get_swiglu_kwargs" mlp "_get_swiglu_kwargs"
+离 "_replicated_linear" mlp "_replicated_linear"
+离 "DeepseekMoE____init__" mlp "DeepseekMoE____init__"
+离 "DeepseekMoE__post_load_weights" mlp "DeepseekMoE__post_load_weights"
+离 "DeepseekMoE__fused_norm_cast_kwargs" mlp "DeepseekMoE__fused_norm_cast_kwargs"
+离 "DeepseekMoE__allocate_userbuffer" mlp "DeepseekMoE__allocate_userbuffer"
+离 "DeepseekMoE___eplb_layer" mlp "DeepseekMoE___eplb_layer"
+离 "DeepseekMoE___get_selections_by_factor" mlp "DeepseekMoE___get_selections_by_factor"
+离 "DeepseekMoE___map_unbalanced_ratio_to_factor" mlp "DeepseekMoE___map_unbalanced_ratio_to_factor"
+离 "DeepseekMoE__gate_forward" mlp "DeepseekMoE__gate_forward"
+离 "DeepseekMoE___weight_and_sf" mlp "DeepseekMoE___weight_and_sf"
+离 "DeepseekMoE__routed_experts_forward" mlp "DeepseekMoE__routed_experts_forward"
+离 "DeepseekMoE__dispatch" mlp "DeepseekMoE__dispatch"
+离 "DeepseekMoE__combine" mlp "DeepseekMoE__combine"
+离 "DeepseekMoE__shared_forward" mlp "DeepseekMoE__shared_forward"
+离 "DeepseekMoE__mega_moe_forward" mlp "DeepseekMoE__mega_moe_forward"
+离 "DeepseekMoE___finish_decode_step" mlp "DeepseekMoE___finish_decode_step"
+离 "DeepseekMoE__forward" mlp "DeepseekMoE__forward"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "_copy_column_major_sf" {
+        召 _copy_column_major_sf debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "process_moe_weight" {
+        召 process_moe_weight debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_convert_mega_moe_weight" {
+        召 _convert_mega_moe_weight debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_grouped_gemm" {
+        召 _grouped_gemm debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_get_swiglu_kwargs" {
+        召 _get_swiglu_kwargs debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_replicated_linear" {
+        召 _replicated_linear debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE.__init__" {
+        召 DeepseekMoE____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE.post_load_weights" {
+        召 DeepseekMoE__post_load_weights debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE.fused_norm_cast_kwargs" {
+        召 DeepseekMoE__fused_norm_cast_kwargs debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE.allocate_userbuffer" {
+        召 DeepseekMoE__allocate_userbuffer debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE._eplb_layer" {
+        召 DeepseekMoE___eplb_layer debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE._get_selections_by_factor" {
+        召 DeepseekMoE___get_selections_by_factor debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE._map_unbalanced_ratio_to_factor" {
+        召 DeepseekMoE___map_unbalanced_ratio_to_factor debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE.gate_forward" {
+        召 DeepseekMoE__gate_forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE._weight_and_sf" {
+        召 DeepseekMoE___weight_and_sf debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE.routed_experts_forward" {
+        召 DeepseekMoE__routed_experts_forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE.dispatch" {
+        召 DeepseekMoE__dispatch debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE.combine" {
+        召 DeepseekMoE__combine debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE.shared_forward" {
+        召 DeepseekMoE__shared_forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE.mega_moe_forward" {
+        召 DeepseekMoE__mega_moe_forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE._finish_decode_step" {
+        召 DeepseekMoE___finish_decode_step debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DeepseekMoE.forward" {
+        召 DeepseekMoE__forward debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

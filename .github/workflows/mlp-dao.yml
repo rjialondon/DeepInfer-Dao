@@ -1,0 +1,182 @@
+name: V4 expert layer CPU regression
+
+on:
+  push:
+    paths:
+      - '.github/workflows/mlp-dao.yml'
+      - 'DeepInfer/deepinfer/**'
+      - 'DeepInfer/vendor/DeepEP/deep_ep/utils/**'
+      - 'DeepInfer/vendor/DeepGEMM/**'
+      - 'DeepInfer/vendor/DeepGEMM-Ascend/**'
+      - 'DeepInfer/vendor/FlashMLA/tests/ref.py'
+      - 'DeepInfer/scripts/check_mlp.py'
+      - 'DeepInfer/scripts/mlp_checks/**'
+      - 'DeepInfer/scripts/check_index_attention.py'
+      - 'DeepInfer/scripts/index_attention_checks/**'
+      - 'DeepInfer/scripts/check_attention.py'
+      - 'DeepInfer/scripts/attention_checks/**'
+      - 'DeepInfer/scripts/check_scheduler_package.py'
+      - 'DeepInfer/setup.py'
+      - 'DeepInfer/MANIFEST.in'
+      - 'DeepInfer/pyproject.toml'
+  pull_request:
+    paths:
+      - '.github/workflows/mlp-dao.yml'
+      - 'DeepInfer/deepinfer/**'
+      - 'DeepInfer/vendor/DeepEP/deep_ep/utils/**'
+      - 'DeepInfer/vendor/DeepGEMM/**'
+      - 'DeepInfer/vendor/DeepGEMM-Ascend/**'
+      - 'DeepInfer/vendor/FlashMLA/tests/ref.py'
+      - 'DeepInfer/scripts/check_mlp.py'
+      - 'DeepInfer/scripts/mlp_checks/**'
+      - 'DeepInfer/scripts/check_index_attention.py'
+      - 'DeepInfer/scripts/index_attention_checks/**'
+      - 'DeepInfer/scripts/check_attention.py'
+      - 'DeepInfer/scripts/attention_checks/**'
+      - 'DeepInfer/scripts/check_scheduler_package.py'
+      - 'DeepInfer/setup.py'
+      - 'DeepInfer/MANIFEST.in'
+      - 'DeepInfer/pyproject.toml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PREVIOUS: 732326d09c8d63608a52c704db3ed4eade3177e6
+      BASELINE: e52cbddcc2450e04804bb551eaa28ef675ab6871
+      FURNACE_SHA256: 23ccc115bdb45db8647e98979989a79f32f05b3441862304c63ee3390249d22f
+      GLOO_SOCKET_IFNAME: lo
+      OMP_NUM_THREADS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install CPU dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libedit2 libcurl4t64
+          python -m pip install --no-cache-dir 'numpy==2.5.5' 'psutil==7.2.2' 'setuptools==80.9.0' 'wheel==0.45.1'
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.13.0+cpu'
+
+      - name: Verify the published Linux x86-64 furnace
+        working-directory: ${{ runner.temp }}
+        run: |
+          url='https://raw.githubusercontent.com/rjialondon/WangTian/f83f37a162dd66be2204bdda3dcd28adb36ec177/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-x86_64.tgz'
+          curl --fail --location --silent --show-error --retry 3 "$url" -o furnace.tgz
+          echo '295334e6da701fd2cc2b3e4a2ec5a790b15869c7055b627b1cd042927c089a1d  furnace.tgz' | sha256sum --check
+          tar -xzf furnace.tgz
+          echo "$FURNACE_SHA256  香炉-linux-x86_64/香炉" | sha256sum --check
+          echo "DEEPINFER_DAO_FURNACE=$PWD/香炉-linux-x86_64/香炉" >> "$GITHUB_ENV"
+
+      - name: Extract the original and preceding public expert layers, callers and references
+        run: |
+          shared=(
+            DeepInfer/deepinfer/attrdict.py
+            DeepInfer/deepinfer/engine/engine_type.py
+            DeepInfer/deepinfer/model_executor/layers/attention_backend.py
+            DeepInfer/deepinfer/model_executor/layers/layernorm.py
+            DeepInfer/deepinfer/model_executor/layers/linear.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/cache_common.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/candidate_blocks.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/flash_mla_utils.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/fused_transform.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/kv_index_cat.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/load_paged_kv_cache.py
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/store_kv_cache.py
+            DeepInfer/deepinfer/model_executor/models/decoder_layer.py
+            DeepInfer/deepinfer/model_executor/models/v4_modules/compress.py
+            DeepInfer/deepinfer/model_executor/models/v4_modules/cross_layer.py
+            DeepInfer/deepinfer/model_executor/models/v4_modules/hc.py
+            DeepInfer/deepinfer/model_executor/models/v4_modules/linear.py
+            DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py
+            DeepInfer/deepinfer/model_executor/models/v4_modules/moe.py
+            DeepInfer/deepinfer/model_executor/utils.py
+            DeepInfer/vendor/DeepEP/deep_ep/utils/math.py
+            DeepInfer/vendor/DeepEP/deep_ep/utils/refs.py
+            DeepInfer/vendor/DeepGEMM-Ascend/deep_gemm/include/deep_gemm/layout/mega_moe.hpp
+            DeepInfer/vendor/DeepGEMM-Ascend/deep_gemm/mega/inference.py
+            DeepInfer/vendor/DeepGEMM/csrc/apis/layout.hpp
+            DeepInfer/vendor/DeepGEMM/csrc/utils/math.hpp
+            DeepInfer/vendor/DeepGEMM/deep_gemm/include/deep_gemm/epilogue/sm100_mega_gate.cuh
+            DeepInfer/vendor/DeepGEMM/deep_gemm/mega_moe/inference.py
+            DeepInfer/vendor/DeepGEMM/deep_gemm/mega_moe/utils.py
+            DeepInfer/vendor/DeepGEMM/deep_gemm/testing/numeric.py
+            DeepInfer/vendor/DeepGEMM/deep_gemm/utils/math.py
+            DeepInfer/vendor/DeepGEMM/tests/test_attention.py
+            DeepInfer/vendor/DeepGEMM/tests/test_layout.py
+            DeepInfer/vendor/DeepGEMM/tests/test_mega_gate.py
+            DeepInfer/vendor/DeepGEMM/tests/test_mega_moe_inference.py
+            DeepInfer/vendor/DeepGEMM/third-party/tilelang_ops/swiglu_apply_weight_to_fp8.py
+            DeepInfer/vendor/FlashMLA/tests/ref.py
+          )
+          v4=DeepInfer/deepinfer/model_executor/models/v4_modules
+          git diff --exit-code "$BASELINE" "$PREVIOUS" -- "${shared[@]}"
+          mkdir -p "$RUNNER_TEMP/original" "$RUNNER_TEMP/previous"
+          git archive "$BASELINE" "${shared[@]}" "$v4/attn.py" "$v4/index_attn.py" |
+            tar -x -C "$RUNNER_TEMP/original"
+          git archive "$PREVIOUS" "${shared[@]}" "$v4/attn.py" "$v4/_attn_runtime.py" "$v4/_attn_driver.dao" "$v4/attn.dao" \
+            "$v4/index_attn.py" "$v4/_index_attn_runtime.py" "$v4/_index_attn_driver.dao" "$v4/index_attn.dao" |
+            tar -x -C "$RUNNER_TEMP/previous"
+
+      - name: Compare expert routing and outputs through the original decoder and across two Gloo ranks
+        run: |
+          python -I -B DeepInfer/scripts/check_mlp.py --project DeepInfer \
+            --original "$RUNNER_TEMP/original/DeepInfer" --previous "$RUNNER_TEMP/previous/DeepInfer" \
+            --report "$RUNNER_TEMP/mlp.json"
+
+      - name: Install and relocate the wheel built from the sdist and repeat the comparison
+        run: |
+          python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
+            --mlp-original "$RUNNER_TEMP/original/DeepInfer" --mlp-previous "$RUNNER_TEMP/previous/DeepInfer" \
+            --report "$RUNNER_TEMP/packaging.json"
+
+      - name: Compare the checkout and relocated wheel reports
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -I -B - <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+
+          checkout = json.loads(Path("mlp.json").read_bytes())
+          installed = json.loads(Path("packaging.json").read_bytes())["installed_mlp"]
+          for report in (checkout, installed):
+              if not report["verification_ok"] or len(set(report["called_methods"])) != 22:
+                  raise SystemExit("The expert regression must exercise all 22 entry points.")
+              if report["furnace_sha256"] != os.environ["FURNACE_SHA256"]:
+                  raise SystemExit("The run used a different furnace build.")
+              if len(report["decoder_combinations"]) != 8 or len(report["decoder_examples"]) != 4:
+                  raise SystemExit("Missing attention/index/expert combinations or decoder scenarios.")
+              if report["gloo"]["world_size"] != 2:
+                  raise SystemExit("The expert-parallel regression must use two Gloo ranks.")
+              if len(report["source_sha256"]) != 39 or len(report["runtime_sha256"]) != 12:
+                  raise SystemExit("The reference tree or V4 runtime files are incomplete.")
+          for field in ("api_sha256", "called_methods", "groups", "case_digests", "decoder_combinations",
+                        "decoder_examples", "single_weight", "gloo", "source_sha256", "runtime_sha256"):
+              if installed[field] != checkout[field]:
+                  raise SystemExit(f"Relocation changed {field}.")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("The checkout and relocated wheel matched the original implementation at 22 entry points, "
+                    "across all eight decoder combinations and in two-rank expert dispatch and combination.", file=summary)
+          PYTHON
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mlp-cpu-reports
+          path: |
+            ${{ runner.temp }}/mlp.json
+            ${{ runner.temp }}/packaging.json
+          if-no-files-found: error
+          retention-days: 14
