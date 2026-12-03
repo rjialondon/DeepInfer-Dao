@@ -17,10 +17,11 @@ import zipfile
 
 ENTRYPOINTS = {
     "DEEPINFER_DAO_SCHEDULER_DRIVER": "_scheduler_driver.dao",
+    "DEEPINFER_DAO_BLOCK_ALLOCATOR_DRIVER": "_block_allocator_driver.dao",
     "DEEPINFER_DAO_SEQUENCE_DRIVER": "_sequence_driver.dao",
     "DEEPINFER_DAO_MTP_HOST": "_mtp_host.py",
 }
-PROGRAMS = (*ENTRYPOINTS.values(), "_scheduler_native.dao", "scheduler.dao", "sequence.dao", "_mtp_driver.dao", "mtp_varlen.dao")
+PROGRAMS = (*ENTRYPOINTS.values(), "block_allocator.dao", "_scheduler_native.dao", "scheduler.dao", "sequence.dao", "_mtp_driver.dao", "mtp_varlen.dao")
 ATTENTION_PACKAGE = "deepinfer.model_executor.models.v4_modules"
 ATTENTION_DIR = Path(*ATTENTION_PACKAGE.split("."))
 ATTENTION_FILES = ("attn.py", "_attn_runtime.py", "_attn_driver.dao", "attn.dao")
@@ -182,7 +183,7 @@ def check(root, tmp, native, attention_original, index_original, index_previous,
     with tarfile.open(next(dist.glob("*.tar.gz"))) as archive:
         archive.extractall(extract, filter="data")
     unpacked, = extract.iterdir()
-    for name in (*PROGRAMS, *HEADERS):
+    for name in (*PROGRAMS, *HEADERS, "block_allocator.cpp", "block_allocator.hpp"):
         assert (unpacked / "csrc/engine" / name).read_bytes() == (root / "csrc/engine" / name).read_bytes()
     resource_hashes = {}
     for package_name, names in RESOURCE_PACKAGES.items():
@@ -208,6 +209,7 @@ def check(root, tmp, native, attention_original, index_original, index_previous,
     # that tree before testing the wheel so a source fallback cannot pass.
     source_cpp = tmp / "probe.cpp"
     source_cpp.write_text("""#include "_scheduler_transport.hpp"
+#include "block_allocator.hpp"
 int main() {
     using deepinfer::scheduler_dao::run;
     using deepinfer::sequence_dao::call;
@@ -215,6 +217,14 @@ int main() {
     bool ok = run("is_empty", {0}) == V{1} && run("is_empty", {2}) == V{0}
         && run("has_clone_or_zero", {0,0,0}) == V{0} && run("has_clone_or_zero", {0,2,0}) == V{1}
         && run("has_unfinished_seqs", {3}) == V{1} && run("get_num_unfinished_seqs", {1,2,3,4}) == V{10};
+    for (const std::string strategy : {"freelist", "buddy"}) {
+        auto allocator = make_block_allocator(4, strategy);
+        std::vector<int> blocks(3);
+        allocator->allocate_batch(blocks.data(), 3);
+        const std::vector<int> expected = strategy == "freelist" ? std::vector<int>{1, 2, 3} : std::vector<int>{2, 3, 1};
+        if (blocks != expected) return 1;
+        allocator->free_batch(blocks.data(), 3);
+    }
     return ok && call("SequenceData.get_output_len", {8, 3}) == V{5}
         && call("KvCacheState.advance_optimistically", {4, 3}) == V{4, 7}
         && call("SequenceScheduleState.start_inflight_step", {2, 6}) == V{8, 6}
@@ -222,7 +232,13 @@ int main() {
 }
 """)
     binary = tmp / "probe"
-    run(*shlex.split(os.environ.get("CXX", "c++")), "-std=c++20", "-pthread", "-I", unpacked / "csrc/engine", source_cpp, "-o", binary, cwd=tmp)
+    import torch
+    torch_dir = Path(torch.__file__).resolve().parent
+    engine = unpacked / "csrc/engine"
+    abi = [] if sys.platform == "darwin" else [f"-D_GLIBCXX_USE_CXX11_ABI={int(torch.compiled_with_cxx11_abi())}"]
+    run(*shlex.split(os.environ.get("CXX", "c++")), "-std=c++20", "-pthread", *abi, "-I", engine,
+        "-I", torch_dir / "include", source_cpp, engine / "block_allocator.cpp", "-L", torch_dir / "lib",
+        "-Wl,-rpath," + str(torch_dir / "lib"), "-lc10", "-o", binary, cwd=tmp)
     env = {name: value for name, value in os.environ.items() if name not in ENTRYPOINTS}
     source_programs = src / "csrc/engine"
     run(*python, this, "probe", src, binary, *(source_programs/name for name in ENTRYPOINTS.values()),
@@ -233,6 +249,7 @@ int main() {
     driver = programs / "_scheduler_driver.dao"
     sequence_driver = programs / "_sequence_driver.dao"
     mtp_host = programs / "_mtp_host.py"
+    allocator_driver = programs / "_block_allocator_driver.dao"
     defaults = {key: programs / name for key, name in ENTRYPOINTS.items()}
     run(*python, this, "probe", relocated, binary, *defaults.values(), cwd=tmp, env=env)
 
@@ -251,21 +268,27 @@ int main() {
         report = tmp / "installed-scheduler.json"
         run(*python, root / "scripts/check_scheduler.py", "--project", root, "--expect", "dao",
             "--expect-sequence", "dao", "--driver", driver, "--sequence-driver", sequence_driver,
-            "--expect-mtp", "dao", "--mtp-host", mtp_host, "--report", report, cwd=tmp, env=env)
+            "--expect-mtp", "dao", "--mtp-host", mtp_host, "--expect-allocator", "dao",
+            "--allocator-driver", allocator_driver, "--native-source", tmp / "retired-sdist",
+            "--report", report, cwd=tmp, env=env)
         evidence = json.loads(report.read_bytes())
         native_cases = sorted(evidence["cases"])
         sequence_cases = sorted(evidence["sequence_cases"])
         assert len(native_cases) == 6 and len(sequence_cases) == 24
-        assert all(evidence["driver_starts"][component] > 0 for component in ("scheduler", "sequence", "mtp"))
+        assert all(evidence["driver_starts"][component] > 0 for component in ("scheduler", "sequence", "mtp", "block_allocator"))
+        assert evidence["allocator_driver_paths"] == [str(allocator_driver)]
+        assert all(evidence["allocator_starts_by_strategy"][strategy] > 0 for strategy in ("freelist", "buddy"))
         assert evidence["mtp_host_starts"] > 0
         assert evidence["mtp_host_sha256"] == hashlib.sha256(mtp_host.read_bytes()).hexdigest()
         assert evidence["driver_sha256"] == {
+            "block_allocator": hashlib.sha256(allocator_driver.read_bytes()).hexdigest(),
             "scheduler": hashlib.sha256(driver.read_bytes()).hexdigest(),
             "sequence": hashlib.sha256(sequence_driver.read_bytes()).hexdigest(),
             "mtp": hashlib.sha256((programs / "_mtp_driver.dao").read_bytes()).hexdigest(),
         }
         installed_runtime = {key: evidence[key] for key in (
-            "driver_starts", "driver_sha256", "mtp_host_starts", "mtp_host_sha256",
+            "driver_starts", "driver_sha256", "mtp_host_starts", "mtp_host_sha256", "allocator_trajectory",
+            "allocator_driver_paths", "allocator_starts_by_strategy",
         )}
     result = {
         "installed_native_cases": native_cases,
@@ -275,6 +298,7 @@ int main() {
         "installed_runtime": installed_runtime,
         "source_and_relocated_wheel_dispatches": [6, 6],
         "sequence_dispatches_per_probe": 3,
+        "allocator_strategies_per_probe": ["freelist", "buddy"],
         "mtp_curve_per_probe": [[4, 1.25], [6, 2.5]],
         "explicit_overrides": list(ENTRYPOINTS),
         "explicit_override": True,
@@ -462,7 +486,7 @@ if __name__ == "__main__":
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-        parser.add_argument("--native", action="store_true", help="also run the CPU pybind regressions using all three relocated components")
+        parser.add_argument("--native", action="store_true", help="also run the CPU pybind regressions using the relocated scheduler, sequence, MTP and allocator components")
         parser.add_argument("--attention-original", type=Path, help="also run the attention regression from the relocated wheel against this original DeepInfer tree")
         parser.add_argument("--index-original", type=Path, help="original DeepInfer tree for the installed sparse indexer regression")
         parser.add_argument("--index-previous", type=Path, help="previous DeepInfer delivery with Dao attention and the original indexer")

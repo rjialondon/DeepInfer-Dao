@@ -28,6 +28,7 @@ SAMPLER = "deepinfer/model_executor/layers/tilelang_ops/sampler.py"
 ENGINE = Path("csrc/engine")
 PROGRAMS = {
     "scheduler": ("_scheduler_driver.dao", "_scheduler_native.dao", "scheduler.dao"),
+    "block_allocator": ("_block_allocator_driver.dao", "block_allocator.dao"),
     "sequence": ("_sequence_driver.dao", "sequence.dao"),
     "mtp": ("_mtp_driver.dao", "mtp_varlen.dao", "_mtp_host.py"),
 }
@@ -103,6 +104,7 @@ def build(project, work):
                    + 'PYBIND11_MODULE(_C, m) { auto engine = m.def_submodule("engine");\n'
                      'deepinfer::engine::pybind_engine_sequence(engine);\n'
                      'deepinfer::engine::pybind_engine_scheduler(engine);\n'
+                     'engine.def("_test_block_table", [](const Sequence &s){return s.cache.block_table;});\n'
                      'engine.def("_test_golden_window", [](const SequenceMetadata &m){return m.golden_token;}); }\n')
     pkg = Path(torch.__file__).resolve().parent
     compiler = shlex.split(os.environ.get("CXX","c++"))
@@ -120,7 +122,43 @@ def build(project, work):
     return sources
 
 
-def trajectory(engine):
+def allocator_contention(engine, group, config, allocator):
+    from deepinfer.sampling_params import SamplingParams
+
+    manager = engine.BlockManager(4, allocator)
+    scheduler = engine.Scheduler(4, manager, None, 2, group, config, 0, 0, 128, None, [], 1, 128, False)
+    params = SamplingParams(max_tokens=2)
+    params.eos_id = 2
+
+    def request(seq_id, length):
+        ids = np.arange(length, dtype=np.int32)
+        return engine.Sequence(seq_id, ids, ids, None, 4, str(seq_id), "cpu", params, 0.0, [])
+
+    first, second = request(1, 9), request(2, 5)
+    assert scheduler.try_allocate_seq(first)
+    first_blocks = engine._test_block_table(first)
+    assert sorted(first_blocks) == [1, 2, 3] and scheduler.get_num_free_gpu_blocks() == 0
+    assert not scheduler.try_allocate_seq(second) and engine._test_block_table(second) == []
+    with pytest.raises(RuntimeError, match="insufficient free blocks") as exhausted:
+        manager.allocate_nolock(1)
+    manager.pin_blocks(first_blocks[:1])
+    scheduler.free_seq(first)
+    assert manager.get_num_free_blocks() == 2 and engine._test_block_table(first) == []
+    assert scheduler.try_allocate_seq(second)
+    second_blocks = engine._test_block_table(second)
+    assert sorted(second_blocks) == sorted(first_blocks[1:]) and manager.get_num_free_blocks() == 0
+    manager.unpin_blocks(first_blocks[:1])
+    tail = manager.allocate_next_nolock(second_blocks[-1])
+    assert tail == first_blocks[0] and manager.get_num_free_blocks() == 0
+    scheduler.free_seq(second)
+    manager.unpin_blocks([tail])
+    manager.reset()
+    assert manager.get_num_free_blocks() == 3
+    return {"first_blocks": first_blocks, "second_blocks": second_blocks, "next": tail,
+            "exhausted_error": str(exhausted.value).splitlines()[0], "restored": manager.get_num_free_blocks()}
+
+
+def trajectory(engine, allocator):
     from deepinfer.sampling_params import SamplingParams
     import torch.distributed as dist
 
@@ -133,7 +171,8 @@ def trajectory(engine):
     try:
         group = dist.distributed_c10d._get_default_group()
         pool = engine.SequenceMetadataPool()
-        sched = engine.Scheduler(4,engine.BlockManager(16),None,2,group,config,0,0,128,None,[],1,128,False)
+        contention = allocator_contention(engine, group, config, allocator)
+        sched = engine.Scheduler(4,engine.BlockManager(16, allocator),None,2,group,config,0,0,128,None,[],1,128,False)
         free_start = sched.get_num_free_gpu_blocks()
         sequences = []
         for idx, prompt, limit in ((1,[10,11,12],1),(2,[20,21],8)):
@@ -166,7 +205,8 @@ def trajectory(engine):
         completed = [s.data.get_token_ids()[s.get_prompt_len():] for s in sequences]
         if completed != [[51],[61,62,2]] or sched.get_num_free_gpu_blocks() != free_start:
             raise RuntimeError(f"unexpected committed tokens or unreleased blocks: {completed}, {steps}")
-        return {"steps":steps,"generated":completed,"free_initial":free_start,"free_final":sched.get_num_free_gpu_blocks()}
+        requests = {"steps":steps,"generated":completed,"free_initial":free_start,"free_final":sched.get_num_free_gpu_blocks()}
+        return {"contention": contention, "requests": requests}
     finally:
         dist.destroy_process_group()
 
@@ -336,14 +376,17 @@ def observe_host(work):
     return starts
 
 
-def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, mtp_host):
-    sources = build(project, work)
+def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, mtp_host,
+        allocator_mode, allocator_driver, native_source):
+    sources = build(native_source, work)
     if sequence_mode is None:
         sequence_mode = "dao" if (project / ENGINE / PROGRAMS["sequence"][0]).is_file() else "source"
     if mtp_mode is None:
         mtp_mode = "dao" if (project / ENGINE / PROGRAMS["mtp"][0]).is_file() else "source"
-    modes = {"scheduler": mode, "sequence": sequence_mode, "mtp": mtp_mode}
-    overrides = {"scheduler": driver, "sequence": sequence_driver}
+    if allocator_mode is None:
+        allocator_mode = "dao" if (native_source / ENGINE / PROGRAMS["block_allocator"][0]).is_file() else "source"
+    modes = {"scheduler": mode, "sequence": sequence_mode, "mtp": mtp_mode, "block_allocator": allocator_mode}
+    overrides = {"scheduler": driver, "sequence": sequence_driver, "block_allocator": allocator_driver}
     for role, path in overrides.items():
         env = f"DEEPINFER_DAO_{role.upper()}_DRIVER"
         if path is None:
@@ -398,7 +441,17 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, m
     cases, sequence_cases = (outcomes[Path(test).name] for test in tests)
     if code or len(cases) != 6 or len(sequence_cases) != 24 or set((*cases.values(), *sequence_cases.values())) != {"passed"}:
         raise RuntimeError(f"native regression failed: pytest={code}, cases={outcomes}")
-    requests = trajectory(engine)
+    def allocator_launches():
+        lines = log.read_text().splitlines() if log.exists() else []
+        return [Path(line).resolve() for line in lines if Path(line).name == PROGRAMS["block_allocator"][0]]
+
+    allocator_results, allocator_starts = {}, {}
+    for strategy in ("freelist", "buddy"):
+        before = len(allocator_launches())
+        allocator_results[strategy] = trajectory(engine, strategy)
+        allocator_starts[strategy] = len(allocator_launches()) - before
+        if bool(allocator_starts[strategy]) != (allocator_mode == "dao"):
+            raise RuntimeError(f"{strategy}: unexpected block allocator driver count {allocator_starts[strategy]}")
     draft_results = sequence_trajectory(engine, project)
     mtp_results = mtp_trajectory(engine)
     distributed_check = Path(__file__).with_name("check_mtp_distributed.py")
@@ -432,16 +485,28 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, m
                 if digest(path.parent / name) != sources[str(ENGINE / name)]:
                     raise RuntimeError(f"unexpected {role} module: {path.parent / name}")
             driver_hashes[role] = digest(path)
+        if role == "block_allocator":
+            unit = ENGINE / "block_allocator.cpp"
+            if digest(work / unit) != sources[str(unit)]:
+                raise RuntimeError(f"compiled {unit} differs from its source")
         header = ENGINE / ("mtp_varlen.hpp" if role == "mtp" else role + ".hpp")
         if digest(work / header) != sources[str(header)]:
             raise RuntimeError(f"compiled {header} differs from its source")
+    actual_allocators = sorted(set(allocator_launches()))
+    relative_driver = ENGINE / PROGRAMS["block_allocator"][0]
+    allowed_allocators = ({allocator_driver.resolve()} if allocator_driver is not None
+                          else {work / relative_driver, project / relative_driver, native_source / relative_driver})
+    if any(path not in allowed_allocators for path in actual_allocators):
+        raise RuntimeError(f"allocator driver came from outside the selected build: {actual_allocators}")
     if sum(starts.values()) != sum(observed.values()):
         raise RuntimeError(f"unexpected furnace entry point among {list(starts)}")
     if len(host_paths) != observed["mtp"]:
         raise RuntimeError(f"MTP hosts and furnace launches disagree: {len(host_paths)} and {observed['mtp']}")
     return {"mtp_distributed": distributed, "mtp_mode": mtp_mode, "mtp_trajectory": mtp_results, "mtp_host_starts": len(host_paths),
             "mtp_host_sha256": host_hash, "mode":mode, "sequence_mode":sequence_mode, "torch":torch.__version__, "cases":cases,
-            "sequence_cases":sequence_cases, "trajectory":requests, "sequence_trajectory":draft_results,
+            "allocator_starts_by_strategy": allocator_starts, "allocator_driver_paths": [str(path) for path in actual_allocators],
+            "allocator_mode": allocator_mode, "allocator_trajectory": allocator_results,
+            "sequence_cases":sequence_cases, "trajectory":allocator_results["freelist"]["requests"], "sequence_trajectory":draft_results,
             "sources_sha256":sources, "test_sha256":digest(project / TEST),
             "sequence_test_sha256":digest(project / SEQUENCE_TEST), "sampler_reference_sha256":digest(project / SAMPLER),
             "furnace_starts":sum(starts.values()), "driver_starts":observed, "driver_sha256":driver_hashes,
@@ -454,6 +519,9 @@ if __name__ == "__main__":
     parser.add_argument("--expect",choices=("source","dao"),required=True)
     parser.add_argument("--expect-sequence", choices=("source","dao"), help="expected sequence implementation (default: detect from checkout)")
     parser.add_argument("--sequence-driver", type=Path, help="exercise the installed sequence driver")
+    parser.add_argument("--expect-allocator", choices=("source", "dao"), help="expected block allocator implementation (default: detect)")
+    parser.add_argument("--allocator-driver", type=Path, help="exercise the installed block allocator driver")
+    parser.add_argument("--native-source", type=Path, help="C++ and Dao source directory (default: --project)")
     parser.add_argument("--expect-mtp", choices=("source", "dao"), help="expected MTP implementation (default: detect from checkout)")
     parser.add_argument("--mtp-host", type=Path, help="exercise the installed _mtp_host.py and its adjacent Dao modules")
     parser.add_argument("--driver",type=Path,help="exercise the installed driver instead of source discovery")
@@ -462,5 +530,6 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
     with tempfile.TemporaryDirectory(prefix="deepinfer-scheduler-test-",dir="/tmp") as folder:
         report = run(args.project.resolve(),args.expect,Path(folder).resolve(),args.driver,
-                     args.expect_sequence,args.sequence_driver,args.expect_mtp,args.mtp_host)
+                     args.expect_sequence,args.sequence_driver,args.expect_mtp,args.mtp_host,
+                     args.expect_allocator,args.allocator_driver,(args.native_source or args.project).resolve())
     args.report.write_text(json.dumps(report,indent=2)+"\n")

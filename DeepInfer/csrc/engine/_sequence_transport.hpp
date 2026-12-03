@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <charconv>
+#include <chrono>
 #include <csignal>
 #include <cstdint>
 #include <cstdlib>
@@ -116,18 +117,38 @@ std::string request(std::string_view operation, const Arguments &args) {
     return frame;
 }
 
-// There is no sequence state inside the furnace. Each calling thread reuses a
-// private stream so native threads can enter without holding the Python GIL.
+// A Session owns one subprocess and stream. Sequence calls reuse a thread-local
+// session; block allocators bind one session to the lifetime of each native pool.
 class Session {
 public:
-    Session() = default;
+    explicit Session(const char *driver_env = "DEEPINFER_DAO_SEQUENCE_DRIVER",
+                     const char *driver_name = "_sequence_driver.dao", int timeout_ms = 0)
+        : driver_env_(driver_env), driver_name_(driver_name), timeout_ms_(timeout_ms) {}
+
     Session(const Session &) = delete;
     ~Session() { close(); }
+
+    bool connected() const noexcept { return fd_ >= 0 && owner_ == ::getpid(); }
 
     std::vector<int64_t> exchange(const std::string &frame) {
         if (owner_ != ::getpid()) close();
         try {
             if (fd_ < 0) start();
+            using namespace std::chrono;
+            const auto deadline = steady_clock::now() + milliseconds(timeout_ms_);
+            auto wait_ready = [&](short events) {
+                if (!timeout_ms_) return;
+                pollfd socket{fd_, events, 0};
+                for (;;) {
+                    auto remaining = ceil<milliseconds>(deadline - steady_clock::now()).count();
+                    if (remaining <= 0) check(ETIMEDOUT, "Dao furnace: exchange");
+                    int ready = ::poll(&socket, 1, static_cast<int>(remaining));
+                    if (ready > 0) return;
+                    if (ready < 0 && errno == EINTR) continue;
+                    check(ready < 0 ? errno : ETIMEDOUT, "Dao furnace: exchange");
+                }
+            };
+            const int nonblocking = timeout_ms_ ? MSG_DONTWAIT : 0;
             size_t sent = 0;
             while (sent < frame.size()) {
 #ifdef MSG_NOSIGNAL
@@ -135,16 +156,18 @@ public:
 #else
                 constexpr int flags = 0;
 #endif
-                auto n = ::send(fd_, frame.data() + sent, frame.size() - sent, flags);
-                if (n < 0 && errno == EINTR) continue;
+                wait_ready(POLLOUT);
+                auto n = ::send(fd_, frame.data() + sent, frame.size() - sent, flags | nonblocking);
+                if (n < 0 && (errno == EINTR || (timeout_ms_ && (errno == EAGAIN || errno == EWOULDBLOCK)))) continue;
                 if (n <= 0) check(n < 0 ? errno : EPIPE, "Sequence Dao: send");
                 sent += static_cast<size_t>(n);
             }
             std::string reply;
             char buffer[8192];
             for (;;) {
-                auto n = ::recv(fd_, buffer, sizeof(buffer), 0);
-                if (n < 0 && errno == EINTR) continue;
+                wait_ready(POLLIN);
+                auto n = ::recv(fd_, buffer, sizeof(buffer), nonblocking);
+                if (n < 0 && (errno == EINTR || (timeout_ms_ && (errno == EAGAIN || errno == EWOULDBLOCK)))) continue;
                 if (n < 0) check(errno, "Sequence Dao: receive");
                 if (!n) throw std::runtime_error("Sequence Dao: furnace closed before replying");
                 const char *end = buffer + n;
@@ -193,9 +216,9 @@ private:
     void start() {
         const char *exe = std::getenv("DEEPINFER_DAO_FURNACE");
         if (!exe || !*exe) throw std::runtime_error("Sequence Dao: set DEEPINFER_DAO_FURNACE to the furnace executable");
-        const char *override_driver = std::getenv("DEEPINFER_DAO_SEQUENCE_DRIVER");
+        const char *override_driver = std::getenv(driver_env_);
         auto driver = std::filesystem::absolute(override_driver && *override_driver ?
-            std::filesystem::path(override_driver) : std::filesystem::path(__FILE__).parent_path() / "_sequence_driver.dao");
+            std::filesystem::path(override_driver) : std::filesystem::path(__FILE__).parent_path() / driver_name_);
         if (!std::filesystem::is_regular_file(driver)) throw std::runtime_error("Sequence Dao: missing driver " + driver.string());
         // Resolve both input paths before changing the child's working directory.
         std::string executable = std::filesystem::absolute(exe).string();
@@ -252,6 +275,9 @@ private:
         fd_ = parent.value;
         parent.value = -1;
     }
+    const char *driver_env_;
+    const char *driver_name_;
+    const int timeout_ms_;
     int fd_ = -1;
     pid_t owner_ = 0;
     pid_t child_ = -1;

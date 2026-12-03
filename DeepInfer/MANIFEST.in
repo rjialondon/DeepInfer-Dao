@@ -1,6 +1,7 @@
 include requirements.txt
 recursive-include csrc *.h *.hpp *.cpp *.asc
 include csrc/engine/scheduler.dao csrc/engine/_scheduler_native.dao csrc/engine/_scheduler_driver.dao
+include csrc/engine/block_allocator.dao csrc/engine/_block_allocator_driver.dao
 include csrc/engine/sequence.dao csrc/engine/_sequence_driver.dao
 include csrc/engine/_mtp_host.py csrc/engine/_mtp_driver.dao csrc/engine/mtp_varlen.dao
 include deepinfer/model_executor/models/v4_modules/attn.dao deepinfer/model_executor/models/v4_modules/_attn_driver.dao
