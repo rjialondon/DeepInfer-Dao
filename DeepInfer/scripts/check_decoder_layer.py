@@ -54,7 +54,8 @@ def check_inputs(project, original, native_source):
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"Reference files differ from {BASELINE}")
     replaced = {*map(str, MODULES.values()), previous.loader.draft_cache.YOCO,
-                str(previous.loader.HF_WEIGHTS), str(previous.loader.HF_NAMES), str(previous.loader.HF_LOADING)}
+                str(previous.loader.HF_WEIGHTS), str(previous.loader.HF_NAMES), str(previous.loader.HF_LOADING),
+                "deepinfer/model_executor/eplb/policy.py"}
     for name, expected in sources.items():
         if name in replaced or name in native.BASELINE_ABI or name.startswith("vendor/"):
             continue

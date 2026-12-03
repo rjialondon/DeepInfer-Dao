@@ -44,7 +44,10 @@ DEEPSEEK_PACKAGE = "deepinfer.model_executor.models"
 DEEPSEEK_DIR = Path(*DEEPSEEK_PACKAGE.split("."))
 DEEPSEEK_FILES = ("deepseek.py", "_deepseek_runtime.py", "_deepseek_driver.dao", "deepseek.dao")
 DECODER_FILES = ("decoder_layer.py", "_decoder_layer_runtime.py", "_decoder_layer_driver.dao", "decoder_layer.dao")
+EPLB_PACKAGE = "deepinfer.model_executor.eplb"
+EPLB_FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.dao")
 RESOURCE_PACKAGES = {
+    EPLB_PACKAGE: EPLB_FILES,
     "deepinfer.hugging_face": ("weights.py", "weights.dao", "names.py", "names.dao", "_weights_runtime.py",
                               "_weights_reader.py", "_weights_experts.py", "_weights_engram.py",
                               "loading.py", "_loading_runtime.py", "loading.dao", "_loading_driver.dao"),
@@ -110,12 +113,20 @@ def probe_attention_install(installed):
     sys.path.insert(0, str(installed))
     for package_name, names in RESOURCE_PACKAGES.items():
         directory = installed.joinpath(*package_name.split("."))
-        package = files(package_name)
+        # EPLB initializes device-specific dependencies on import. Its full import is exercised
+        # in the two-rank manager test with the installed package and CPU hardware adapters.
+        if package_name == EPLB_PACKAGE:
+            from importlib.machinery import PathFinder
+
+            package = files("deepinfer.model_executor").joinpath("eplb")
+        else:
+            package = files(package_name)
         for name in names:
             resource = Path(package.joinpath(name))
             assert resource.is_file() and resource.resolve() == directory / name
             if name.endswith(".py"):
-                spec = importlib.util.find_spec(f"{package_name}.{Path(name).stem}")
+                module = f"{package_name}.{Path(name).stem}"
+                spec = PathFinder.find_spec(module, [str(directory)]) if package_name == EPLB_PACKAGE else importlib.util.find_spec(module)
                 assert spec is not None and Path(spec.origin).resolve() == resource.resolve()
 
 
@@ -171,7 +182,7 @@ def verify_decoder_reference(evidence, original, resource_hashes):
 
 def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None,
           sampling_original=None, dflash_original=None, worker_original=None, runner_original=None, deepseek_original=None,
-          decoder_layer_original=None, decoder_layer_checkout=None):
+          decoder_layer_original=None, decoder_layer_checkout=None, eplb_original=None, eplb_checkout=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -324,7 +335,7 @@ int main() {
     }
     attention_dir = relocated / ATTENTION_DIR
     if any((attention_original, index_original, mlp_original, sampling_original,
-            dflash_original, worker_original, runner_original, deepseek_original, decoder_layer_original)):
+            dflash_original, worker_original, runner_original, deepseek_original, decoder_layer_original, eplb_original)):
         run(*python, this, "probe-attention", relocated, cwd=tmp, env=env)
     if attention_original:
         report = tmp / "installed-attention.json"
@@ -483,6 +494,22 @@ int main() {
             compare_decoder_checkout(json.loads(decoder_layer_checkout.read_bytes()), evidence, root, relocated)
             result["decoder_layer_checkout_equals_wheel"] = True
         result["installed_decoder_layer"] = evidence
+    if eplb_original:
+        manager = tmp / "installed-eplb-manager.json"
+        run(*python, root / "scripts/check_eplb_manager.py", "--project", relocated, "--original", eplb_original,
+            "--report", manager, cwd=tmp, env=env, timeout=300)
+        evidence = json.loads(manager.read_bytes())
+        assert Path(evidence["project"]) == relocated
+        expected = json.loads((eplb_checkout / "manager.json").read_bytes())
+        assert Path(expected["project"]) == root
+        assert evidence == {**expected, "project": str(relocated)}
+        policy = tmp / "installed-eplb-policy.json"
+        run(*python, root / "scripts/compare_eplb_policy.py", "--tree", relocated, "--tests", eplb_original,
+            "--output", policy, "--expect", eplb_checkout / "policy.json", cwd=tmp, env=env, timeout=300)
+        result["eplb_policy_sha256"] = hashlib.sha256(policy.read_bytes()).hexdigest()
+        assert result["eplb_policy_sha256"] == hashlib.sha256((eplb_checkout / "policy.json").read_bytes()).hexdigest()
+        result["installed_eplb_manager"] = evidence
+        result["eplb_checkout_equals_wheel"] = True
     return result
 
 
@@ -508,6 +535,8 @@ if __name__ == "__main__":
         parser.add_argument("--deepseek-original", type=Path, help="run the relocated DeepSeek model against the original DeepInfer tree")
         parser.add_argument("--decoder-layer-original", type=Path, help="run the relocated DeepSeek and DFlash decoder layers against the original DeepInfer tree")
         parser.add_argument("--decoder-layer-checkout", type=Path, help="also compare all decoder observations and driver calls with this checkout report")
+        parser.add_argument("--eplb-original", type=Path, help="original DeepInfer tree for the two-rank EPLB manager and policy regressions")
+        parser.add_argument("--eplb-checkout", type=Path, help="directory with manager.json and policy.json from the same checkout")
         parser.add_argument("--runner-original", type=Path, help="run the relocated ModelRunner against the original DeepInfer tree")
         parser.add_argument("--report", type=Path, help="write the packaging observations to a JSON file")
         args = parser.parse_args()
@@ -515,6 +544,8 @@ if __name__ == "__main__":
             parser.error("supply --index-original and --index-previous together")
         if bool(args.mlp_original) != bool(args.mlp_previous):
             parser.error("supply --mlp-original and --mlp-previous together")
+        if bool(args.eplb_original) != bool(args.eplb_checkout):
+            parser.error("supply --eplb-original and --eplb-checkout together")
         if args.decoder_layer_checkout and not args.decoder_layer_original:
             parser.error("--decoder-layer-checkout requires --decoder-layer-original")
         with tempfile.TemporaryDirectory(prefix="deepinfer-scheduler-wheel-", dir=os.environ.get("RUNNER_TEMP", "/tmp")) as path:
@@ -530,7 +561,9 @@ if __name__ == "__main__":
                            args.runner_original.resolve() if args.runner_original else None,
                            args.deepseek_original.resolve() if args.deepseek_original else None,
                            args.decoder_layer_original.resolve() if args.decoder_layer_original else None,
-                           args.decoder_layer_checkout)
+                           args.decoder_layer_checkout,
+                           args.eplb_original.resolve() if args.eplb_original else None,
+                           args.eplb_checkout.resolve() if args.eplb_checkout else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))

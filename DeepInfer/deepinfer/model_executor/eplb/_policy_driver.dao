@@ -1,0 +1,30 @@
+震 卷首 展
+家人 "policy" "policy.dao"
+离 "_batch_greedy_indices" policy "_batch_greedy_indices"
+离 "schedule_experts" policy "schedule_experts"
+离 "schedule_experts_distributed" policy "schedule_experts_distributed"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "_batch_greedy_indices" {
+        召 _batch_greedy_indices debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "schedule_experts" {
+        召 schedule_experts debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "schedule_experts_distributed" {
+        召 schedule_experts_distributed debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终
