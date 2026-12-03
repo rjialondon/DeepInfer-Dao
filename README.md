@@ -8,7 +8,9 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-截至 `c7f4676`，主仓登记的 298 个业务源文件中有 **22 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+本批采样迁移后，主仓登记的 298 个业务源文件中有 **25 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+
+采样链本批接入请求参数、目标与草稿协调器、采样辅助函数。8,193 行提示词分两批计算，三个请求分别得到 8,192 行、`None` 和 1 行。两请求推测解码时，只改第二轮的一个黄金 token，该轮输出由 `[6,2]` 变为 `[11,2]`，草稿回写会继续影响下一轮。[采样调用方与复跑方法](DeepInfer/doc/target-sampling-dao.md)
 
 例如，六层模型中，前四层共用第 0 层的主 KV 缓存，索引 K 缓存分成两组。经缓存管理器写入 CPU 张量后，原版和道码版的主 KV 都读回 `[10,10,10,10,14,15]`，索引 K 都读回 `[20,20,22,22,24,25]`。这个案例已在 macOS arm64 和 Ubuntu x86-64 的源码树及搬移后的 wheel 中复核。GPU/NPU 专用内核、真机多卡时序和整机吞吐仍待对应硬件验证。[跨层共享实现](DeepInfer/deepinfer/model_executor/models/v4_modules/cross_layer.dao) · [Ubuntu 回归记录](https://github.com/rjialondon/DeepInfer-Dao/actions/runs/47183577323)
 

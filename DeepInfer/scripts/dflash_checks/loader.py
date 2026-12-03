@@ -20,13 +20,21 @@ MODEL = Path("deepinfer/model_executor/models/v4_modules")
 GRAPH = "deepinfer/worker/dflash_cuda_graph_runner.py"
 SHARED = MODEL/"_attn_runtime.py"
 PRODUCT = ("dflash.py", "dflash.dao", "_dflash_driver.dao", "_dflash_runtime.py")
+PARAMS = "deepinfer/sampling_params.py"
 CONSTANTS = {"deepinfer/model_executor/layers/tilelang_ops/common.py":"DRAFT_POS_HASH_MUL",
-             "deepinfer/sampling_params.py":"SAMPLING_EPS"}
+             PARAMS:"SAMPLING_EPS"}
 SUPPORT = ("deepinfer/attrdict.py", "deepinfer/engine/engine_type.py", str(TARGET/"linear.py"),
            str(TARGET/"layernorm.py"), str(TARGET/"vocab_parallel_embedding.py"),
            *(str(MODEL/f) for f in ("linear.py","norm.py","rope.py","utils.py","containers.py","hc_blocks.py",
                                       "heads.py","hc.py","hc_lazy.py","mhc_ops.py","mhc_modeling.py")),
            "deepinfer/model_executor/models/decoder_layer.py", GRAPH)
+
+
+def constant_value(path, name):
+    assignment = next(node for node in ast.parse(path.read_bytes()).body
+                      if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+                      and node.targets[0].id == name)
+    return ast.literal_eval(assignment.value)
 
 
 def module_name(path):
@@ -87,10 +95,11 @@ def loaded(project, original, *, dflash_project=None, target_project=None, nativ
                             unknown = type(short,(),{}) if short[0].isupper() else sampling_loader.missing(stmt.module+"."+short)
                             setattr(mod,short,unknown)
             for path, constant in CONSTANTS.items():
-                tree = ast.parse((project/path).read_bytes())
-                definition = next(n for n in tree.body if isinstance(n,ast.Assign)
-                                  and isinstance(n.targets[0],ast.Name) and n.targets[0].id==constant)
-                setattr(namespace(module_name(path)),constant,ast.literal_eval(definition.value))
+                value = constant_value(project/path, constant)
+                if path == PARAMS:
+                    expected = constant_value(original/path, constant)
+                    assert type(value) is type(expected) and value.hex() == expected.hex()
+                setattr(namespace(module_name(path)), constant, value)
             base = namespace("deepinfer")
             base.AttrDict = importlib.import_module("deepinfer.attrdict").AttrDict
             base.PLATFORM = SimpleNamespace(is_gpu=False,is_npu=False,fp8_sf_type=torch.int32)

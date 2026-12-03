@@ -50,7 +50,9 @@ EPLB_PACKAGE = "deepinfer.model_executor.eplb"
 EPLB_FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.dao")
 HC_FILES = ("hc.py", "_hc_runtime.py", "_hc_driver.dao", "hc.dao")
 CROSS_LAYER_FILES = ("cross_layer.py", "_cross_layer_runtime.py", "_cross_layer_driver.dao", "cross_layer.dao")
+SAMPLING_PARAMS_FILES = ("sampling_params.py", "_sampling_params_runtime.py", "_sampling_params_driver.dao", "sampling_params.dao")
 RESOURCE_PACKAGES = {
+    "deepinfer": SAMPLING_PARAMS_FILES,
     EPLB_PACKAGE: EPLB_FILES,
     "deepinfer.model_executor.layers.tilelang_ops": ("eplb_schedule.py", "_eplb_schedule_runtime.py",
                                                    "_eplb_schedule_driver.dao", "eplb_schedule.dao"),
@@ -189,7 +191,8 @@ def verify_decoder_reference(evidence, original, resource_hashes):
 def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None,
           sampling_original=None, dflash_original=None, worker_original=None, runner_original=None, deepseek_original=None,
           decoder_layer_original=None, decoder_layer_checkout=None, eplb_original=None, eplb_checkout=None,
-          hc_original=None, hc_checkout=None, cross_layer_original=None, cross_layer_previous=None, cross_layer_checkout=None):
+          hc_original=None, hc_checkout=None, cross_layer_original=None, cross_layer_previous=None, cross_layer_checkout=None,
+          sampling_params_original=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -313,7 +316,12 @@ int main() {
             "sequence": hashlib.sha256(sequence_driver.read_bytes()).hexdigest(),
             "mtp": hashlib.sha256((programs / "_mtp_driver.dao").read_bytes()).hexdigest(),
         }
+        params_trace = evidence["sampling_params"]
+        assert params_trace["driver_starts"] > 0
+        assert params_trace["module_sha256"] == resource_hashes[Path("deepinfer/sampling_params.py")]
+        assert params_trace["driver_sha256"] == resource_hashes[Path("deepinfer/_sampling_params_driver.dao")]
         installed_runtime = {key: evidence[key] for key in (
+            "sampling_params",
             "driver_starts", "driver_sha256", "mtp_host_starts", "mtp_host_sha256", "allocator_trajectory",
             "allocator_driver_paths", "allocator_starts_by_strategy",
             "manager_trajectory", "manager_driver_paths", "manager_starts_by_strategy",
@@ -563,6 +571,13 @@ int main() {
         assert result["eplb_schedule_sha256"] == hashlib.sha256((eplb_checkout / "schedule.json").read_bytes()).hexdigest()
         result["installed_eplb_manager"] = evidence
         result["eplb_checkout_equals_wheel"] = True
+    if sampling_params_original:
+        report = tmp / "installed-sampling-params.json"
+        run(*python, root / "scripts/check_sampling_params_callers.py", "--project", relocated,
+            "--original", sampling_params_original, "--report", report, cwd=tmp, env=env)
+        params = json.loads(report.read_bytes())
+        assert params["verification_ok"]
+        result["installed_sampling_params"] = params
     return result
 
 
@@ -582,6 +597,7 @@ if __name__ == "__main__":
         parser.add_argument("--index-previous", type=Path, help="previous DeepInfer delivery with Dao attention and the original indexer")
         parser.add_argument("--mlp-original", type=Path, help="original DeepInfer tree for the installed expert-layer regression")
         parser.add_argument("--mlp-previous", type=Path, help="previous delivery with Dao attention and indexer and the original expert layer")
+        parser.add_argument("--sampling-params-original", type=Path, help="compare request parameters through admission and CPU scheduling from the relocated wheel")
         parser.add_argument("--sampling-original", type=Path, help="run target sampling from the relocated wheel against the original DeepInfer tree")
         parser.add_argument("--dflash-original", type=Path, help="run the relocated DFlash draft model against the original DeepInfer tree")
         parser.add_argument("--worker-original", type=Path, help="run the relocated Worker against the original DeepInfer tree")
@@ -629,7 +645,8 @@ if __name__ == "__main__":
                            args.eplb_checkout.resolve() if args.eplb_checkout else None,
                            args.hc_original.resolve() if args.hc_original else None,
                            args.hc_checkout.resolve() if args.hc_checkout else None,
-                           *(path.resolve() if path else None for path in cross_layer))
+                           *(path.resolve() if path else None for path in cross_layer),
+                           sampling_params_original=args.sampling_params_original.resolve() if args.sampling_params_original else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))

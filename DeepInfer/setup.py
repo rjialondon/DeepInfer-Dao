@@ -304,6 +304,7 @@ setuptools.setup(
             "block_manager.dao", "_block_manager_driver.dao",
             "sequence.dao", "_sequence_driver.dao", "mtp_varlen.dao", "_mtp_driver.dao",
         ],
+        "deepinfer": ["sampling_params.dao", "_sampling_params_driver.dao"],
         "deepinfer.hugging_face": ["weights.dao", "names.dao", "loading.dao", "_loading_driver.dao"],
         "deepinfer.model_executor.eplb": ["policy.dao", "_policy_driver.dao"],
         "deepinfer.model_executor.layers.tilelang_ops": ["eplb_schedule.dao", "_eplb_schedule_driver.dao"],

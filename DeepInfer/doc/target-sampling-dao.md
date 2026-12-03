@@ -30,6 +30,19 @@ The six `sampler_utils` helpers now run through the same Python interfaces from 
 
 The CPU caller test runs the original and delivered sampler on identical inputs. A batch of 8,193 rows produces chunks of 8,192 and 1. The three requests receive 8,192 rows, `None`, and one row. Changing only the seed in a speculative decoding case moves the first request's last valid offset from 1 to 2 while the second remains at 0. The test compares the six helpers in both the checkout and the relocated wheel.
 
+## Request sampling parameters
+
+`deepinfer.sampling_params.SamplingParams` keeps its public constructor, seed conversion, validation and representation at the original import path. The Dao module applies normalization after validation. At temperature zero it resets top-p to 1 and top-k to -1. A temperature exactly equal to `1e-5` preserves the supplied top-p and top-k. For a supplied integer seed the original API uses its low 64 bits. With no seed, the caller's Python random generator supplies 64 bits.
+
+To compare actual request admission and CPU scheduling with the original implementation, extract `DeepInfer/csrc` and `DeepInfer/deepinfer` from the pinned baseline, as above. Run the checkout and the relocated installation with a C++20 compiler and CPU PyTorch.
+
+```sh
+python -I -B DeepInfer/scripts/check_sampling_params_callers.py --project DeepInfer \
+    --original "$work/DeepInfer" --report "$work/sampling-params.json"
+python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
+    --sampling-params-original "$work/DeepInfer" --report "$work/params-package.json"
+```
+
 ## Sampler coordination
 
 The coordinator invokes target sampling first and returns its output immediately for prefill or when speculative decoding is disabled. During decoding it passes the verified context to DFlash and attaches the draft token IDs, confidence scores and a view of the shared CPU output buffer. Both the target and draft components keep their original interfaces. The coordinator uses the same per-frame timeout setting as the sampling helpers.

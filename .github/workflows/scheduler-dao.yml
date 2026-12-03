@@ -7,6 +7,7 @@ on:
       - 'DeepInfer/csrc/**'
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/scripts/check_scheduler*.py'
+      - 'DeepInfer/scripts/check_sampling_params_callers.py'
       - 'DeepInfer/scripts/check_mtp*.py'
       - 'DeepInfer/setup.py'
       - 'DeepInfer/pyproject.toml'
@@ -19,6 +20,7 @@ on:
       - 'DeepInfer/csrc/**'
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/scripts/check_scheduler*.py'
+      - 'DeepInfer/scripts/check_sampling_params_callers.py'
       - 'DeepInfer/scripts/check_mtp*.py'
       - 'DeepInfer/setup.py'
       - 'DeepInfer/pyproject.toml'
@@ -74,10 +76,6 @@ jobs:
           python -B -c 'from pathlib import Path; import deepinfer; assert Path(deepinfer.__file__).resolve() == Path("deepinfer/__init__.py").resolve()'
           python -B -m pytest -q -p no:cacheprovider tests/unit/test_topology_bind.py
 
-      - name: Install and relocate the packaged Dao resources
-        run: |
-          python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer --native --report "$RUNNER_TEMP/wheel.json"
-
       - name: Prepare the original and previous public trees
         run: |
           for pair in "source:$BASELINE" "previous:$PREVIOUS"; do
@@ -99,6 +97,16 @@ jobs:
                       mtp_varlen.hpp mtp_varlen.dao _mtp_driver.dao _mtp_host.py block_allocator.hpp block_allocator.cpp block_allocator.dao _block_allocator_driver.dao _sequence_transport.hpp
           ) > "$RUNNER_TEMP/previous-scheduler-sequence.sha256"
           (cd DeepInfer/csrc/engine && sha256sum --check "$RUNNER_TEMP/previous-scheduler-sequence.sha256")
+
+      - name: Compare request parameters through request admission and scheduling
+        run: |
+          python -I -B DeepInfer/scripts/check_sampling_params_callers.py --project DeepInfer \
+            --original "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/sampling-params.json"
+
+      - name: Install and relocate the packaged Dao resources
+        run: |
+          python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer --native \
+            --sampling-params-original "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/wheel.json"
 
       - name: Run the original scheduler, sequence and MTP estimator
         run: |
@@ -127,6 +135,11 @@ jobs:
           reports = {label: json.loads(Path(f"{label}.json").read_bytes()) for label in ("source", "previous", "dao")}
           original = reports["source"]
           wheel = json.loads(Path("wheel.json").read_bytes())
+          params = json.loads(Path("sampling-params.json").read_bytes())
+          installed_params = wheel["installed_sampling_params"]
+          assert params["verification_ok"] and installed_params["verification_ok"]
+          for key in ("observations", "observations_sha256", "runtime_sha256"):
+              assert params[key] == installed_params[key], f"Relocation changed sampling parameters: {key}"
           for field in ("allocator_trajectory", "manager_trajectory"):
               if wheel["installed_runtime"][field] != original[field]:
                   raise SystemExit(f"Installed wheel diverged from the original in {field}.")
@@ -145,6 +158,18 @@ jobs:
               raise SystemExit(f"Incomplete two-rank MTP comparison: {gloo!r}")
           engine = Path(os.environ["GITHUB_WORKSPACE"]) / "DeepInfer/csrc/engine"
           expected_drivers = {"source": set(), "previous": {"scheduler", "sequence", "mtp", "block_allocator"}, "dao": {"scheduler", "sequence", "mtp", "block_allocator", "block_manager"}}
+          params_root = Path(os.environ["GITHUB_WORKSPACE"]) / "DeepInfer/deepinfer"
+          dao_params = reports["dao"]["sampling_params"]
+          assert dao_params["driver_starts"] > 0
+          assert dao_params["driver_sha256"] == hashlib.sha256((params_root / "_sampling_params_driver.dao").read_bytes()).hexdigest()
+          assert dao_params["module_sha256"] == hashlib.sha256((params_root / "sampling_params.py").read_bytes()).hexdigest()
+          installed_trace = wheel["installed_runtime"]["sampling_params"]
+          assert installed_trace["driver_starts"] > 0
+          for key in ("module_sha256", "driver_sha256"):
+              assert installed_trace[key] == dao_params[key]
+          for label in ("source", "previous"):
+              older = reports[label]["sampling_params"]
+              assert older["driver_sha256"] is None and older["driver_starts"] == 0
           for label, report in reports.items():
               for field in ("cases", "sequence_cases", "trajectory", "sequence_trajectory", "mtp_trajectory", "mtp_distributed", "allocator_trajectory", "manager_trajectory"):
                   if report[field] != original[field]:
@@ -178,6 +203,7 @@ jobs:
           name: scheduler-cpu-reports
           path: |
             ${{ runner.temp }}/wheel.json
+            ${{ runner.temp }}/sampling-params.json
             ${{ runner.temp }}/source.json
             ${{ runner.temp }}/previous.json
             ${{ runner.temp }}/dao.json

@@ -459,8 +459,11 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, m
     # Each invocation records the actual driver and execs the unchanged furnace with the same descriptors.
     log = work/"starts"
     wrapper = work/"furnace-observer"
+    python_root = installed or project
+    params_path = python_root / "deepinfer/sampling_params.py"
+    params_driver = params_path.with_name("_sampling_params_driver.dao")
     real = os.environ.get("DEEPINFER_DAO_FURNACE")
-    if "dao" in modes.values() and not real:
+    if not real and ("dao" in modes.values() or params_driver.is_file()):
         raise RuntimeError("Set DEEPINFER_DAO_FURNACE to the platform's public furnace executable")
     furnace = str(Path(real).resolve()) if real else ""
     wrapper.write_text("#!/usr/bin/env python3\nimport os, sys\n"
@@ -469,7 +472,7 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, m
     wrapper.chmod(0o755)
     os.environ["DEEPINFER_DAO_FURNACE"] = str(wrapper)
     os.environ.setdefault("GLOO_SOCKET_IFNAME", "lo0" if sys.platform == "darwin" else "lo")
-    sys.path.insert(0, str(installed or project))
+    sys.path.insert(0, str(python_root))
     if installed is not None:
         if sys.platform == "darwin" and not hasattr(os, "sched_getaffinity"):
             os.sched_getaffinity = lambda pid: {0}
@@ -486,6 +489,9 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, m
         top = importlib.import_module("deepinfer")
     top.__path__.insert(0, str(work))
     engine = importlib.import_module("deepinfer._C.engine")
+    params = importlib.import_module("deepinfer.sampling_params")
+    assert Path(params.__file__).resolve() == params_path
+    assert hasattr(params, "_dao_invoke") == params_driver.is_file()
     tests = [TEST, SEQUENCE_TEST]
     outcomes = {}
     for test in tests:
@@ -521,7 +527,7 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, m
     draft_results = sequence_trajectory(engine, project)
     mtp_results = mtp_trajectory(engine)
     distributed_check = Path(__file__).with_name("check_mtp_distributed.py")
-    distributed = runpy.run_path(str(distributed_check))["run_distributed"](project, work)
+    distributed = runpy.run_path(str(distributed_check))["run_distributed"](python_root, work)
     starts = Counter(Path(line).resolve() for line in log.read_text().splitlines()) if log.exists() else Counter()
     observed = {}
     driver_hashes = {}
@@ -569,11 +575,16 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, m
         if any(path not in allowed for path in paths):
             raise RuntimeError(f"{role} driver came from outside the selected build: {paths}")
         actual_paths[role] = list(map(str, paths))
-    if sum(starts.values()) != sum(observed.values()):
+    params_starts = starts[params_driver]
+    if bool(params_starts) != hasattr(params, "_dao_invoke"):
+        raise RuntimeError(f"Unexpected SamplingParams launches for {params_path}: {params_starts}")
+    if sum(starts.values()) != sum(observed.values()) + params_starts:
         raise RuntimeError(f"unexpected furnace entry point among {list(starts)}")
     if len(host_paths) != observed["mtp"]:
         raise RuntimeError(f"MTP hosts and furnace launches disagree: {len(host_paths)} and {observed['mtp']}")
-    return {"mtp_distributed": distributed, "mtp_mode": mtp_mode, "mtp_trajectory": mtp_results, "mtp_host_starts": len(host_paths),
+    return {"sampling_params": {"module_sha256": digest(params_path), "driver_starts": params_starts,
+                                "driver_sha256": digest(params_driver) if params_starts else None},
+            "mtp_distributed": distributed, "mtp_mode": mtp_mode, "mtp_trajectory": mtp_results, "mtp_host_starts": len(host_paths),
             "mtp_host_sha256": host_hash, "mode":mode, "sequence_mode":sequence_mode, "torch":torch.__version__, "cases":cases,
             "allocator_starts_by_strategy": strategy_starts["block_allocator"], "allocator_driver_paths": actual_paths["block_allocator"],
             "manager_starts_by_strategy": strategy_starts["block_manager"], "manager_driver_paths": actual_paths["block_manager"],

@@ -69,6 +69,8 @@ def worker(project, build, rendezvous, rank):
         top = importlib.import_module("deepinfer")
     top.__path__.insert(0, str(build))
     engine = importlib.import_module("deepinfer._C.engine")
+    params = importlib.import_module("deepinfer.sampling_params")
+    assert Path(params.__file__).resolve() == project / "deepinfer/sampling_params.py"
     dist.init_process_group("gloo", init_method=(rendezvous / "store").as_uri(),
                             rank=rank, world_size=2, timeout=timedelta(seconds=60))
     try:
