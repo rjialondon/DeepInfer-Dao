@@ -1,0 +1,143 @@
+震 篇首 展
+
+# Python 对象留在原调用者。同一基本块的操作按源顺序打包；
+# 条件跳转、循环、异常恢复和普通形状整数的运算由本卷执行。
+益 "_attn_read" {
+    召 "line" 【水风井卦】 汲水
+    召 "果" 【山火贲卦】 反序列化 line
+}
+
+益 "_attn_next" "reply" "normal" {
+    召 "kind" 【巽为风卦】 项 reply 0
+    乾 "果" normal
+    艮 kind == "resume" {
+        召 "果" 【巽为风卦】 项 reply 1
+    } 不然 {
+        艮 kind == "error" {
+            召 【水风井卦】 倾诉 "[\"raise\"]\n"
+            乾 "果" -1
+        } 不然 { 讼 kind == "ok" }
+    }
+}
+
+益 "_attn_block" "wire" "normal" {
+    召 【水风井卦】 倾诉 wire "\n"
+    召 _attn_read = "reply"
+    召 _attn_next reply normal = "果"
+}
+
+益 "_attn_truth" "wire" "yes" "no" {
+    召 【水风井卦】 倾诉 wire "\n"
+    召 _attn_read = "reply"
+    召 "kind" 【巽为风卦】 项 reply 0
+    乾 "果" no
+    艮 kind == "ok" {
+        召 "condition" 【巽为风卦】 项 reply 1
+        艮 condition == 1 { 乾 "果" yes }
+    } 不然 { 召 _attn_next reply no = "果" }
+}
+
+益 "_attn_numeric" "wire" "op" "dst" "normal" {
+    召 【水风井卦】 倾诉 wire "\n"
+    召 _attn_read = "reply"
+    召 "kind" 【巽为风卦】 项 reply 0
+    乾 "果" normal
+    艮 kind == "ints" {
+        召 "a" 【巽为风卦】 项 reply 1
+        召 "b" 【巽为风卦】 项 reply 2
+        乾 "value" a
+        艮 op == "Add" { 震 "value" + b }
+        艮 op == "IAdd" { 震 "value" + b }
+        艮 op == "Sub" { 震 "value" - b }
+        艮 op == "Mult" { 震 "value" * b }
+        艮 op == "FloorDiv" { a 除 b = "value" "unused" }
+        艮 op == "Mod" { a 除 b = "unused" "value" }
+        召 "packet" 【山火贲卦】 反序列化 "[\"integer\"]"
+        小畜 "packet" dst value
+        召 "out" 【山火贲卦】 序列化 packet
+        召 _attn_block out normal = "果"
+    } 不然 { 召 _attn_next reply normal = "果" }
+}
+
+# iter_runtime_attn_modules · layer_utils.py 6–16
+益 "iter_runtime_attn_modules" "debug" {
+    乾 "pc" 0
+    复 {
+        艮 pc < 0 { 破 }
+        # 源 6
+        艮 pc == 0 {
+            艮 pc == 0 { 召 _attn_block "[\"block\",[[\"move\",\"$t0\",\"config_idx\"],[\"move\",\"$t1\",\"n_main_layers\"],[\"cmp\",\"$t2\",\"Eq\",\"$t0\",\"$t1\"],[\"drop\",\"$t0\",\"$t1\"]]]" 0 = "pc" }
+            艮 pc == 0 {
+                召 _attn_truth "[\"truth\",\"$t2\"]" 1 2 = "pc"
+            }
+        }
+        # 源 12
+        艮 pc == 1 {
+            艮 pc == 1 { 召 _attn_block "[\"block\",[[\"drop\",\"$t2\"],[\"const\",\"$t3\",null]]]" 1 = "pc" }
+            艮 pc == 1 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t3\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+        # 源 12
+        艮 pc == 2 {
+            艮 pc == 2 { 召 _attn_block "[\"block\",[[\"drop\",\"$t2\"]]]" 2 = "pc" }
+            艮 pc == 2 {
+                艮 debug == 1 { 乾 "pc" 5 } 不然 { 乾 "pc" 3 }
+            }
+        }
+        # 源 14
+        艮 pc == 3 {
+            艮 pc == 3 { 召 _attn_block "[\"block\",[[\"drop\",\"$t6\"],[\"move\",\"$t8\",\"config_idx\"],[\"move\",\"$t9\",\"n_main_layers\"],[\"cmp\",\"$t10\",\"Lt\",\"$t8\",\"$t9\"],[\"drop\",\"$t8\",\"$t9\"]]]" 3 = "pc" }
+            艮 pc == 3 {
+                召 _attn_truth "[\"truth\",\"$t10\"]" 6 7 = "pc"
+            }
+        }
+        # 源 14
+        艮 pc == 4 {
+            艮 pc == 4 { 召 _attn_block "[\"block\",[[\"drop\",\"$t6\"],[\"assertion\"]]]" 4 = "pc" }
+            艮 pc == 4 {
+                乾 "pc" 3
+            }
+        }
+        # 源 14
+        艮 pc == 5 {
+            艮 pc == 5 { 召 _attn_block "[\"block\",[[\"move\",\"$t4\",\"attn_module\"],[\"const\",\"$t5\",null],[\"cmp\",\"$t6\",\"IsNot\",\"$t4\",\"$t5\"],[\"drop\",\"$t4\",\"$t5\"]]]" 5 = "pc" }
+            艮 pc == 5 {
+                召 _attn_truth "[\"truth\",\"$t6\"]" 3 4 = "pc"
+            }
+        }
+        # 源 15
+        艮 pc == 6 {
+            艮 pc == 6 { 召 _attn_block "[\"block\",[[\"drop\",\"$t10\"],[\"move\",\"$t11\",\"config_idx\"],[\"move\",\"$t7\",\"$t11\"],[\"drop\",\"$t11\"]]]" 6 = "pc" }
+            艮 pc == 6 {
+                乾 "pc" 8
+            }
+        }
+        # 源 15
+        艮 pc == 7 {
+            艮 pc == 7 { 召 _attn_block "[\"block\",[[\"drop\",\"$t10\"],[\"move\",\"$t12\",\"config_idx\"],[\"const\",\"$t13\",1]]]" 7 = "pc" }
+            艮 pc == 7 {
+                召 _attn_numeric "[\"numeric\",\"Sub\",\"$t14\",\"$t12\",\"$t13\"]" "Sub" "$t14" 9 = "pc"
+            }
+        }
+        # 源 15
+        艮 pc == 8 {
+            艮 pc == 8 { 召 _attn_block "[\"block\",[[\"move\",\"runtime_layer_id\",\"$t7\"],[\"drop\",\"$t7\"],[\"move\",\"$t15\",\"runtime_layer_id\"],[\"move\",\"$t16\",\"config_idx\"],[\"move\",\"$t17\",\"attn_module\"],[\"tuple\",\"$t18\",[\"$t15\",\"$t16\",\"$t17\"]],[\"drop\",\"$t15\",\"$t16\",\"$t17\"]]]" 8 = "pc" }
+            艮 pc == 8 {
+                召 【水风井卦】 倾诉 "[\"return\",\"$t18\"]" "\n"
+                乾 "pc" -1
+            }
+        }
+        # 源 15
+        艮 pc == 9 {
+            艮 pc == 9 { 召 _attn_block "[\"block\",[[\"drop\",\"$t12\",\"$t13\"],[\"move\",\"$t7\",\"$t14\"],[\"drop\",\"$t14\"]]]" 9 = "pc" }
+            艮 pc == 9 {
+                乾 "pc" 8
+            }
+        }
+    }
+    乾 "果" 1
+}
+
+艮 篇终

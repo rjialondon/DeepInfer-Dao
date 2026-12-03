@@ -20,9 +20,10 @@ PRODUCT = ("model_runner.py", "model_runner.dao", "_model_runner_runtime.py", "_
 SHARED = (REL / "_worker_runtime.py", Path("deepinfer/model_executor/models/mtp/_dflash_runtime.py"),
           Path("deepinfer/model_executor/models/v4_modules/_attn_runtime.py"))
 PARAMS = "deepinfer/sampling_params.py"
+LAYER_UTILS = "deepinfer/model_executor/layer_utils.py"
 SUPPORT = (
     PARAMS, "deepinfer/model_executor/model_output.py", "deepinfer/model_executor/sampling_inputs.py",
-    "deepinfer/model_executor/layer_utils.py", "deepinfer/model_executor/layers/mtp_info_pool.py",
+    LAYER_UTILS, "deepinfer/model_executor/layers/mtp_info_pool.py",
     "deepinfer/model_executor/models/v4_modules/cross_layer.py", "deepinfer/model_executor/model_metadata_utils.py",
     "deepinfer/model_executor/input_metadata/__init__.py", "deepinfer/model_executor/input_metadata/input_metadata.py",
     "deepinfer/model_executor/input_metadata/dflash.py", "deepinfer/model_executor/input_metadata/yoco.py",
@@ -130,7 +131,7 @@ def loaded(project, original, *, runner_project=None, worker_project=None, sampl
             ep = "deepinfer/model_executor/eplb/__init__.py"
             selected(runner, ep, SELECTIONS[ep], vars(eplb))
             def support_path(path):
-                return (original if path in (decoder_reference.CROSS_PATH, PARAMS) else runner) / path
+                return (original if path in (decoder_reference.CROSS_PATH, PARAMS, LAYER_UTILS) else runner) / path
 
             for path in [*SUPPORT, str(REL / "model_runner.py")]:
                 for n in ast.parse(support_path(path).read_bytes()).body:
@@ -149,13 +150,14 @@ def loaded(project, original, *, runner_project=None, worker_project=None, sampl
                         else:
                             value = type(name, (), {}) if name[:1].isupper() else missing(key)
                         setattr(obj, name, value)
-            package = sys.modules["deepinfer"]
-            params = module_name(PARAMS)
-            spec = importlib.util.spec_from_file_location(params, original / PARAMS)
-            sealed_params = importlib.util.module_from_spec(spec)
-            sys.modules[params] = sealed_params
-            spec.loader.exec_module(sealed_params)
-            package.sampling_params = sealed_params
+            for path in (PARAMS, LAYER_UTILS):
+                name = module_name(path)
+                spec = importlib.util.spec_from_file_location(name, original / path)
+                support = importlib.util.module_from_spec(spec)
+                sys.modules[name] = support
+                spec.loader.exec_module(support)
+                parent, _, short = name.rpartition(".")
+                setattr(sys.modules[parent], short, support)
             decoder_reference.load(original, module_name=decoder_reference.CROSS_MODULE)
             api = importlib.import_module(module)
             worker._base.ModelRunner, worker._base.CacheEngine = api.ModelRunner, api.CacheEngine

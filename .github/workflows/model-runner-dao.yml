@@ -66,6 +66,7 @@ jobs:
         run: |
           python -I -B DeepInfer/scripts/check_model_runner.py --list-sources > "$RUNNER_TEMP/reference-paths"
           python -I -B DeepInfer/scripts/check_model_config_loader.py --list-sources >> "$RUNNER_TEMP/reference-paths"
+          python -I -B DeepInfer/scripts/check_layer_utils.py --list-sources >> "$RUNNER_TEMP/reference-paths"
           mapfile -t sources < <(sort -u "$RUNNER_TEMP/reference-paths")
           test "${#sources[@]}" -gt 0
           mkdir -p "$RUNNER_TEMP/original"
@@ -76,17 +77,19 @@ jobs:
           python -I -B DeepInfer/scripts/check_model_runner.py --project DeepInfer \
             --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/runner.json"
 
-      - name: Compare model configuration with the frozen implementation
+      - name: Compare checkpoint configuration and attention-layer iteration with the frozen implementations
         run: |
           args=(--project DeepInfer --original "$RUNNER_TEMP/original/DeepInfer" --furnace "$DEEPINFER_DAO_FURNACE")
-          python -I -B DeepInfer/scripts/check_model_config_loader.py "${args[@]}" --report "$RUNNER_TEMP/model-config-normal.json"
-          python -I -B -O DeepInfer/scripts/check_model_config_loader.py "${args[@]}" --report "$RUNNER_TEMP/model-config-optimized.json"
+          for component in model_config_loader layer_utils; do
+            python -I -B "DeepInfer/scripts/check_${component}.py" "${args[@]}" --report "$RUNNER_TEMP/$component-normal.json"
+            python -I -B -O "DeepInfer/scripts/check_${component}.py" "${args[@]}" --report "$RUNNER_TEMP/$component-optimized.json"
+          done
 
       - name: Build from the source distribution and run the relocated wheel
         run: |
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
             --runner-original "$RUNNER_TEMP/original/DeepInfer" --model-config-original "$RUNNER_TEMP/original/DeepInfer" \
-            --report "$RUNNER_TEMP/packaging.json"
+            --layer-utils-original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/packaging.json"
 
       - name: Compare the checkout and relocated wheel
         working-directory: ${{ runner.temp }}
@@ -127,16 +130,26 @@ jobs:
               assert actual["transport_driver_starts"].keys() == transports.keys()
               for name, rows in transports.items():
                   assert starts(actual["transport_driver_starts"][name]) == starts(rows), (label, name)
-          for mode in ("normal", "optimized"):
-              config = json.loads(Path(f"model-config-{mode}.json").read_bytes())
-              wheel_config = package["installed_model_config"][mode]
-              assert config["verification_ok"] and wheel_config["verification_ok"]
-              assert Path(config["project_root"]).resolve() == Path(os.environ["GITHUB_WORKSPACE"], "DeepInfer").resolve()
-              assert config.keys() == wheel_config.keys()
-              for field in config.keys() - {"project_root"}:
-                  assert config[field] == wheel_config[field], (mode, field)
-              assert config["optimized"] == wheel_config["optimized"] == (mode == "optimized")
-              assert config["furnace_sha256"] == wheel_config["furnace_sha256"] == os.environ["FURNACE_SHA256"]
+          for component, package_field in (("model_config_loader", "installed_model_config"), ("layer_utils", "installed_layer_utils")):
+              for mode in ("normal", "optimized"):
+                  current = json.loads(Path(f"{component}-{mode}.json").read_bytes())
+                  wheel = package[package_field][mode]
+                  assert current["verification_ok"] and wheel["verification_ok"]
+                  assert Path(current["project_root"]).resolve() == Path(os.environ["GITHUB_WORKSPACE"], "DeepInfer").resolve()
+                  assert current.keys() == wheel.keys()
+                  # The layer iterator can reuse a furnace until its idle timeout.
+                  # Compare exact business calls and participating drivers across both runs.
+                  variable_fields = {"project_root"}
+                  if component == "layer_utils":
+                      variable_fields.add("furnace_starts")
+                      checkout_starts = current["furnace_starts"]
+                      wheel_starts = wheel["furnace_starts"]
+                      assert checkout_starts.keys() == wheel_starts.keys()
+                      assert all(checkout_starts[key] > 0 and wheel_starts[key] > 0 for key in checkout_starts)
+                  for field in current.keys() - variable_fields:
+                      assert current[field] == wheel[field], (component, mode, field)
+                  assert current["optimized"] == (mode == "optimized")
+                  assert current["furnace_sha256"] == os.environ["FURNACE_SHA256"]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               print("All 21 ModelRunner methods and both generators executed. The checkout and relocated "
                     "wheel reproduced the same eight Worker/ModelRunner/sampling combinations, native inputs "
@@ -148,8 +161,10 @@ jobs:
           name: model-runner-cpu-reports
           path: |
             ${{ runner.temp }}/runner.json
-            ${{ runner.temp }}/model-config-normal.json
-            ${{ runner.temp }}/model-config-optimized.json
+            ${{ runner.temp }}/model_config_loader-normal.json
+            ${{ runner.temp }}/model_config_loader-optimized.json
+            ${{ runner.temp }}/layer_utils-normal.json
+            ${{ runner.temp }}/layer_utils-optimized.json
             ${{ runner.temp }}/packaging.json
           if-no-files-found: error
           retention-days: 14

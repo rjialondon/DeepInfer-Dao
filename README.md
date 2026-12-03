@@ -8,9 +8,11 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-主仓登记的 298 个业务源文件中有 **26 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+主仓登记的 298 个业务源文件中有 **27 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
 
 模型配置加载已从原 `ModelConfig` 构造和恢复入口接入道码。样例里 18 个运行时 token 压缩后有 9 个 KV 位置，每块容纳 4 个位置，可用 3 块。配置请求 3 块能加载，改成 4 块就得到原版的容量错误。恢复对象时会重读同一份 `config.json`，改动词表大小后，恢复对象和先前已构造的对象分别读到 47 和 32。[配置加载对拍](DeepInfer/scripts/check_model_config_loader.py)
+
+注意力配置表里夹着模型输出头。元数据和 YOCO 现在通过道码逐层取配置，跳过输出头并保留各业务层的原对象。试卷改动一个消费层的稀疏索引和滑窗设置，密集注意力压缩率从 `[1]` 变成 `[1, 2]`，YOCO 随之启用隐藏状态共享。单独换掉输出头时，两项观察都保持原值。[运行时层号对拍](DeepInfer/scripts/check_layer_utils.py)
 
 采样链接入请求参数、目标与草稿协调器、采样辅助函数。8,193 行提示词分两批计算，三个请求分别得到 8,192 行、`None` 和 1 行。两请求推测解码时，只改第二轮的一个黄金 token，该轮输出由 `[6,2]` 变为 `[11,2]`，草稿回写会继续影响下一轮。[采样调用方与复跑方法](DeepInfer/doc/target-sampling-dao.md)
 

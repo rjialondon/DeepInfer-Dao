@@ -12,6 +12,7 @@ include deepinfer/model_executor/eplb/policy.dao deepinfer/model_executor/eplb/_
 include deepinfer/model_executor/layers/tilelang_ops/eplb_schedule.dao deepinfer/model_executor/layers/tilelang_ops/_eplb_schedule_driver.dao
 include deepinfer/sampling_params.dao deepinfer/_sampling_params_driver.dao
 include deepinfer/model_config_loader.dao deepinfer/_model_config_loader_driver.dao
+include deepinfer/model_executor/layer_utils.dao deepinfer/model_executor/_layer_utils_driver.dao
 include deepinfer/model_executor/layers/sampler.dao deepinfer/model_executor/layers/_sampler_driver.dao
 include deepinfer/model_executor/layers/sampler_utils.dao deepinfer/model_executor/layers/_sampler_utils_driver.dao
 include deepinfer/model_executor/layers/target_sampling.dao deepinfer/model_executor/layers/_target_sampling_driver.dao

@@ -52,8 +52,10 @@ HC_FILES = ("hc.py", "_hc_runtime.py", "_hc_driver.dao", "hc.dao")
 CROSS_LAYER_FILES = ("cross_layer.py", "_cross_layer_runtime.py", "_cross_layer_driver.dao", "cross_layer.dao")
 SAMPLING_PARAMS_FILES = ("sampling_params.py", "_sampling_params_runtime.py", "_sampling_params_driver.dao", "sampling_params.dao")
 MODEL_CONFIG_FILES = ("model_config_loader.py", "_model_config_loader_runtime.py", "_model_config_loader_driver.dao", "model_config_loader.dao")
+LAYER_UTILS_FILES = ("layer_utils.py", "_layer_utils_runtime.py", "_layer_utils_driver.dao", "layer_utils.dao")
 RESOURCE_PACKAGES = {
     "deepinfer": (*SAMPLING_PARAMS_FILES, *MODEL_CONFIG_FILES),
+    "deepinfer.model_executor": LAYER_UTILS_FILES,
     EPLB_PACKAGE: EPLB_FILES,
     "deepinfer.model_executor.layers.tilelang_ops": ("eplb_schedule.py", "_eplb_schedule_runtime.py",
                                                    "_eplb_schedule_driver.dao", "eplb_schedule.dao"),
@@ -193,7 +195,7 @@ def check(root, tmp, native, attention_original, index_original, index_previous,
           sampling_original=None, dflash_original=None, worker_original=None, runner_original=None, deepseek_original=None,
           decoder_layer_original=None, decoder_layer_checkout=None, eplb_original=None, eplb_checkout=None,
           hc_original=None, hc_checkout=None, cross_layer_original=None, cross_layer_previous=None, cross_layer_checkout=None,
-          sampling_params_original=None, model_config_original=None):
+          sampling_params_original=None, model_config_original=None, layer_utils_original=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -579,22 +581,28 @@ int main() {
         params = json.loads(report.read_bytes())
         assert params["verification_ok"]
         result["installed_sampling_params"] = params
-    if model_config_original:
-        installed_config = {}
+    config_checks = (
+        ("model_config", "check_model_config_loader.py", model_config_original, Path("deepinfer"), MODEL_CONFIG_FILES),
+        ("layer_utils", "check_layer_utils.py", layer_utils_original, Path("deepinfer/model_executor"), LAYER_UTILS_FILES),
+    )
+    for component, script, original, directory, filenames in config_checks:
+        if original is None:
+            continue
+        reports = {}
         for mode, flags in (("normal", ()), ("optimized", ("-O",))):
-            report = tmp / f"installed-model-config-{mode}.json"
-            run(*python, *flags, root / "scripts/check_model_config_loader.py", "--project", relocated,
-                "--original", model_config_original, "--furnace", env["DEEPINFER_DAO_FURNACE"],
+            report = tmp / f"installed-{component}-{mode}.json"
+            run(*python, *flags, root / "scripts" / script, "--project", relocated,
+                "--original", original, "--furnace", env["DEEPINFER_DAO_FURNACE"],
                 "--report", report, cwd=tmp, env=env)
             config = json.loads(report.read_bytes())
             assert config["verification_ok"] and config["direct_project_import"]
             assert Path(config["project_root"]).resolve() == relocated
             hashes = config["product_sha256"]
-            assert all(f"deepinfer/{name}" in hashes for name in MODEL_CONFIG_FILES)
+            assert all((directory / name).as_posix() in hashes for name in filenames)
             assert all(resource_hashes[Path(name)] == digest for name, digest in hashes.items())
-            installed_config[mode] = config
-        result["installed_model_config"] = installed_config
-        result["model_config_files_sha256"] = {name: resource_hashes[Path("deepinfer") / name] for name in MODEL_CONFIG_FILES}
+            reports[mode] = config
+        result[f"installed_{component}"] = reports
+        result[f"{component}_files_sha256"] = {name: resource_hashes[directory / name] for name in filenames}
     return result
 
 
@@ -616,6 +624,7 @@ if __name__ == "__main__":
         parser.add_argument("--mlp-previous", type=Path, help="previous delivery with Dao attention and indexer and the original expert layer")
         parser.add_argument("--sampling-params-original", type=Path, help="compare request parameters through admission and CPU scheduling from the relocated wheel")
         parser.add_argument("--model-config-original", type=Path, help="compare checkpoint configuration and candidate capacity from the relocated wheel")
+        parser.add_argument("--layer-utils-original", type=Path, help="compare lazy attention-layer iteration and its callers from the relocated wheel")
         parser.add_argument("--sampling-original", type=Path, help="run target sampling from the relocated wheel against the original DeepInfer tree")
         parser.add_argument("--dflash-original", type=Path, help="run the relocated DFlash draft model against the original DeepInfer tree")
         parser.add_argument("--worker-original", type=Path, help="run the relocated Worker against the original DeepInfer tree")
@@ -665,7 +674,8 @@ if __name__ == "__main__":
                            args.hc_checkout.resolve() if args.hc_checkout else None,
                            *(path.resolve() if path else None for path in cross_layer),
                            sampling_params_original=args.sampling_params_original.resolve() if args.sampling_params_original else None,
-                           model_config_original=args.model_config_original.resolve() if args.model_config_original else None)
+                           model_config_original=args.model_config_original.resolve() if args.model_config_original else None,
+                           layer_utils_original=args.layer_utils_original.resolve() if args.layer_utils_original else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))
