@@ -8,11 +8,11 @@ Dao also manages block references and checks whether a request can acquire both 
 
 ## Get the runtime
 
-To reproduce this port’s results, use the WangTian binary archive for your platform from the table below and verify its SHA-256. All three archives contain the older Xianglu runtime built from DaoCode commit `dddface150ad`. Results with a different runtime revision require a fresh comparison against the same upstream inputs.
+Daoguan (道观) publishes Xianglu. To reproduce this port’s results, download the archive for your platform from the WangTian (望天) repository using the links below and verify its SHA-256. All three archives contain the older Xianglu runtime built from DaoCode commit `dddface150ad`. Results with a different runtime revision require a fresh comparison against the same upstream inputs.
 
-Xianglu’s source is currently maintained privately and is planned for release alongside the main Dao repository. WangTian supplies the binaries under separate terms for personal study, research and running Dao programs. Commercial use and redistribution require the author's permission. [Publisher's terms](https://github.com/rjialondon/WangTian/blob/f83f37a162dd66be2204bdda3dcd28adb36ec177/香炉成品/说明.md)
+Xianglu’s source is currently maintained privately and is planned for release alongside the main Dao repository. The Xianglu binary distribution terms cover personal study, research and running Dao programs. Commercial use and redistribution require the author's permission. [Xianglu distribution terms on WangTian](https://github.com/rjialondon/WangTian/blob/f83f37a162dd66be2204bdda3dcd28adb36ec177/香炉成品/说明.md)
 
-| System | Archive SHA-256 | Publisher download |
+| System | Archive SHA-256 | Download from WangTian |
 | --- | --- | --- |
 | Linux x86-64 | `295334e6da701fd2cc2b3e4a2ec5a790b15869c7055b627b1cd042927c089a1d` | [香炉-linux-x86_64.tgz](https://raw.githubusercontent.com/rjialondon/WangTian/f83f37a162dd66be2204bdda3dcd28adb36ec177/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-x86_64.tgz) |
 | Linux arm64 | `dd184a73a7bc22b731e488b6a715c458471df194fb2d5c74282d6beddc6c82e8` | [香炉-linux-arm64.tgz](https://raw.githubusercontent.com/rjialondon/WangTian/f83f37a162dd66be2204bdda3dcd28adb36ec177/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-arm64.tgz) |

@@ -105,7 +105,7 @@ See [eval/README.md](eval/README.md).
 
 ## License
 
-DeepInfer and this Dao port are distributed under the Apache License 2.0. Bundled third-party components retain their own license terms and notices. The Xianglu runtime is distributed separately by WangTian. Commercial use or redistribution of that binary requires the publisher’s permission. [Package license](LICENSE) · [Xianglu distribution terms](doc/scheduler-dao.md#get-the-runtime)
+DeepInfer and this Dao port are distributed under the Apache License 2.0. Bundled third-party components retain their own license terms and notices. Daoguan (道观) publishes Xianglu. The WangTian (望天) repository hosts the binary archives used by this port. Commercial use or redistribution of the binaries requires permission under the Xianglu distribution terms. [Package license](LICENSE) · [Xianglu distribution terms](doc/scheduler-dao.md#get-the-runtime)
 
 ## Acknowledgments
 

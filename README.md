@@ -2,7 +2,7 @@
 
 这是 DeepSeek-AI 的 DeepInfer 推理框架的社区道码移植版。项目逐个选取能与原版对拍的 Python 或 C++ 源文件，把业务逻辑迁到同目录的 `.dao`，保留原有调用入口。运行时由香炉（Xianglu）执行道码。所用上游快照为 `7008148`，在本仓可用 `e52cbdd` 检出迁移前的源码。[上游快照](https://github.com/deepseek-ai/DeepInfer/tree/700814822b63fd04b73146b7deb346380cd90351) · [采集版本记录](DeepInfer-下载记录.json)
 
-本仓逐件交付已验收的移植成品，尚未迁移的业务沿用上游快照实现。道码和香炉仍在迭代，本批成品只在道码提交 `dddface150ad` 构建的旧版香炉上做过对拍。复跑时请从望天下载与平台对应的香炉成品，并按运行指南核对 SHA-256。香炉源码目前在私仓维护，计划随道码主仓一同开源。[本批香炉版本与指纹](DeepInfer/doc/scheduler-dao.md#get-the-runtime)
+本仓逐件交付已验收的移植成品，尚未迁移的业务沿用上游快照实现。道码和香炉仍在迭代，本批成品只在道码提交 `dddface150ad` 构建的旧版香炉上做过对拍。香炉由道观发布。复跑所用的这一版可从望天仓库下载，按平台选择成品并核对 SHA-256。香炉源码目前在私仓维护，计划随道码主仓一同开源。[本批香炉版本与指纹](DeepInfer/doc/scheduler-dao.md#get-the-runtime)
 
 DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the original call sites and compares results against a pinned upstream snapshot. [English build and runtime guide](DeepInfer/README.md)
 
@@ -31,4 +31,4 @@ printf 'Report: %s/result.json\n' "$check_dir"
 
 ## 许可证
 
-DeepInfer 主代码和本仓的道码移植沿用 Apache License 2.0。随源码收录的第三方组件遵循各自目录或文件中的许可和署名。香炉成品由望天单独发布，个人学习、研究和复跑可按其说明使用。商用或再分发香炉成品须获发布方许可。[项目许可证](LICENSE) · [第三方组件](DeepInfer/vendor) · [香炉发行说明](https://github.com/rjialondon/WangTian/blob/f83f37a162dd66be2204bdda3dcd28adb36ec177/香炉成品/说明.md)
+DeepInfer 主代码和本仓的道码移植沿用 Apache License 2.0。随源码收录的第三方组件遵循各自目录或文件中的许可和署名。道观发布的香炉成品适用单独的使用条款。个人学习、研究和复跑可按发行说明使用，商用或再分发须按说明取得许可。[项目许可证](LICENSE) · [第三方组件](DeepInfer/vendor) · [香炉发行说明](https://github.com/rjialondon/WangTian/blob/f83f37a162dd66be2204bdda3dcd28adb36ec177/香炉成品/说明.md)
