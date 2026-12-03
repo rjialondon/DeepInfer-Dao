@@ -306,6 +306,7 @@ setuptools.setup(
         ],
         "deepinfer.hugging_face": ["weights.dao", "names.dao", "loading.dao", "_loading_driver.dao"],
         "deepinfer.model_executor.eplb": ["policy.dao", "_policy_driver.dao"],
+        "deepinfer.model_executor.layers.tilelang_ops": ["eplb_schedule.dao", "_eplb_schedule_driver.dao"],
         "deepinfer.model_executor.layers": ["target_sampling.dao", "_target_sampling_driver.dao"],
         "deepinfer.model_executor.models": [
             "deepseek.dao", "_deepseek_driver.dao", "decoder_layer.dao", "_decoder_layer_driver.dao",

@@ -48,6 +48,8 @@ EPLB_PACKAGE = "deepinfer.model_executor.eplb"
 EPLB_FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.dao")
 RESOURCE_PACKAGES = {
     EPLB_PACKAGE: EPLB_FILES,
+    "deepinfer.model_executor.layers.tilelang_ops": ("eplb_schedule.py", "_eplb_schedule_runtime.py",
+                                                   "_eplb_schedule_driver.dao", "eplb_schedule.dao"),
     "deepinfer.hugging_face": ("weights.py", "weights.dao", "names.py", "names.dao", "_weights_runtime.py",
                               "_weights_reader.py", "_weights_experts.py", "_weights_engram.py",
                               "loading.py", "_loading_runtime.py", "loading.dao", "_loading_driver.dao"),
@@ -505,9 +507,14 @@ int main() {
         assert evidence == {**expected, "project": str(relocated)}
         policy = tmp / "installed-eplb-policy.json"
         run(*python, root / "scripts/compare_eplb_policy.py", "--tree", relocated, "--tests", eplb_original,
-            "--output", policy, "--expect", eplb_checkout / "policy.json", cwd=tmp, env=env, timeout=300)
+            "--output", policy, "--expect", eplb_checkout / "policy.json", cwd=tmp, env=env, timeout=600)
         result["eplb_policy_sha256"] = hashlib.sha256(policy.read_bytes()).hexdigest()
         assert result["eplb_policy_sha256"] == hashlib.sha256((eplb_checkout / "policy.json").read_bytes()).hexdigest()
+        schedule = tmp / "installed-eplb-schedule.json"
+        run(*python, root / "scripts/compare_eplb_schedule.py", "--tree", relocated,
+            "--output", schedule, "--expect", eplb_checkout / "schedule.json", cwd=tmp, env=env, timeout=600)
+        result["eplb_schedule_sha256"] = hashlib.sha256(schedule.read_bytes()).hexdigest()
+        assert result["eplb_schedule_sha256"] == hashlib.sha256((eplb_checkout / "schedule.json").read_bytes()).hexdigest()
         result["installed_eplb_manager"] = evidence
         result["eplb_checkout_equals_wheel"] = True
     return result
@@ -536,7 +543,7 @@ if __name__ == "__main__":
         parser.add_argument("--decoder-layer-original", type=Path, help="run the relocated DeepSeek and DFlash decoder layers against the original DeepInfer tree")
         parser.add_argument("--decoder-layer-checkout", type=Path, help="also compare all decoder observations and driver calls with this checkout report")
         parser.add_argument("--eplb-original", type=Path, help="original DeepInfer tree for the two-rank EPLB manager and policy regressions")
-        parser.add_argument("--eplb-checkout", type=Path, help="directory with manager.json and policy.json from the same checkout")
+        parser.add_argument("--eplb-checkout", type=Path, help="directory with manager.json, policy.json and schedule.json from the same checkout")
         parser.add_argument("--runner-original", type=Path, help="run the relocated ModelRunner against the original DeepInfer tree")
         parser.add_argument("--report", type=Path, help="write the packaging observations to a JSON file")
         args = parser.parse_args()

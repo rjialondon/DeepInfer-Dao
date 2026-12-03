@@ -9,6 +9,7 @@ include deepinfer/model_executor/models/v4_modules/attn.dao deepinfer/model_exec
 include deepinfer/model_executor/models/v4_modules/index_attn.dao deepinfer/model_executor/models/v4_modules/_index_attn_driver.dao
 include deepinfer/model_executor/models/v4_modules/mlp.dao deepinfer/model_executor/models/v4_modules/_mlp_driver.dao
 include deepinfer/model_executor/eplb/policy.dao deepinfer/model_executor/eplb/_policy_driver.dao
+include deepinfer/model_executor/layers/tilelang_ops/eplb_schedule.dao deepinfer/model_executor/layers/tilelang_ops/_eplb_schedule_driver.dao
 include deepinfer/model_executor/layers/target_sampling.dao deepinfer/model_executor/layers/_target_sampling_driver.dao
 include deepinfer/model_executor/models/mtp/dflash.dao deepinfer/model_executor/models/mtp/_dflash_driver.dao
 include deepinfer/worker/worker.dao deepinfer/worker/_worker_driver.dao

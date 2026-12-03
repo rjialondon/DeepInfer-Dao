@@ -6,9 +6,10 @@ on:
       - '.github/workflows/eplb-policy-dao.yml'
       - 'DeepInfer/deepinfer/model_executor/eplb/**'
       - 'DeepInfer/deepinfer/model_executor/layers/tilelang_ops/**'
-      - 'DeepInfer/deepinfer/model_executor/models/v4_modules/_attn_runtime.py'
+      - 'DeepInfer/deepinfer/**/_*runtime.py'
       - 'DeepInfer/scripts/check_eplb_manager.py'
       - 'DeepInfer/scripts/compare_eplb_policy.py'
+      - 'DeepInfer/scripts/compare_eplb_schedule.py'
       - 'DeepInfer/scripts/check_scheduler_package.py'
       - 'DeepInfer/MANIFEST.in'
       - 'DeepInfer/setup.py'
@@ -18,9 +19,10 @@ on:
       - '.github/workflows/eplb-policy-dao.yml'
       - 'DeepInfer/deepinfer/model_executor/eplb/**'
       - 'DeepInfer/deepinfer/model_executor/layers/tilelang_ops/**'
-      - 'DeepInfer/deepinfer/model_executor/models/v4_modules/_attn_runtime.py'
+      - 'DeepInfer/deepinfer/**/_*runtime.py'
       - 'DeepInfer/scripts/check_eplb_manager.py'
       - 'DeepInfer/scripts/compare_eplb_policy.py'
+      - 'DeepInfer/scripts/compare_eplb_schedule.py'
       - 'DeepInfer/scripts/check_scheduler_package.py'
       - 'DeepInfer/MANIFEST.in'
       - 'DeepInfer/setup.py'
@@ -78,6 +80,8 @@ jobs:
       - name: Compare the policy entry points, Gloo and real manager weight transfers
         run: |
           original="$RUNNER_TEMP/original/DeepInfer"
+          python -I -B DeepInfer/scripts/compare_eplb_schedule.py --tree "$original" --output "$RUNNER_TEMP/source-schedule.json"
+          python -I -B DeepInfer/scripts/compare_eplb_schedule.py --tree DeepInfer --output "$RUNNER_TEMP/schedule.json" --expect "$RUNNER_TEMP/source-schedule.json"
           python -I -B DeepInfer/scripts/compare_eplb_policy.py --tree "$original" --tests "$original" --output "$RUNNER_TEMP/source-policy.json"
           python -I -B DeepInfer/scripts/compare_eplb_policy.py --tree DeepInfer --tests "$original" --output "$RUNNER_TEMP/policy.json" --expect "$RUNNER_TEMP/source-policy.json"
           python -I -B DeepInfer/scripts/check_eplb_manager.py --project DeepInfer --original "$original" --report "$RUNNER_TEMP/manager.json"
@@ -103,6 +107,8 @@ jobs:
         with:
           name: eplb-policy-cpu-reports
           path: |
+            ${{ runner.temp }}/source-schedule.json
+            ${{ runner.temp }}/schedule.json
             ${{ runner.temp }}/source-policy.json
             ${{ runner.temp }}/policy.json
             ${{ runner.temp }}/manager.json

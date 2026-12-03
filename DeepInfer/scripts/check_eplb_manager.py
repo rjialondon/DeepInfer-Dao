@@ -27,8 +27,10 @@ SOURCE = {
     LEAVES / "update_eplb_step.py": "d78406229049cf86a50cd9b8a82df72eb6b3d757da7f38112600f9e75373762c",
     LEAVES / "eplb_schedule.py": "281afbfdab6f0cf89a73dc983b90391e0b8fd08e1f18f04050f30022b9ff5fdd",
 }
-ENTRY = ("schedule_experts_distributed", "schedule_experts", "_batch_greedy_indices")
-FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.dao")
+POLICY_ENTRY = ("schedule_experts_distributed", "schedule_experts", "_batch_greedy_indices")
+SCHEDULE_ENTRY = ("eplb_replicate", "eplb_replicate_ref", "eplb_batch_greedy", "eplb_batch_greedy_ref")
+SCHEDULE_FILES = ("eplb_schedule.py", "_eplb_schedule_runtime.py", "_eplb_schedule_driver.dao", "eplb_schedule.dao")
+POLICY_FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.dao")
 
 
 def sha(path):
@@ -57,6 +59,7 @@ def run_rank(rank, tree, scratch, dao):
     sys.modules[ops] = ModuleType(ops)
     from deepinfer.model_executor import eplb
     from deepinfer.model_executor.eplb import policy, shuffle
+    from deepinfer.model_executor.layers.tilelang_ops import eplb_schedule
     from deepinfer.model_executor.layers.tilelang_ops.update_eplb_step import update_eplb_step_ref
 
     assert Path(deepinfer.__file__).resolve() == tree / "deepinfer/__init__.py"
@@ -65,26 +68,40 @@ def run_rank(rank, tree, scratch, dao):
     assert eplb.schedule_experts_distributed is policy.schedule_experts_distributed
     assert eplb.expert_model_parallel_shuffle_inplace is shuffle.expert_model_parallel_shuffle_inplace
     assert Path(shuffle.__file__).resolve() == tree / EPLB / "shuffle.py"
-    assert Path(policy.eplb_replicate.__code__.co_filename).resolve() == tree / LEAVES / "eplb_schedule.py"
+    assert Path(eplb_schedule.__file__).resolve() == tree / LEAVES / "eplb_schedule.py"
+    assert policy.eplb_replicate is eplb_schedule.eplb_replicate
+    assert policy.eplb_batch_greedy is eplb_schedule.eplb_batch_greedy
     launched, called = [], Counter()
+    entries = {getattr(module, name).__code__: name for module, names in
+               ((policy, POLICY_ENTRY), (eplb_schedule, SCHEDULE_ENTRY)) for name in names}
+    bridges = ()
     if dao:
-        from deepinfer.model_executor.eplb import _policy_runtime as runtime
-        assert Path(runtime.__file__).resolve() == tree / EPLB / FILES[1]
-        assert runtime._host._DRIVER == tree / EPLB / FILES[2]
-        assert Path(runtime._host.__file__) == tree / BASE / "models/v4_modules/_attn_runtime.py"
+        from deepinfer.model_executor.eplb import _policy_runtime
+        from deepinfer.model_executor.layers.tilelang_ops import _eplb_schedule_runtime
+
+        assert Path(_policy_runtime.__file__).resolve() == tree / EPLB / POLICY_FILES[1]
+        assert _policy_runtime._host._DRIVER == tree / EPLB / POLICY_FILES[2]
+        assert Path(_policy_runtime._host.__file__).resolve() == tree / BASE / "models/v4_modules/_attn_runtime.py"
+        assert Path(_eplb_schedule_runtime.__file__).resolve() == tree / LEAVES / SCHEDULE_FILES[1]
+        bridges = (policy._dao_invoke, eplb_schedule._dao_invoke)
+        drivers = {tree / EPLB / POLICY_FILES[2], tree / LEAVES / SCHEDULE_FILES[2]}
+
         def record_start(event, args):
             if event == "subprocess.Popen":
                 executable, argv, _, _ = args
                 assert Path(executable) == Path(os.environ["DEEPINFER_DAO_FURNACE"]).resolve()
-                assert list(argv[1:]) == [str(tree / EPLB / FILES[2])]
-                launched.append(FILES[2])
+                assert len(argv) == 2 and Path(argv[1]) in drivers, argv
+                launched.append(Path(argv[1]).name)
         sys.addaudithook(record_start)
+
     def profile(frame, event, arg):
         if event == "call":
-            if frame.f_code.co_filename == policy.__file__ and frame.f_code.co_name in ENTRY:
-                called[frame.f_code.co_name] += 1
-            if dao and frame.f_code is runtime.invoke.__code__:
-                called["dao:" + frame.f_locals["name"]] += 1
+            if frame.f_code in entries:
+                called[entries[frame.f_code]] += 1
+            for bridge in bridges:
+                if frame.f_code is bridge.__code__ and frame.f_globals is bridge.__globals__:
+                    called["dao:" + frame.f_locals["name"]] += 1
+                    break
     dist.init_process_group("gloo", rank=rank, world_size=2, init_method=(scratch / "store").as_uri(),
                             timeout=timedelta(seconds=90))
     try:
@@ -136,10 +153,10 @@ def run_rank(rank, tree, scratch, dao):
         for layer in range(3):
             assert observations[0]["counts"][layer] != observations[1]["counts"][layer]
         assert set(transfers) == {"isend", "irecv"}
-        expected = dict.fromkeys(ENTRY, 2)
+        expected = dict.fromkeys((*POLICY_ENTRY, *SCHEDULE_ENTRY), 2)
         if dao:
-            expected.update({"dao:" + name: 2 for name in ENTRY})
-            assert launched
+            expected.update({"dao:" + name: 2 for name in (*POLICY_ENTRY, *SCHEDULE_ENTRY)})
+            assert set(launched) == {driver.name for driver in drivers}
         assert called == expected
         result = dict(observations=observations, p2p=dict(Counter(transfers)), calls=dict(called), launches=launched)
         (scratch / f"rank-{rank}.json").write_text(json.dumps(result))
@@ -167,7 +184,7 @@ def main():
     project, original = args.project.resolve(), args.original.resolve()
     for path, expected in SOURCE.items():
         assert sha(original / path) == expected, path
-        if path != EPLB / "policy.py":
+        if path not in (EPLB / "policy.py", LEAVES / "eplb_schedule.py"):
             assert sha(project / path) == expected, path
     source, installed = pair(original, False), pair(project, True)
     for expected, actual in zip(source, installed, strict=True):
@@ -175,7 +192,8 @@ def main():
             assert expected[field] == actual[field]
     output = dict(baseline=BASELINE, project=str(project), source_sha256={str(k):v for k,v in SOURCE.items()},
                   furnace_sha256=sha(Path(os.environ["DEEPINFER_DAO_FURNACE"])),
-                  runtime_sha256={name:sha(project / EPLB / name) for name in FILES},
+                  runtime_sha256={name:sha(project / path / name) for path, names in
+                                  ((EPLB, POLICY_FILES), (LEAVES, SCHEDULE_FILES)) for name in names},
                   source=source, dao=installed)
     args.report.write_text(json.dumps(output, indent=2) + "\n")
 
