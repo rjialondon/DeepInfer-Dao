@@ -32,7 +32,7 @@ EXTERNAL = {"deep_ep", "deep_gemm", "tile_kernels", "deep_select"}
 @contextmanager
 def loaded(project, original, *, model_project=None, execution_project=None, sampling_project=None,
            decoder_project=None, dflash_project=None, target_project=None, yoco_project=None, weights_project=None, names_project=None,
-           loading_project=None, native=None):
+           loading_project=None, hc_project=None, native=None):
     import torch
 
     project, original = Path(project).resolve(), Path(original).resolve()
@@ -42,7 +42,8 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
     draft_root = Path(dflash_project or sampling).resolve()
     target_root = Path(target_project or sampling).resolve()
     decoder_root = Path(decoder_project or original).resolve()
-    variants = {REL / "deepseek.py": model, draft_loader.REL / "dflash.py": draft_root,
+    hc = Path(draft_loader.decoder_reference.HC_PATH)
+    variants = {hc: Path(hc_project or original).resolve(), REL / "deepseek.py": model, draft_loader.REL / "dflash.py": draft_root,
                 sampling_loader.REL / "target_sampling.py": target_root,
                 REL / "decoder_layer.py": decoder_root, Path(draft_cache.YOCO): Path(yoco_project or original).resolve(),
                 HF_WEIGHTS: Path(weights_project or original).resolve(), HF_NAMES: Path(names_project or original).resolve(),
@@ -138,6 +139,7 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
                 finally:
                     package.__path__ = original_paths
 
+            load_dependency(hc)
             load_dependency(Path(draft_cache.YOCO))
             load_dependency(HF_NAMES)
             load_dependency(HF_WEIGHTS)
@@ -190,7 +192,7 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
             assert api.DFlash is draft.DFlash and api.Sampler is sampler.Sampler and sampler.TargetSampling is target.TargetSampling
             yield api
         finally:
-            for name in ("deepinfer.hugging_face._loading_runtime", PACKAGE+".v4_modules._yoco_runtime", PACKAGE+"._deepseek_runtime", PACKAGE+"._decoder_layer_runtime", PACKAGE+".mtp._dflash_runtime",
+            for name in (PACKAGE+".v4_modules._hc_runtime", "deepinfer.hugging_face._loading_runtime", PACKAGE+".v4_modules._yoco_runtime", PACKAGE+"._deepseek_runtime", PACKAGE+"._decoder_layer_runtime", PACKAGE+".mtp._dflash_runtime",
                          PACKAGE+".v4_modules._mlp_runtime", "deepinfer.model_executor.layers._target_sampling_runtime"):
                 rt = sys.modules.get(name)
                 if rt is not None:

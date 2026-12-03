@@ -64,7 +64,10 @@ jobs:
 
       - name: Extract the decoder layers, callers and CPU references from the original commit
         run: |
-          python -I -B DeepInfer/scripts/check_decoder_layer.py --list-sources > "$RUNNER_TEMP/reference-paths"
+          {
+            python -I -B DeepInfer/scripts/check_decoder_layer.py --list-sources
+            python -I -B DeepInfer/scripts/check_hc.py --list-sources
+          } | sort -u > "$RUNNER_TEMP/reference-paths"
           mapfile -t sources < "$RUNNER_TEMP/reference-paths"
           test "${#sources[@]}" -gt 0
           mkdir -p "$RUNNER_TEMP/original"
@@ -75,11 +78,18 @@ jobs:
           python -I -B DeepInfer/scripts/check_decoder_layer.py --project DeepInfer \
             --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/decoder-layer.json"
 
+      - name: Compare residual mixing from the HC, decoder and draft entry points
+        run: |
+          original="$RUNNER_TEMP/original/DeepInfer"
+          python -I -B DeepInfer/scripts/check_hc.py --project DeepInfer --original "$original" --report "$RUNNER_TEMP/hc.json"
+          python -I -B DeepInfer/scripts/check_decoder_layer.py --hc-only --project DeepInfer --original "$original" --report "$RUNNER_TEMP/hc-callers.json"
+
       - name: Build from the source distribution and run the relocated wheel
         run: |
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
             --decoder-layer-original "$RUNNER_TEMP/original/DeepInfer" \
-            --decoder-layer-checkout "$RUNNER_TEMP/decoder-layer.json" --report "$RUNNER_TEMP/packaging.json"
+            --decoder-layer-checkout "$RUNNER_TEMP/decoder-layer.json" \
+            --hc-original "$RUNNER_TEMP/original/DeepInfer" --hc-checkout "$RUNNER_TEMP" --report "$RUNNER_TEMP/packaging.json"
 
       - name: Verify the baseline and published furnace used by both runs
         working-directory: ${{ runner.temp }}
@@ -91,7 +101,7 @@ jobs:
 
           checkout = json.loads(Path("decoder-layer.json").read_bytes())
           package = json.loads(Path("packaging.json").read_bytes())
-          assert package["decoder_layer_checkout_equals_wheel"]
+          assert package["decoder_layer_checkout_equals_wheel"] and package["hc_checkout_equals_wheel"]
           for report in (checkout, package["installed_decoder_layer"]):
               assert report["verification_ok"]
               assert report["source_commit"] == os.environ["BASELINE"]
@@ -112,6 +122,8 @@ jobs:
           name: decoder-layer-cpu-reports
           path: |
             ${{ runner.temp }}/decoder-layer.json
+            ${{ runner.temp }}/hc.json
+            ${{ runner.temp }}/hc-callers.json
             ${{ runner.temp }}/packaging.json
           if-no-files-found: error
           retention-days: 14

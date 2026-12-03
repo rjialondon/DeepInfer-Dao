@@ -251,9 +251,10 @@ def oracle_attn(x, slots, md, a, w):
 def make_hc_layer(ref, layer, mode):
     layer.hc_enabled = mode != "plain"
     # Original decoder's stub base from the attn loader has no HC methods. Bind the original production mixin.
-    for name in ("attn_norm_forward","ffn_norm_forward","_attn_hc_modules","_ffn_hc_modules","_hc_fused_post_pre","_hc_pre"):
-        setattr(layer,name,getattr(ref.HCLayerMixin,name).__get__(layer))
-    layer.hc_post=ref.HCLayerMixin.hc_post
+    if not isinstance(layer, ref.HCLayerMixin):
+        for name in ("attn_norm_forward","ffn_norm_forward","_attn_hc_modules","_ffn_hc_modules","_hc_fused_post_pre","_hc_pre"):
+            setattr(layer,name,getattr(ref.HCLayerMixin,name).__get__(layer))
+        layer.hc_post=ref.HCLayerMixin.hc_post
     layer.hc_mult=4
     layer.hc_pre_eps,layer.hc_norm_eps,layer.hc_sinkhorn_eps=1e-5,1e-5,1e-6
     layer.hc_post_mult_value,layer.hc_sinkhorn_repeat=2.,4

@@ -60,7 +60,7 @@ def check_inputs(project, original, native_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"The reference manifest differs from {BASELINE}")
-    replaced = {*map(str, MODULES.values()), draft_loader.decoder_reference.PATH, loader.draft_cache.YOCO,
+    replaced = {*map(str, MODULES.values()), draft_loader.decoder_reference.PATH, loader.draft_cache.YOCO, draft_loader.decoder_reference.HC_PATH,
                 str(loader.HF_WEIGHTS), str(loader.HF_NAMES), str(loader.HF_LOADING),
                 "deepinfer/model_executor/eplb/policy.py"}
     for path, expected in sources.items():

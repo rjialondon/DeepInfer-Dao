@@ -1,0 +1,75 @@
+震 卷首 展
+家人 "hc" "hc.dao"
+离 "_fused_cast_kwargs" hc "_fused_cast_kwargs"
+离 "HCLayerMixin____init__" hc "HCLayerMixin____init__"
+离 "HCLayerMixin___attn_hc_modules" hc "HCLayerMixin___attn_hc_modules"
+离 "HCLayerMixin___ffn_hc_modules" hc "HCLayerMixin___ffn_hc_modules"
+离 "HCLayerMixin__attn_norm_forward" hc "HCLayerMixin__attn_norm_forward"
+离 "HCLayerMixin__ffn_norm_forward" hc "HCLayerMixin__ffn_norm_forward"
+离 "HCLayerMixin__hc_post" hc "HCLayerMixin__hc_post"
+离 "HCLayerMixin___hc_fused_post_pre" hc "HCLayerMixin___hc_fused_post_pre"
+离 "HCLayerMixin___mega_mhc" hc "HCLayerMixin___mega_mhc"
+离 "HCLayerMixin___hc_pre" hc "HCLayerMixin___hc_pre"
+离 "HCHead____init__" hc "HCHead____init__"
+离 "HCHead__forward" hc "HCHead__forward"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "_fused_cast_kwargs" {
+        召 _fused_cast_kwargs debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "HCLayerMixin.__init__" {
+        召 HCLayerMixin____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "HCLayerMixin._attn_hc_modules" {
+        召 HCLayerMixin___attn_hc_modules debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "HCLayerMixin._ffn_hc_modules" {
+        召 HCLayerMixin___ffn_hc_modules debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "HCLayerMixin.attn_norm_forward" {
+        召 HCLayerMixin__attn_norm_forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "HCLayerMixin.ffn_norm_forward" {
+        召 HCLayerMixin__ffn_norm_forward debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "HCLayerMixin.hc_post" {
+        召 HCLayerMixin__hc_post debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "HCLayerMixin._hc_fused_post_pre" {
+        召 HCLayerMixin___hc_fused_post_pre debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "HCLayerMixin._mega_mhc" {
+        召 HCLayerMixin___mega_mhc debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "HCLayerMixin._hc_pre" {
+        召 HCLayerMixin___hc_pre debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "HCHead.__init__" {
+        召 HCHead____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "HCHead.forward" {
+        召 HCHead__forward debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

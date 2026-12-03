@@ -46,6 +46,7 @@ DEEPSEEK_FILES = ("deepseek.py", "_deepseek_runtime.py", "_deepseek_driver.dao",
 DECODER_FILES = ("decoder_layer.py", "_decoder_layer_runtime.py", "_decoder_layer_driver.dao", "decoder_layer.dao")
 EPLB_PACKAGE = "deepinfer.model_executor.eplb"
 EPLB_FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.dao")
+HC_FILES = ("hc.py", "_hc_runtime.py", "_hc_driver.dao", "hc.dao")
 RESOURCE_PACKAGES = {
     EPLB_PACKAGE: EPLB_FILES,
     "deepinfer.model_executor.layers.tilelang_ops": ("eplb_schedule.py", "_eplb_schedule_runtime.py",
@@ -54,7 +55,7 @@ RESOURCE_PACKAGES = {
                               "_weights_reader.py", "_weights_experts.py", "_weights_engram.py",
                               "loading.py", "_loading_runtime.py", "loading.dao", "_loading_driver.dao"),
     DEEPSEEK_PACKAGE: (*DEEPSEEK_FILES, *DECODER_FILES),
-    ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES), LAYER_PACKAGE: SAMPLING_FILES,
+    ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES, *HC_FILES), LAYER_PACKAGE: SAMPLING_FILES,
     DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES),
 }
 HEADERS = ("scheduler.hpp", "block_manager.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
@@ -184,7 +185,8 @@ def verify_decoder_reference(evidence, original, resource_hashes):
 
 def check(root, tmp, native, attention_original, index_original, index_previous, mlp_original=None, mlp_previous=None,
           sampling_original=None, dflash_original=None, worker_original=None, runner_original=None, deepseek_original=None,
-          decoder_layer_original=None, decoder_layer_checkout=None, eplb_original=None, eplb_checkout=None):
+          decoder_layer_original=None, decoder_layer_checkout=None, eplb_original=None, eplb_checkout=None,
+          hc_original=None, hc_checkout=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -337,7 +339,7 @@ int main() {
     }
     attention_dir = relocated / ATTENTION_DIR
     if any((attention_original, index_original, mlp_original, sampling_original,
-            dflash_original, worker_original, runner_original, deepseek_original, decoder_layer_original, eplb_original)):
+            dflash_original, worker_original, runner_original, deepseek_original, decoder_layer_original, eplb_original, hc_original)):
         run(*python, this, "probe-attention", relocated, cwd=tmp, env=env)
     if attention_original:
         report = tmp / "installed-attention.json"
@@ -496,6 +498,18 @@ int main() {
             compare_decoder_checkout(json.loads(decoder_layer_checkout.read_bytes()), evidence, root, relocated)
             result["decoder_layer_checkout_equals_wheel"] = True
         result["installed_decoder_layer"] = evidence
+    if hc_original:
+        for name, script, args in (
+            ("hc", "check_hc.py", []),
+            ("hc-callers", "check_decoder_layer.py", ["--hc-only"]),
+        ):
+            report = tmp / f"installed-{name}.json"
+            run(*python, root / "scripts" / script, *args, "--project", relocated,
+                "--original", hc_original, "--report", report, cwd=tmp, env=env, timeout=600)
+            evidence = json.loads(report.read_bytes())
+            assert evidence == json.loads((hc_checkout / f"{name}.json").read_bytes()), name
+            result[f"installed_{name.replace('-', '_')}"] = evidence
+        result["hc_checkout_equals_wheel"] = True
     if eplb_original:
         manager = tmp / "installed-eplb-manager.json"
         run(*python, root / "scripts/check_eplb_manager.py", "--project", relocated, "--original", eplb_original,
@@ -542,6 +556,8 @@ if __name__ == "__main__":
         parser.add_argument("--deepseek-original", type=Path, help="run the relocated DeepSeek model against the original DeepInfer tree")
         parser.add_argument("--decoder-layer-original", type=Path, help="run the relocated DeepSeek and DFlash decoder layers against the original DeepInfer tree")
         parser.add_argument("--decoder-layer-checkout", type=Path, help="also compare all decoder observations and driver calls with this checkout report")
+        parser.add_argument("--hc-original", type=Path, help="original DeepInfer tree for residual mixing and its callers")
+        parser.add_argument("--hc-checkout", type=Path, help="directory containing hc.json and hc-callers.json from the checkout")
         parser.add_argument("--eplb-original", type=Path, help="original DeepInfer tree for the two-rank EPLB manager and policy regressions")
         parser.add_argument("--eplb-checkout", type=Path, help="directory with manager.json, policy.json and schedule.json from the same checkout")
         parser.add_argument("--runner-original", type=Path, help="run the relocated ModelRunner against the original DeepInfer tree")
@@ -551,6 +567,8 @@ if __name__ == "__main__":
             parser.error("supply --index-original and --index-previous together")
         if bool(args.mlp_original) != bool(args.mlp_previous):
             parser.error("supply --mlp-original and --mlp-previous together")
+        if bool(args.hc_original) != bool(args.hc_checkout):
+            parser.error("supply --hc-original and --hc-checkout together")
         if bool(args.eplb_original) != bool(args.eplb_checkout):
             parser.error("supply --eplb-original and --eplb-checkout together")
         if args.decoder_layer_checkout and not args.decoder_layer_original:
@@ -570,7 +588,9 @@ if __name__ == "__main__":
                            args.decoder_layer_original.resolve() if args.decoder_layer_original else None,
                            args.decoder_layer_checkout,
                            args.eplb_original.resolve() if args.eplb_original else None,
-                           args.eplb_checkout.resolve() if args.eplb_checkout else None)
+                           args.eplb_checkout.resolve() if args.eplb_checkout else None,
+                           args.hc_original.resolve() if args.hc_original else None,
+                           args.hc_checkout.resolve() if args.hc_checkout else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))

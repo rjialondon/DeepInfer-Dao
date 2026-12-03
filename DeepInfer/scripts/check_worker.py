@@ -54,7 +54,7 @@ def check_inputs(project, original, ring_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"Original source manifest differs from {BASELINE}")
-    replaced = {*map(str, MODULES.values()), feedback.RUNNER, feedback.CAUSAL, draft_loader.decoder_reference.PATH}
+    replaced = {*map(str, MODULES.values()), feedback.RUNNER, feedback.CAUSAL, draft_loader.decoder_reference.PATH, draft_loader.decoder_reference.HC_PATH}
     for name, expected in sources.items():
         # Native ZOS fixtures use the original scheduling ABI, also for the installed-wheel run.
         if name.startswith("csrc/"):

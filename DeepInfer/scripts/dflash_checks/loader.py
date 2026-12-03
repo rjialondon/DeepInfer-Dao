@@ -65,7 +65,7 @@ def loaded(project, original, *, dflash_project=None, target_project=None, nativ
                 parent = key.rpartition(".")[0]
                 parent_root = dflash_project if parent == PACKAGE else project
                 namespace(parent).__path__ = [str(parent_root.joinpath(*parent.split(".")))]
-            selected = {decoder_reference.PATH: original, str(REL / "dflash.py"): dflash_project}
+            selected = {decoder_reference.HC_PATH: original, decoder_reference.PATH: original, str(REL / "dflash.py"): dflash_project}
             for path in (*SUPPORT, str(REL / "dflash.py")):
                 root = selected.get(path, project)
                 for stmt in ast.parse((root/path).read_bytes()).body:
@@ -94,6 +94,7 @@ def loaded(project, original, *, dflash_project=None, target_project=None, nativ
             base.envs.DEEPINFER_DFLASH_CONFIDENCE_HEAD_TEMPERATURE = 1.0
             base.envs.DEEPINFER_DFLASH_CUDAGRAPH_BATCH_SIZE_INTERVAL = 8
             namespace("deepinfer.model_executor.eplb").preserve_statistics = sampling_loader.quiet
+            decoder_reference.load(original, module_name=decoder_reference.HC_MODULE)
             decoder = decoder_reference.load(original)
             api = importlib.import_module(name)
             graph = importlib.import_module(module_name(GRAPH))

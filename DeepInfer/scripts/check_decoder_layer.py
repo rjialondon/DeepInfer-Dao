@@ -53,7 +53,7 @@ def check_inputs(project, original, native_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"Reference files differ from {BASELINE}")
-    replaced = {*map(str, MODULES.values()), previous.loader.draft_cache.YOCO,
+    replaced = {*map(str, MODULES.values()), previous.loader.draft_cache.YOCO, previous.draft_loader.decoder_reference.HC_PATH,
                 str(previous.loader.HF_WEIGHTS), str(previous.loader.HF_NAMES), str(previous.loader.HF_LOADING),
                 "deepinfer/model_executor/eplb/policy.py"}
     for name, expected in sources.items():
@@ -374,6 +374,7 @@ def run(project, original, native_source, work):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--hc-only", action="store_true", help="compare the HC mixin and head in their decoder and model callers")
     parser.add_argument("--yoco-only", action="store_true", help="run the YOCO dependency comparison on its own")
     parser.add_argument("--list-sources", action="store_true", help="print paths needed from the e52cbdd baseline")
     parser.add_argument("--project", type=Path, help="checkout or installed wheel containing deepinfer/")
@@ -387,10 +388,12 @@ if __name__ == "__main__":
         if not all((args.project, args.original, args.report)) or not __debug__:
             parser.error("enable assertions and supply --project, --original and --report")
         with tempfile.TemporaryDirectory(prefix="deepinfer-decoder-") as temp:
-            result = yoco_check(args.project.resolve(), args.original.resolve()) if args.yoco_only else run(
-                args.project.resolve(),
-                args.original.resolve(),
-                (args.native_source or args.project).resolve(),
-                Path(temp),
-            )
+            project, original = args.project.resolve(), args.original.resolve()
+            if args.hc_only:
+                from decoder_layer_checks import hc
+                result = hc.compare(project, original)
+            elif args.yoco_only:
+                result = yoco_check(project, original)
+            else:
+                result = run(project, original, (args.native_source or args.project).resolve(), Path(temp))
         args.report.write_text(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False) + "\n")

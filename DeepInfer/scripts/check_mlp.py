@@ -37,7 +37,7 @@ def check_inputs(original, previous, project):
     source = {name: sha(original / name) for name in sorted(support)}
     for root in (previous, project):
         for name, expected in source.items():
-            path = (original if root == project and name == attention_loader.decoder_reference.PATH else root) / name
+            path = (original if root == project and name in (attention_loader.decoder_reference.PATH, attention_loader.decoder_reference.HC_PATH) else root) / name
             if name.startswith("vendor/") and not path.exists():
                 continue  # Installed wheels take the test references from the original checkout.
             if sha(path) != expected:

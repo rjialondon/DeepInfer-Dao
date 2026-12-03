@@ -35,7 +35,7 @@ def run(api):
         return value, None, trunk if residual is not None else None
 
     ns = {"torch": torch, "nn": torch.nn, "reconstruct_param": api.reconstruct_param, "norm_forward": norm_kernel}
-    source = api._sealed_root
+    source = api._reference_root
     extract(source / HC, ["_fused_cast_kwargs"], ns)
     extract(source / HC, ["attn_norm_forward", "ffn_norm_forward"], ns, "HCLayerMixin")
     extract(source / NORM, ["RMSNorm"], ns)
