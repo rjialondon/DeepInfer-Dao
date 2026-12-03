@@ -2,6 +2,8 @@
 
 这是 DeepSeek-AI 的 DeepInfer 推理框架的社区道码移植版。项目逐个选取能与原版对拍的 Python 或 C++ 源文件，把业务逻辑迁到同目录的 `.dao`，保留原有调用入口。运行时由香炉（Xianglu）执行道码。所用上游快照为 `7008148`，在本仓可用 `e52cbdd` 检出迁移前的源码。[上游快照](https://github.com/deepseek-ai/DeepInfer/tree/700814822b63fd04b73146b7deb346380cd90351) · [采集版本记录](DeepInfer-下载记录.json)
 
+本仓逐件交付已验收的移植成品，尚未迁移的业务沿用上游快照实现。道码和香炉仍在迭代，本批成品只在道码提交 `dddface150ad` 构建的旧版香炉上做过对拍。复跑时请从望天下载与平台对应的香炉成品，并按运行指南核对 SHA-256。香炉源码目前在私仓维护，计划随道码主仓一同开源。[本批香炉版本与指纹](DeepInfer/doc/scheduler-dao.md#get-the-runtime)
+
 DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the original call sites and compares results against a pinned upstream snapshot. [English build and runtime guide](DeepInfer/README.md)
 
 ## 已验证的范围

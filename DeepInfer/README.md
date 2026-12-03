@@ -1,10 +1,12 @@
 # DeepInfer
 
-DeepInfer is the high-performance inference framework that powers DeepSeek's large-scale production services. This open-source release provides offline inference with the core features needed for serving at scale.
+DeepInfer is the high-performance inference framework that powers DeepSeek's large-scale production services. The upstream release provides offline inference with the core features needed for serving at scale.
 
 DeepInfer-Dao is a community port that runs selected DeepInfer operations through Xianglu (香炉). The port covers scheduling and cache block management, V4 attention and expert placement, model execution, sampling, Hugging Face loading, residual mixing, and cross-layer cache sharing. The port's regression suites compare against a pinned upstream snapshot on CPU. The accelerator specifications and benchmark results below come from upstream DeepInfer. [Dao port overview and CPU quick start](https://github.com/rjialondon/DeepInfer-Dao#readme)
 
-Set `DEEPINFER_DAO_FURNACE` to the absolute path of the Xianglu executable before running a migrated component. [Runtime setup and scheduler checks](doc/scheduler-dao.md) · [V4 attention, indexer and expert checks](doc/attention-dao.md) · [Target sampling and DFlash checks](doc/target-sampling-dao.md) · [Worker and ModelRunner checks](doc/worker-dao.md) · [DeepSeek model and decoder checks](doc/deepseek-dao.md)
+Dao and Xianglu are still evolving. Each ported component is published after testing. For the current set, the results apply to the older Xianglu binaries built from DaoCode revision `dddface150ad`. Xianglu’s source is currently private and is planned for release alongside the main Dao repository.
+
+To reproduce these results, select the binary for your platform from the runtime guide, verify its SHA-256, and set `DEEPINFER_DAO_FURNACE` to the absolute path of the executable. [Runtime setup and scheduler checks](doc/scheduler-dao.md) · [V4 attention, indexer and expert checks](doc/attention-dao.md) · [Target sampling and DFlash checks](doc/target-sampling-dao.md) · [Worker and ModelRunner checks](doc/worker-dao.md) · [DeepSeek model and decoder checks](doc/deepseek-dao.md)
 
 Supported models:
 
