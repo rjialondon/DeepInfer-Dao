@@ -51,7 +51,8 @@ def loaded(project, impl_dir, original):
         modules = {name[:-3].replace("/", ".") for name in SUPPORT} | {PACKAGE + ".mlp"}
         for name in modules:
             namespace(name.rpartition(".")[0])
-        dependencies = [(original if name == decoder_reference.PATH else project) / name for name in SUPPORT]
+        fixed = (decoder_reference.PATH, decoder_reference.CROSS_PATH)
+        dependencies = [(original if name in fixed else project) / name for name in SUPPORT]
         for filename in [*dependencies, impl_dir / "mlp.py"]:
             for stmt in ast.parse(filename.read_bytes()).body:
                 if isinstance(stmt, ast.Import):
@@ -67,6 +68,7 @@ def loaded(project, impl_dir, original):
                         setattr(mod, name, type(name, (), {}) if name[0].isupper() else missing(stmt.module + "." + name))
         base = namespace("deepinfer")
         base.AttrDict = importlib.import_module("deepinfer.attrdict").AttrDict
+        decoder_reference.load(original, module_name=decoder_reference.CROSS_MODULE)
         base.envs = SimpleNamespace(DEEPINFER_USERBUFFER_COMM_SMS=4, DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE="compact")
         base.PLATFORM = SimpleNamespace(is_gpu=False, is_npu=False, fp8_sf_type=torch.int32)
         namespace("deepinfer.logger").init_logger = logging.getLogger

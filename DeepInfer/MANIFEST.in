@@ -18,5 +18,6 @@ include deepinfer/model_executor/models/deepseek.dao deepinfer/model_executor/mo
 include deepinfer/model_executor/models/decoder_layer.dao deepinfer/model_executor/models/_decoder_layer_driver.dao
 include deepinfer/model_executor/models/v4_modules/yoco.dao deepinfer/model_executor/models/v4_modules/_yoco_driver.dao
 include deepinfer/model_executor/models/v4_modules/hc.dao deepinfer/model_executor/models/v4_modules/_hc_driver.dao
+include deepinfer/model_executor/models/v4_modules/cross_layer.dao deepinfer/model_executor/models/v4_modules/_cross_layer_driver.dao
 include deepinfer/hugging_face/weights.dao deepinfer/hugging_face/names.dao
 include deepinfer/hugging_face/loading.dao deepinfer/hugging_face/_loading_driver.dao

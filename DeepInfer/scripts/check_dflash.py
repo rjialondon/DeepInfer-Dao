@@ -48,8 +48,9 @@ def check_inputs(project, original):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError("The reference manifest does not match the e52cbdd baseline")
+    ref = loader.decoder_reference
     for name, expected in sources.items():
-        if name in {cache.RUNNER, cache.MODEL, cache.YOCO, loader.decoder_reference.PATH, loader.decoder_reference.HC_PATH} or Path(name) in MODULES.values():
+        if name in {cache.RUNNER, cache.MODEL, cache.YOCO, ref.PATH, ref.HC_PATH, ref.CROSS_PATH} or Path(name) in MODULES.values():
             continue
         if name.startswith("vendor/") and not (project / name).exists():
             continue

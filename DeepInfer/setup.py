@@ -316,6 +316,7 @@ setuptools.setup(
         "deepinfer.model_executor.models.v4_modules": [
             "attn.dao", "_attn_driver.dao", "index_attn.dao", "_index_attn_driver.dao",
             "mlp.dao", "_mlp_driver.dao", "yoco.dao", "_yoco_driver.dao", "hc.dao", "_hc_driver.dao",
+            "cross_layer.dao", "_cross_layer_driver.dao",
         ],
     },
     exclude_package_data={"deepinfer._dao": ["*.hpp", "*.h", "*.cpp", "*.asc"]},

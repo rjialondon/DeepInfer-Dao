@@ -104,7 +104,7 @@ def loaded(project, impl_dir, original=None):
             base.PLATFORM = SimpleNamespace(is_gpu=False,fp8_sf_type=torch.int32)
             base.AttrDict = load("deepinfer.attrdict",disk(SUPPORT[0])).AttrDict
             load("deepinfer.engine.engine_type",disk(SUPPORT[1]))
-            load(PACKAGE+".cross_layer",disk(SUPPORT[2]))
+            decoder_reference.load(original, module_name=decoder_reference.CROSS_MODULE)
             classes(SUPPORT[3],{"Movable"},"from __future__ import annotations")
             load("deepinfer.model_executor.utils",work/SUPPORT[3])
             classes(SUPPORT[4],{"NormArgs","RopeArgs","CastArgs","KVCacheOutArgs"},

@@ -49,7 +49,8 @@ def check_inputs(project, original, native_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"Original source manifest differs from {BASELINE}")
-    replaced = {*map(str, MODULES.values()), feedback.CAUSAL, draft_cache.YOCO, draft_loader.decoder_reference.PATH, draft_loader.decoder_reference.HC_PATH}
+    ref = draft_loader.decoder_reference
+    replaced = {*map(str, MODULES.values()), feedback.CAUSAL, draft_cache.YOCO, ref.PATH, ref.HC_PATH, ref.CROSS_PATH}
     for path, expected in sources.items():
         if path.startswith("csrc/"):
             if path in native.DELIVERED_FILES and sha(native_source / path) != expected:

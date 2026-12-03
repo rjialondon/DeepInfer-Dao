@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 from types import ModuleType
 
+from attention_checks import decoder_reference
 from target_sampling_checks.loader import NATIVE_FIELDS, missing
 from worker_checks import loader as worker_loader
 
@@ -126,8 +127,11 @@ def loaded(project, original, *, runner_project=None, worker_project=None, sampl
             vars(eplb).update(contextmanager=contextmanager)
             ep = "deepinfer/model_executor/eplb/__init__.py"
             selected(runner, ep, SELECTIONS[ep], vars(eplb))
+            def support_path(path):
+                return (original if path == decoder_reference.CROSS_PATH else runner) / path
+
             for path in [*SUPPORT, str(REL / "model_runner.py")]:
-                for n in ast.parse((runner / path).read_bytes()).body:
+                for n in ast.parse(support_path(path).read_bytes()).body:
                     if not isinstance(n, ast.ImportFrom) or not n.module or n.module.split(".")[0] not in ("deepinfer", "flash_mla"):
                         continue
                     if n.module in actual:
@@ -143,6 +147,7 @@ def loaded(project, original, *, runner_project=None, worker_project=None, sampl
                         else:
                             value = type(name, (), {}) if name[:1].isupper() else missing(key)
                         setattr(obj, name, value)
+            decoder_reference.load(original, module_name=decoder_reference.CROSS_MODULE)
             api = importlib.import_module(module)
             worker._base.ModelRunner, worker._base.CacheEngine = api.ModelRunner, api.CacheEngine
             api._worker, api._bound_native = worker, native
@@ -154,8 +159,8 @@ def loaded(project, original, *, runner_project=None, worker_project=None, sampl
             api._sampling_inputs = importlib.import_module("deepinfer.model_executor.sampling_inputs")
             for path in (*SUPPORT, str(REL / "model_runner.py")):
                 imported = sys.modules.get(module_name(path))
-                if imported is None or Path(imported.__file__).resolve() != runner / path:
-                    raise AssertionError(f"Expected {module_name(path)} from {runner / path}")
+                if imported is None or Path(imported.__file__).resolve() != support_path(path):
+                    raise AssertionError(f"Expected {module_name(path)} from {support_path(path)}")
             if hasattr(api, "_dao_invoke"):
                 transport = sys.modules[PACKAGE + "._model_runner_runtime"]
                 actual_paths = (transport.__file__, transport._transport.__file__,

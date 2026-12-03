@@ -7,6 +7,7 @@ on:
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/vendor/FlashMLA/tests/ref.py'
       - 'DeepInfer/scripts/check_attention.py'
+      - 'DeepInfer/scripts/check_cross_layer*.py'
       - 'DeepInfer/scripts/attention_checks/**'
       - 'DeepInfer/scripts/check_scheduler_package.py'
       - 'DeepInfer/setup.py'
@@ -18,6 +19,7 @@ on:
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/vendor/FlashMLA/tests/ref.py'
       - 'DeepInfer/scripts/check_attention.py'
+      - 'DeepInfer/scripts/check_cross_layer*.py'
       - 'DeepInfer/scripts/attention_checks/**'
       - 'DeepInfer/scripts/check_scheduler_package.py'
       - 'DeepInfer/setup.py'
@@ -31,9 +33,10 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       PREVIOUS: 364df4ec7aa8316ce8bf3a26898c40383e9c3913
+      BEFORE_CROSS_LAYER: 3c656f05ed2389399bc5be9658d1290c4a89ddc6
       BASELINE: e52cbddcc2450e04804bb551eaa28ef675ab6871
       FURNACE_SHA256: 23ccc115bdb45db8647e98979989a79f32f05b3441862304c63ee3390249d22f
       GLOO_SOCKET_IFNAME: lo
@@ -84,6 +87,25 @@ jobs:
           mkdir -p "$RUNNER_TEMP/previous"
           git archive "$PREVIOUS" "${files[@]}" | tar -x -C "$RUNNER_TEMP/previous"
 
+      - name: Extract the sealed and previous cross-layer callers
+        run: |
+          python -I -B DeepInfer/scripts/check_cross_layer_callers.py --list-sources > "$RUNNER_TEMP/cross-caller-files"
+          python -I -B DeepInfer/scripts/check_cross_layer.py --list-sources > "$RUNNER_TEMP/cross-direct-files"
+          mapfile -t files < <(sort -u "$RUNNER_TEMP/cross-caller-files" "$RUNNER_TEMP/cross-direct-files")
+          test "${#files[@]}" -gt 0
+          mkdir -p "$RUNNER_TEMP/cross-original" "$RUNNER_TEMP/cross-previous"
+          git archive "$BASELINE" "${files[@]/#/DeepInfer/}" | tar -x -C "$RUNNER_TEMP/cross-original"
+          git archive "$BEFORE_CROSS_LAYER" "${files[@]/#/DeepInfer/}" | tar -x -C "$RUNNER_TEMP/cross-previous"
+
+      - name: Compare topology rules and their cache and model consumers
+        run: |
+          source="$RUNNER_TEMP/cross-original/DeepInfer"
+          before="$RUNNER_TEMP/cross-previous/DeepInfer"
+          python -I -B DeepInfer/scripts/check_cross_layer.py --project DeepInfer --original "$source" --report "$RUNNER_TEMP/cross-layer.json"
+          python -I -B DeepInfer/scripts/check_cross_layer.py --lattice --project DeepInfer --original "$source" --report "$RUNNER_TEMP/cross-layer-lattice.json"
+          python -I -B -O DeepInfer/scripts/check_cross_layer.py --project DeepInfer --original "$source" --report "$RUNNER_TEMP/cross-layer-optimized.json"
+          python -I -B DeepInfer/scripts/check_cross_layer_callers.py --project DeepInfer --original "$source" --previous "$before" --report "$RUNNER_TEMP/cross-layer-callers.json"
+
       - name: Compare original and Dao attention through original decoder callers and two Gloo ranks
         run: |
           python -I -B DeepInfer/scripts/check_attention.py --project DeepInfer \
@@ -92,7 +114,10 @@ jobs:
       - name: Build the wheel from sdist, relocate the installed package and repeat the comparison
         run: |
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
-            --attention-original "$RUNNER_TEMP/previous/DeepInfer" --report "$RUNNER_TEMP/packaging.json"
+            --attention-original "$RUNNER_TEMP/previous/DeepInfer" \
+            --cross-layer-original "$RUNNER_TEMP/cross-original/DeepInfer" \
+            --cross-layer-previous "$RUNNER_TEMP/cross-previous/DeepInfer" \
+            --cross-layer-checkout "$RUNNER_TEMP" --report "$RUNNER_TEMP/packaging.json"
 
       - name: Check the installed and checkout results agree
         working-directory: ${{ runner.temp }}
@@ -103,7 +128,9 @@ jobs:
           from pathlib import Path
 
           checkout = json.loads(Path("attention.json").read_bytes())
-          installed = json.loads(Path("packaging.json").read_bytes())["installed_attention"]
+          package = json.loads(Path("packaging.json").read_bytes())
+          assert package["cross_layer_checkout_equals_wheel"]
+          installed = package["installed_attention"]
           for report in (checkout, installed):
               if not report["verification_ok"] or len(set(report["called_methods"])) != 29:
                   raise SystemExit("The comparison must cover all 29 attention entry points.")
@@ -124,6 +151,10 @@ jobs:
           name: attention-cpu-reports
           path: |
             ${{ runner.temp }}/attention.json
+            ${{ runner.temp }}/cross-layer.json
+            ${{ runner.temp }}/cross-layer-optimized.json
+            ${{ runner.temp }}/cross-layer-lattice.json
+            ${{ runner.temp }}/cross-layer-callers.json
             ${{ runner.temp }}/packaging.json
           if-no-files-found: error
           retention-days: 14

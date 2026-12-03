@@ -1,0 +1,115 @@
+震 卷首 展
+家人 "cross_layer" "cross_layer.dao"
+离 "SharedLayerTopology____init__" cross_layer "SharedLayerTopology____init__"
+离 "SharedLayerTopology___process_cfg" cross_layer "SharedLayerTopology___process_cfg"
+离 "SharedLayerTopology___build_layer_maps" cross_layer "SharedLayerTopology___build_layer_maps"
+离 "SharedLayerTopology___validate" cross_layer "SharedLayerTopology___validate"
+离 "SharedLayerTopology___build_layer_map" cross_layer "SharedLayerTopology___build_layer_map"
+离 "SharedLayerTopology___build_candidate_layer_map" cross_layer "SharedLayerTopology___build_candidate_layer_map"
+离 "SharedLayerTopology___validate_segmented_map" cross_layer "SharedLayerTopology___validate_segmented_map"
+离 "SharedLayerTopology___validate_map_refines" cross_layer "SharedLayerTopology___validate_map_refines"
+离 "SharedLayerTopology___validate_index_kv_compatibility" cross_layer "SharedLayerTopology___validate_index_kv_compatibility"
+离 "SharedLayerTopology___validate_candidate_config" cross_layer "SharedLayerTopology___validate_candidate_config"
+离 "SharedLayerTopology___validate_shared_layer_cfg" cross_layer "SharedLayerTopology___validate_shared_layer_cfg"
+离 "SharedLayerTopology__is_index_source_layer" cross_layer "SharedLayerTopology__is_index_source_layer"
+离 "SharedLayerTopology__is_index_k_source_layer" cross_layer "SharedLayerTopology__is_index_k_source_layer"
+离 "SharedLayerTopology__is_kv_source_layer" cross_layer "SharedLayerTopology__is_kv_source_layer"
+离 "SharedLayerTopology__is_candidate_source_layer" cross_layer "SharedLayerTopology__is_candidate_source_layer"
+离 "build_shared_layer_topology" cross_layer "build_shared_layer_topology"
+离 "build_shared_layer_metadata" cross_layer "build_shared_layer_metadata"
+离 "SharedLayerTopology___process_cfg___genexpr_39_18" cross_layer "SharedLayerTopology___process_cfg___genexpr_39_18"
+离 "SharedLayerTopology___process_cfg___genexpr_53_47" cross_layer "SharedLayerTopology___process_cfg___genexpr_53_47"
+离 "SharedLayerTopology___build_candidate_layer_map___genexpr_112_18" cross_layer "SharedLayerTopology___build_candidate_layer_map___genexpr_112_18"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "SharedLayerTopology.__init__" {
+        召 SharedLayerTopology____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._process_cfg" {
+        召 SharedLayerTopology___process_cfg debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._build_layer_maps" {
+        召 SharedLayerTopology___build_layer_maps debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._validate" {
+        召 SharedLayerTopology___validate debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._build_layer_map" {
+        召 SharedLayerTopology___build_layer_map debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._build_candidate_layer_map" {
+        召 SharedLayerTopology___build_candidate_layer_map debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._validate_segmented_map" {
+        召 SharedLayerTopology___validate_segmented_map debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._validate_map_refines" {
+        召 SharedLayerTopology___validate_map_refines debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._validate_index_kv_compatibility" {
+        召 SharedLayerTopology___validate_index_kv_compatibility debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._validate_candidate_config" {
+        召 SharedLayerTopology___validate_candidate_config debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._validate_shared_layer_cfg" {
+        召 SharedLayerTopology___validate_shared_layer_cfg debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology.is_index_source_layer" {
+        召 SharedLayerTopology__is_index_source_layer debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology.is_index_k_source_layer" {
+        召 SharedLayerTopology__is_index_k_source_layer debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology.is_kv_source_layer" {
+        召 SharedLayerTopology__is_kv_source_layer debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology.is_candidate_source_layer" {
+        召 SharedLayerTopology__is_candidate_source_layer debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "build_shared_layer_topology" {
+        召 build_shared_layer_topology debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "build_shared_layer_metadata" {
+        召 build_shared_layer_metadata debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._process_cfg._genexpr_39_18" {
+        召 SharedLayerTopology___process_cfg___genexpr_39_18 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._process_cfg._genexpr_53_47" {
+        召 SharedLayerTopology___process_cfg___genexpr_53_47 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "SharedLayerTopology._build_candidate_layer_map._genexpr_112_18" {
+        召 SharedLayerTopology___build_candidate_layer_map___genexpr_112_18 debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

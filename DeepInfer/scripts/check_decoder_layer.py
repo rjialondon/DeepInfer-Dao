@@ -53,7 +53,8 @@ def check_inputs(project, original, native_source):
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"Reference files differ from {BASELINE}")
-    replaced = {*map(str, MODULES.values()), previous.loader.draft_cache.YOCO, previous.draft_loader.decoder_reference.HC_PATH,
+    ref = previous.draft_loader.decoder_reference
+    replaced = {*map(str, MODULES.values()), previous.loader.draft_cache.YOCO, ref.HC_PATH, ref.CROSS_PATH,
                 str(previous.loader.HF_WEIGHTS), str(previous.loader.HF_NAMES), str(previous.loader.HF_LOADING),
                 "deepinfer/model_executor/eplb/policy.py"}
     for name, expected in sources.items():

@@ -28,9 +28,10 @@ def check_inputs(original, previous, project):
         numerics.DG, numerics.MATH, numerics.CANDIDATES, numerics.SLOTS,
     }
     source = {name: sha(original / name) for name in sorted(support)}
+    fixed = (attention_loader.decoder_reference.PATH, attention_loader.decoder_reference.CROSS_PATH)
     for root in (previous, project):
         for name, expected in source.items():
-            path = (original if root == project and name == attention_loader.decoder_reference.PATH else root) / name
+            path = (original if root == project and name in fixed else root) / name
             if name.startswith("vendor/") and not path.exists():
                 continue
             if sha(path) != expected:

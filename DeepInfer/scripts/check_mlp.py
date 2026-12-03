@@ -35,9 +35,11 @@ def check_inputs(original, previous, project):
         "deepinfer/model_executor/layers/layernorm.py", str(REL / "hc.py"),
     }
     source = {name: sha(original / name) for name in sorted(support)}
+    ref = attention_loader.decoder_reference
+    fixed = (ref.PATH, ref.HC_PATH, ref.CROSS_PATH)
     for root in (previous, project):
         for name, expected in source.items():
-            path = (original if root == project and name in (attention_loader.decoder_reference.PATH, attention_loader.decoder_reference.HC_PATH) else root) / name
+            path = (original if root == project and name in fixed else root) / name
             if name.startswith("vendor/") and not path.exists():
                 continue  # Installed wheels take the test references from the original checkout.
             if sha(path) != expected:

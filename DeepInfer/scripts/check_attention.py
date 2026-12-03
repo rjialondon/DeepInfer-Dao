@@ -112,7 +112,8 @@ def run(project, original, impl_dir, work):
         raise ValueError(f"Expected the public original attention implementation at {source}")
     support = [*loader.SUPPORT, loader.KINDEX, loader.BACKEND.replace(".", "/") + ".py"]
     source_sha = {name: sha(original / name) for name in support}
-    if any(sha(project / name) != sign for name, sign in source_sha.items() if name != loader.decoder_reference.PATH):
+    fixed = (loader.decoder_reference.PATH, loader.decoder_reference.CROSS_PATH)
+    if any(sha(project / name) != sign for name, sign in source_sha.items() if name not in fixed):
         raise ValueError("The attention caller, backend or CPU reference changed between the two checkouts")
     source_sha[str(loader.REL / "attn.py")] = sha(source)
     reference_path = original / loader.VENDOR
