@@ -1,8 +1,10 @@
-# Running the Dao scheduler, sequences, dynamic draft lengths and block allocator
+# Running the Dao scheduler, sequences, dynamic draft lengths and block management
 
 The native `Scheduler` binding runs its scheduling decisions through Xianglu (香炉). Existing Python callers continue to use `Scheduler.schedule()` and `process_outputs()`. The same native requests now use Dao for sequence state, including cache accounting, in-flight lengths and sampling metadata. For dynamic speculative decoding, the same scheduler feeds sampler and forward timings into the Dao MTP estimator and uses its per-request draft lengths. The Python package supplies the drivers, their modules and the MTP host. Each native `BlockManager` uses its own Dao allocator for the `freelist` or `buddy` policy. Set `DEEPINFER_DAO_FURNACE` to the absolute path of the Xianglu executable before starting Python or worker processes. An installation that keeps the programs elsewhere may override `DEEPINFER_DAO_SCHEDULER_DRIVER` and `DEEPINFER_DAO_SEQUENCE_DRIVER` independently. Set `DEEPINFER_DAO_MTP_HOST` to override the path to `_mtp_host.py`. Keep `_mtp_driver.dao` and `mtp_varlen.dao` next to this host. The native extension starts it with `python3 -I -B` from the worker’s `PATH`.
 
 Set `DEEPINFER_DAO_BLOCK_ALLOCATOR_DRIVER` to override the path to `_block_allocator_driver.dao`. Keep `block_allocator.dao` next to the driver. The allocator allows 120 seconds per furnace exchange by default. Set `DEEPINFER_DAO_BLOCK_ALLOCATOR_TIMEOUT_MS` to a positive integer to change the deadline.
+
+Dao also manages block references and checks whether a request can acquire both its data blocks and its optional state slot. The native binding keeps the pool storage, mutexes and system clock. Dao converts the clock reading to binary64 milliseconds. Each calling thread reuses a stateless manager session. To override its program, set `DEEPINFER_DAO_BLOCK_MANAGER_DRIVER` to the absolute path of `_block_manager_driver.dao`, alongside `block_manager.dao` and `mtp_varlen.dao`. The manager retries a lost exchange once. `DEEPINFER_DAO_BLOCK_MANAGER_TIMEOUT_MS` sets the deadline for each attempt in positive integer milliseconds (default 120000).
 
 ## Get the runtime
 
@@ -31,10 +33,10 @@ printf '%s  %s\n' "$sha" "$archive" | shasum -a 256 -c - &&
 From the repository root, run the regression against the delivered tree. The script builds and exercises the native scheduler binding. Its report contains the observed results for comparison with the same inputs on the original code.
 
 ```sh
-python -I -B DeepInfer/scripts/check_scheduler.py --project DeepInfer --expect dao --expect-sequence dao --expect-mtp dao --expect-allocator dao --report /tmp/scheduler-dao.json
+python -I -B DeepInfer/scripts/check_scheduler.py --project DeepInfer --expect dao --expect-sequence dao --expect-mtp dao --expect-allocator dao --expect-manager dao --report /tmp/scheduler-dao.json
 ```
 
-For a direct comparison, run the same script against `DeepInfer/` from the preceding delivery at `cbd5f6d` with `--expect dao --expect-sequence dao --expect-mtp dao --expect-allocator source`. For the original baseline at `e52cbdd`, use `source` for all four options. Compare the two requests’ draft lengths as sampler and forward timings change, alongside the upstream tests, output tokens and cache state. The `allocator_trajectory` field records both policies’ block IDs, including the retry after a shared block becomes free. The report also records each driver’s actual launches. The CPU tests use controlled timing inputs. Device timings, full model inference and service throughput require the corresponding accelerator environment.
+For a direct comparison, run the same script against `DeepInfer/` from the preceding delivery at `df057f5` with `--expect dao --expect-sequence dao --expect-mtp dao --expect-allocator dao --expect-manager source`. For the original baseline at `e52cbdd`, use `source` for all five options. Compare the two requests’ draft lengths as sampler and forward timings change, alongside the upstream tests, output tokens and cache state. The `allocator_trajectory` field records both policies’ block IDs, including the retry after a shared block becomes free. The `manager_trajectory` field records both pool counts while a data block and a state slot are shared, the rejected request, its retry and the final counts. The report also records each driver’s actual launches. The CPU tests use controlled timing inputs. Device timings, full model inference and service throughput require the corresponding accelerator environment.
 
 ## Run with a model on Linux
 

@@ -1,4 +1,4 @@
-name: Scheduler, sequence, MTP and block allocator CPU regression
+name: Scheduler, sequence, MTP and block management CPU regression
 
 on:
   push:
@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 30
     env:
       BASELINE: e52cbddcc2450e04804bb551eaa28ef675ab6871
-      PREVIOUS: cbd5f6d31c6cbb86f984830ff5dd6088e4619d0b
+      PREVIOUS: df057f53e2af6738784dca33b55684844456b8d6
       GLOO_SOCKET_IFNAME: lo
       CXX: clang++-18
       PYTHONDONTWRITEBYTECODE: '1'
@@ -91,29 +91,28 @@ jobs:
               cmp "$dest/DeepInfer/tests/engine/$test" "DeepInfer/tests/engine/$test"
             done
           done
-          cmp "$RUNNER_TEMP/source/DeepInfer/csrc/engine/block_allocator.cpp" "$RUNNER_TEMP/previous/DeepInfer/csrc/engine/block_allocator.cpp"
-          echo "67e709c3f54492f476c4a3708157c12ccc0a6f5709cac2fbf0beedc9fa9451e9  $RUNNER_TEMP/previous/DeepInfer/csrc/engine/_sequence_transport.hpp" | sha256sum --check
+          cmp "$RUNNER_TEMP/source/DeepInfer/csrc/engine/block_manager.hpp" "$RUNNER_TEMP/previous/DeepInfer/csrc/engine/block_manager.hpp"
           (
             cd "$RUNNER_TEMP/previous/DeepInfer/csrc/engine"
             sha256sum scheduler.hpp scheduler.dao _scheduler_native.dao _scheduler_driver.dao _scheduler_transport.hpp \
                       sequence.hpp sequence.dao _sequence_driver.dao pybind_scheduler.cpp pybind_sequence.cpp \
-                      mtp_varlen.hpp mtp_varlen.dao _mtp_driver.dao _mtp_host.py block_allocator.hpp block_manager.hpp
+                      mtp_varlen.hpp mtp_varlen.dao _mtp_driver.dao _mtp_host.py block_allocator.hpp block_allocator.cpp block_allocator.dao _block_allocator_driver.dao _sequence_transport.hpp
           ) > "$RUNNER_TEMP/previous-scheduler-sequence.sha256"
           (cd DeepInfer/csrc/engine && sha256sum --check "$RUNNER_TEMP/previous-scheduler-sequence.sha256")
 
       - name: Run the original scheduler, sequence and MTP estimator
         run: |
-          python -I -B DeepInfer/scripts/check_scheduler.py --expect source --expect-sequence source --expect-mtp source --expect-allocator source \
+          python -I -B DeepInfer/scripts/check_scheduler.py --expect source --expect-sequence source --expect-mtp source --expect-allocator source --expect-manager source \
             --project "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/source.json"
 
-      - name: Run the previous public scheduler with the original allocator
+      - name: Run the previous public scheduler with the original block manager
         run: |
-          python -I -B DeepInfer/scripts/check_scheduler.py --expect dao --expect-sequence dao --expect-mtp dao --expect-allocator source \
+          python -I -B DeepInfer/scripts/check_scheduler.py --expect dao --expect-sequence dao --expect-mtp dao --expect-allocator dao --expect-manager source \
             --project "$RUNNER_TEMP/previous/DeepInfer" --report "$RUNNER_TEMP/previous.json"
 
-      - name: Run the public scheduler with the Dao allocator
+      - name: Run the public scheduler with the Dao block manager
         run: |
-          python -I -B DeepInfer/scripts/check_scheduler.py --expect dao --expect-sequence dao --expect-mtp dao --expect-allocator dao \
+          python -I -B DeepInfer/scripts/check_scheduler.py --expect dao --expect-sequence dao --expect-mtp dao --expect-allocator dao --expect-manager dao \
             --project "$GITHUB_WORKSPACE/DeepInfer" --report "$RUNNER_TEMP/dao.json"
 
       - name: Compare request state, MTP feedback and two-rank Gloo results
@@ -128,9 +127,10 @@ jobs:
           reports = {label: json.loads(Path(f"{label}.json").read_bytes()) for label in ("source", "previous", "dao")}
           original = reports["source"]
           wheel = json.loads(Path("wheel.json").read_bytes())
-          if wheel["installed_runtime"]["allocator_trajectory"] != original["allocator_trajectory"]:
-              raise SystemExit("Installed block allocator diverged from the original.")
-          for field in ("driver_sha256", "allocator_starts_by_strategy"):
+          for field in ("allocator_trajectory", "manager_trajectory"):
+              if wheel["installed_runtime"][field] != original[field]:
+                  raise SystemExit(f"Installed wheel diverged from the original in {field}.")
+          for field in ("driver_sha256", "allocator_starts_by_strategy", "manager_starts_by_strategy"):
               if wheel["installed_runtime"][field] != reports["dao"][field]:
                   raise SystemExit(f"Installed block allocator differs from the checkout in {field}.")
           if len(original["cases"]) != 6 or len(original["sequence_cases"]) != 24:
@@ -144,15 +144,15 @@ jobs:
           if gloo["backend"] != "gloo" or gloo["world_size"] != 2 or set(gloo["seqlens_by_rank"]) != {"disable", "simple", "complex"}:
               raise SystemExit(f"Incomplete two-rank MTP comparison: {gloo!r}")
           engine = Path(os.environ["GITHUB_WORKSPACE"]) / "DeepInfer/csrc/engine"
-          expected_drivers = {"source": set(), "previous": {"scheduler", "sequence", "mtp"}, "dao": {"scheduler", "sequence", "mtp", "block_allocator"}}
+          expected_drivers = {"source": set(), "previous": {"scheduler", "sequence", "mtp", "block_allocator"}, "dao": {"scheduler", "sequence", "mtp", "block_allocator", "block_manager"}}
           for label, report in reports.items():
-              for field in ("cases", "sequence_cases", "trajectory", "sequence_trajectory", "mtp_trajectory", "mtp_distributed", "allocator_trajectory"):
+              for field in ("cases", "sequence_cases", "trajectory", "sequence_trajectory", "mtp_trajectory", "mtp_distributed", "allocator_trajectory", "manager_trajectory"):
                   if report[field] != original[field]:
                       raise SystemExit(f"{label} diverged in {field}: {report[field]!r}")
               expected = expected_drivers[label]
               if {key for key, count in report["driver_starts"].items() if count > 0} != expected:
                   raise SystemExit(f"{label}: unexpected driver starts {report['driver_starts']}")
-              for key in ("scheduler", "sequence", "mtp", "block_allocator"):
+              for key in ("scheduler", "sequence", "mtp", "block_allocator", "block_manager"):
                   driver_sha = hashlib.sha256((engine / f"_{key}_driver.dao").read_bytes()).hexdigest()
                   if report["driver_sha256"][key] != (driver_sha if key in expected else None):
                       raise SystemExit(f"{label}: unexpected {key} driver fingerprint")
@@ -166,7 +166,7 @@ jobs:
 
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               print("All three trees passed six scheduler and 24 sequence tests. "
-                    "Both allocator strategies matched through exhaustion, recovery and two requests. Runtime feedback and two-rank Gloo results matched.", file=summary)
+                    "Both allocator strategies matched through exhaustion, shared blocks, state-pool contention and recovery. Runtime feedback and two-rank Gloo results matched.", file=summary)
               for stage in ("cold", "high_sampler_cost", "high_forward_cost", "swapped_confidence"):
                   lengths = original["mtp_trajectory"]["steps"][stage]["q_by_request"]
                   print(f"- {stage}: request 1 = {lengths['1']}, request 2 = {lengths['2']}", file=summary)

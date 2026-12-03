@@ -18,10 +18,11 @@ import zipfile
 ENTRYPOINTS = {
     "DEEPINFER_DAO_SCHEDULER_DRIVER": "_scheduler_driver.dao",
     "DEEPINFER_DAO_BLOCK_ALLOCATOR_DRIVER": "_block_allocator_driver.dao",
+    "DEEPINFER_DAO_BLOCK_MANAGER_DRIVER": "_block_manager_driver.dao",
     "DEEPINFER_DAO_SEQUENCE_DRIVER": "_sequence_driver.dao",
     "DEEPINFER_DAO_MTP_HOST": "_mtp_host.py",
 }
-PROGRAMS = (*ENTRYPOINTS.values(), "block_allocator.dao", "_scheduler_native.dao", "scheduler.dao", "sequence.dao", "_mtp_driver.dao", "mtp_varlen.dao")
+PROGRAMS = (*ENTRYPOINTS.values(), "block_allocator.dao", "block_manager.dao", "_scheduler_native.dao", "scheduler.dao", "sequence.dao", "_mtp_driver.dao", "mtp_varlen.dao")
 ATTENTION_PACKAGE = "deepinfer.model_executor.models.v4_modules"
 ATTENTION_DIR = Path(*ATTENTION_PACKAGE.split("."))
 ATTENTION_FILES = ("attn.py", "_attn_runtime.py", "_attn_driver.dao", "attn.dao")
@@ -51,7 +52,7 @@ RESOURCE_PACKAGES = {
     ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES), LAYER_PACKAGE: SAMPLING_FILES,
     DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES),
 }
-HEADERS = ("scheduler.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
+HEADERS = ("scheduler.hpp", "block_manager.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
 
 
 def run(*args, cwd, env=None, **kwargs):
@@ -90,6 +91,9 @@ def probe(installed, binary, expected):
         assert Path(os.environ[name]).resolve() == path
     assert "torch" not in sys.modules
     run(binary, cwd=Path.cwd())
+    manager = run(os.environ["DEEPINFER_DAO_FURNACE"], os.environ["DEEPINFER_DAO_BLOCK_MANAGER_DRIVER"],
+                  input='["can",4,2,3]\n["can",4,2,4]\n', text=True, capture_output=True, cwd=Path.cwd(), timeout=30)
+    assert [json.loads(line) for line in manager.stdout.splitlines()] == [[0, 1], [0, 2]]
     # MTPVarlen launches its isolated Python helper by looking up python3 on PATH.
     # Exercise that same command against an actual curve write and read from the furnace.
     curve = "curve 2 4 3ff4000000000000 6 4004000000000000"
@@ -250,6 +254,7 @@ int main() {
     sequence_driver = programs / "_sequence_driver.dao"
     mtp_host = programs / "_mtp_host.py"
     allocator_driver = programs / "_block_allocator_driver.dao"
+    manager_driver = programs / "_block_manager_driver.dao"
     defaults = {key: programs / name for key, name in ENTRYPOINTS.items()}
     run(*python, this, "probe", relocated, binary, *defaults.values(), cwd=tmp, env=env)
 
@@ -269,19 +274,23 @@ int main() {
         run(*python, root / "scripts/check_scheduler.py", "--project", root, "--expect", "dao",
             "--expect-sequence", "dao", "--driver", driver, "--sequence-driver", sequence_driver,
             "--expect-mtp", "dao", "--mtp-host", mtp_host, "--expect-allocator", "dao",
-            "--allocator-driver", allocator_driver, "--native-source", tmp / "retired-sdist",
+            "--allocator-driver", allocator_driver, "--expect-manager", "dao", "--installed", relocated,
+            "--native-source", tmp / "retired-sdist",
             "--report", report, cwd=tmp, env=env)
         evidence = json.loads(report.read_bytes())
         native_cases = sorted(evidence["cases"])
         sequence_cases = sorted(evidence["sequence_cases"])
         assert len(native_cases) == 6 and len(sequence_cases) == 24
-        assert all(evidence["driver_starts"][component] > 0 for component in ("scheduler", "sequence", "mtp", "block_allocator"))
+        assert all(evidence["driver_starts"][component] > 0 for component in ("scheduler", "sequence", "mtp", "block_allocator", "block_manager"))
         assert evidence["allocator_driver_paths"] == [str(allocator_driver)]
+        assert evidence["manager_driver_paths"] == [str(manager_driver)]
+        assert all(evidence["manager_starts_by_strategy"][strategy] > 0 for strategy in ("freelist", "buddy"))
         assert all(evidence["allocator_starts_by_strategy"][strategy] > 0 for strategy in ("freelist", "buddy"))
         assert evidence["mtp_host_starts"] > 0
         assert evidence["mtp_host_sha256"] == hashlib.sha256(mtp_host.read_bytes()).hexdigest()
         assert evidence["driver_sha256"] == {
             "block_allocator": hashlib.sha256(allocator_driver.read_bytes()).hexdigest(),
+            "block_manager": hashlib.sha256(manager_driver.read_bytes()).hexdigest(),
             "scheduler": hashlib.sha256(driver.read_bytes()).hexdigest(),
             "sequence": hashlib.sha256(sequence_driver.read_bytes()).hexdigest(),
             "mtp": hashlib.sha256((programs / "_mtp_driver.dao").read_bytes()).hexdigest(),
@@ -289,6 +298,7 @@ int main() {
         installed_runtime = {key: evidence[key] for key in (
             "driver_starts", "driver_sha256", "mtp_host_starts", "mtp_host_sha256", "allocator_trajectory",
             "allocator_driver_paths", "allocator_starts_by_strategy",
+            "manager_trajectory", "manager_driver_paths", "manager_starts_by_strategy",
         )}
     result = {
         "installed_native_cases": native_cases,
@@ -486,7 +496,7 @@ if __name__ == "__main__":
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-        parser.add_argument("--native", action="store_true", help="also run the CPU pybind regressions using the relocated scheduler, sequence, MTP and allocator components")
+        parser.add_argument("--native", action="store_true", help="also run the CPU pybind regressions using the relocated scheduler, sequence, MTP, allocator and block manager components")
         parser.add_argument("--attention-original", type=Path, help="also run the attention regression from the relocated wheel against this original DeepInfer tree")
         parser.add_argument("--index-original", type=Path, help="original DeepInfer tree for the installed sparse indexer regression")
         parser.add_argument("--index-previous", type=Path, help="previous DeepInfer delivery with Dao attention and the original indexer")

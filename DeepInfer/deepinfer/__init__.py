@@ -40,6 +40,7 @@ _package_dir = os.path.dirname(os.path.abspath(__file__))
 for _driver_env, _driver_name in (
     ("DEEPINFER_DAO_SCHEDULER_DRIVER", "_scheduler_driver.dao"),
     ("DEEPINFER_DAO_BLOCK_ALLOCATOR_DRIVER", "_block_allocator_driver.dao"),
+    ("DEEPINFER_DAO_BLOCK_MANAGER_DRIVER", "_block_manager_driver.dao"),
     ("DEEPINFER_DAO_SEQUENCE_DRIVER", "_sequence_driver.dao"),
     ("DEEPINFER_DAO_MTP_HOST", "_mtp_host.py"),
 ):

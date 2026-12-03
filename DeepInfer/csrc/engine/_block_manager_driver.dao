@@ -1,0 +1,127 @@
+震 卷首 展
+家人 "manager" "block_manager.dao"
+离 "get_timestamp_ms" manager "get_timestamp_ms"
+离 "BlockManager" manager "BlockManager"
+离 "reset" manager "reset"
+离 "can_allocate_nolock" manager "can_allocate_nolock"
+离 "check_count" manager "check_count"
+离 "allocate_next_nolock" manager "allocate_next_nolock"
+离 "is_shared_nolock" manager "is_shared_nolock"
+离 "can_allocate_single_nolock" manager "can_allocate_single_nolock"
+离 "claim_blocks" manager "claim_blocks"
+离 "pin_blocks_nolock" manager "pin_blocks_nolock"
+离 "free_blocks_nolock" manager "free_blocks_nolock"
+离 "sequence_checks" manager "sequence_checks"
+离 "try_allocate_seq" manager "try_allocate_seq"
+离 "allocate_seq" manager "allocate_seq"
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "frame" 【山火贲卦】 反序列化 line
+    召 "op" 【巽为风卦】 项 frame 0
+    艮 op == "quit" { 破 }
+
+    复 1 {
+        艮 op == "clock" {
+            召 "seconds" 【巽为风卦】 项 frame 1
+            召 "microseconds" 【巽为风卦】 项 frame 2
+            召 get_timestamp_ms seconds microseconds = "reply"
+            破
+        }
+        艮 op == "new" {
+            召 "num_blocks" 【巽为风卦】 项 frame 1
+            召 BlockManager num_blocks = "reply"
+            破
+        }
+        艮 op == "reset" {
+            召 "num_blocks" 【巽为风卦】 项 frame 1
+            召 "free" 【巽为风卦】 项 frame 2
+            召 reset num_blocks free = "reply"
+            破
+        }
+        艮 op == "can" {
+            召 "num_blocks" 【巽为风卦】 项 frame 1
+            召 "free" 【巽为风卦】 项 frame 2
+            召 "count" 【巽为风卦】 项 frame 3
+            召 can_allocate_nolock num_blocks free count = "reply"
+            破
+        }
+        艮 op == "check_count" {
+            召 "free" 【巽为风卦】 项 frame 1
+            召 "count" 【巽为风卦】 项 frame 2
+            召 check_count free count = "reply"
+            破
+        }
+        艮 op == "next" {
+            召 "num_blocks" 【巽为风卦】 项 frame 1
+            召 "free" 【巽为风卦】 项 frame 2
+            召 "last" 【巽为风卦】 项 frame 3
+            召 "refs" 【巽为风卦】 项 frame 4
+            召 allocate_next_nolock num_blocks free last refs = "reply"
+            破
+        }
+        艮 op == "shared" {
+            召 "num_blocks" 【巽为风卦】 项 frame 1
+            召 "block_id" 【巽为风卦】 项 frame 2
+            召 "refs" 【巽为风卦】 项 frame 3
+            召 is_shared_nolock num_blocks block_id refs = "reply"
+            破
+        }
+        艮 op == "can_single" {
+            召 "free" 【巽为风卦】 项 frame 1
+            召 can_allocate_single_nolock free = "reply"
+            破
+        }
+        艮 op == "claim" {
+            召 "num_blocks" 【巽为风卦】 项 frame 1
+            召 "free" 【巽为风卦】 项 frame 2
+            召 "count" 【巽为风卦】 项 frame 3
+            召 claim_blocks num_blocks free count = "reply"
+            破
+        }
+        艮 op == "pin" {
+            召 "num_blocks" 【巽为风卦】 项 frame 1
+            召 "length" 【巽为风卦】 项数 frame
+            震 "length" - 3
+            length 除 2 = "count" "remainder"
+            召 pin_blocks_nolock num_blocks frame count = "reply"
+            破
+        }
+        艮 op == "free" {
+            召 "num_blocks" 【巽为风卦】 项 frame 1
+            召 "free" 【巽为风卦】 项 frame 2
+            召 "length" 【巽为风卦】 项数 frame
+            震 "length" - 3
+            length 除 2 = "count" "remainder"
+            召 free_blocks_nolock num_blocks free frame count = "reply"
+            破
+        }
+        艮 op == "seq_check" {
+            召 "waiting" 【巽为风卦】 项 frame 1
+            召 "empty_table" 【巽为风卦】 项 frame 2
+            召 "has_state" 【巽为风卦】 项 frame 3
+            召 "state_id" 【巽为风卦】 项 frame 4
+            召 sequence_checks waiting empty_table has_state state_id = "reply"
+            破
+        }
+        艮 op == "seq_try" {
+            召 "num_blocks" 【巽为风卦】 项 frame 1
+            召 "free" 【巽为风卦】 项 frame 2
+            召 "count" 【巽为风卦】 项 frame 3
+            召 "has_state" 【巽为风卦】 项 frame 4
+            召 "state_free" 【巽为风卦】 项 frame 5
+            召 try_allocate_seq num_blocks free count has_state state_free = "reply"
+            破
+        }
+        艮 op == "seq_alloc" {
+            召 "has_state" 【巽为风卦】 项 frame 1
+            召 allocate_seq has_state = "reply"
+            破
+        }
+        召 "reply" 【山火贲卦】 反序列化 "[-1]"
+    }
+    召 "wire" 【山火贲卦】 序列化 reply
+    召 【水风井卦】 倾诉 wire "\n"
+}
+艮 卷终

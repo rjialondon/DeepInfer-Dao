@@ -1,0 +1,199 @@
+震 篇首 展
+家人 "mtp" "mtp_varlen.dao"
+离 "from_int" mtp "from_int"
+离 "fp" mtp "fp"
+
+# 秒先按原生整数乘 1000，微秒单独作 binary64 除法，两者再按 binary64 相加。
+益 "get_timestamp_ms" "seconds" "microseconds" {
+    震 "seconds" * 1000
+    召 from_int seconds = "whole"
+    召 from_int microseconds = "part"
+    召 fp "div" part "408f400000000000" = "fraction"
+    召 fp "add" whole fraction = "stamp"
+    召 "bits" 【火风鼎卦】 解十六进 stamp
+    小畜 "果" 0 bits
+}
+
+# 回单首项是原生检查的判定码。标量入口的第二项是返回值。
+益 "BlockManager" "num_blocks" {
+    乾 "free" num_blocks
+    震 "free" - 1
+    小畜 "果" 0 free
+}
+
+益 "reset" "num_blocks" "free" {
+    震 "num_blocks" - 1
+    乾 "status" 0
+    艮 free != num_blocks { 乾 "status" 5 }
+    小畜 "果" status 0
+}
+
+益 "can_allocate_nolock" "num_blocks" "free" "count" {
+    乾 "value" 1
+    艮 count >= num_blocks {
+        乾 "value" 2
+    } 不然 {
+        艮 count <= free { 乾 "value" 0 }
+    }
+    小畜 "果" 0 value
+}
+
+益 "check_count" "free" "count" {
+    乾 "status" 0
+    艮 count < 0 { 乾 "status" 3 }
+    艮 count > free { 乾 "status" 3 }
+    小畜 "果" status 0
+}
+
+益 "check_live" "num_blocks" "block_id" "refs" {
+    乾 "果" 1
+    艮 block_id > 0 {
+        艮 block_id < num_blocks {
+            乾 "果" 2
+            艮 refs > 0 { 乾 "果" 0 }
+        }
+    }
+}
+
+益 "allocate_next_nolock" "num_blocks" "free" "last" "refs" {
+    召 check_count free 1 = "checked"
+    召 "status" 【巽为风卦】 项 checked 0
+    艮 status == 0 {
+        艮 last > 0 { 召 check_live num_blocks last refs = "status" }
+    }
+    小畜 "果" status 0
+}
+
+益 "is_shared_nolock" "num_blocks" "block_id" "refs" {
+    召 check_live num_blocks block_id refs = "status"
+    乾 "shared" 0
+    艮 status == 0 {
+        艮 refs > 1 { 乾 "shared" 1 }
+    }
+    小畜 "果" status shared
+}
+
+益 "can_allocate_single_nolock" "free" {
+    乾 "can" 0
+    艮 free >= 1 { 乾 "can" 1 }
+    小畜 "果" 0 can
+}
+
+# 道码在底层分配前给出逐块写入所需的合法号段、旧新引用、
+# 校验失败码和整批成功后的水位。原生拿到块号后可一次提交。
+益 "claim_blocks" "num_blocks" "free" "count" {
+    召 check_count free count = "checked"
+    召 "status" 【巽为风卦】 项 checked 0
+    艮 status != 0 {
+        小畜 "果" status
+    } 不然 {
+        震 "free" - count
+        小畜 "果" 0 1 num_blocks 0 1 4 free
+    }
+}
+
+# 批量帧在池大小和可用数之后，逐个放块号及其在调用前的引用数。
+# 回单中的 1 写引用，2 将原输入的一段归还分配器，3 写可用数。
+益 "pin_blocks_nolock" "num_blocks" "frame" "count" {
+    坎籍 "changed"
+    小畜 "plan"
+    乾 "status" 0
+    乾 "pos" 3
+    复 count {
+        召 "block_id" 【巽为风卦】 项 frame pos
+        震 "pos" + 1
+        召 "initial" 【巽为风卦】 项 frame pos
+        召 "refs" 【巽为风卦】 名取 changed block_id 备 initial
+        召 check_live num_blocks block_id refs = "status"
+        艮 status != 0 { 破 }
+        震 "refs" + 1
+        坎籍 "changed" block_id refs
+        小畜 "plan" 1 block_id refs
+        震 "pos" + 1
+    }
+    小畜 "header" status
+    召 "果" 【巽为风卦】 连 header plan
+}
+
+益 "free_blocks_nolock" "num_blocks" "free" "frame" "count" {
+    坎籍 "changed"
+    小畜 "plan"
+    乾 "status" 0
+    乾 "end" count
+    复 {
+        艮 end <= 0 { 破 }
+        乾 "start" end
+        复 {
+            艮 start <= 0 { 破 }
+            乾 "index" start
+            震 "index" - 1
+            乾 "pos" index
+            震 "pos" * 2
+            震 "pos" + 3
+            召 "block_id" 【巽为风卦】 项 frame pos
+            震 "pos" + 1
+            召 "initial" 【巽为风卦】 项 frame pos
+            召 "refs" 【巽为风卦】 名取 changed block_id 备 initial
+            召 check_live num_blocks block_id refs = "status"
+            艮 status != 0 { 破 }
+            震 "refs" - 1
+            坎籍 "changed" block_id refs
+            小畜 "plan" 1 block_id refs
+            艮 refs != 0 { 破 }
+            乾 "start" index
+        }
+        # 遇错时保留本段已经扣下的引用；原件尚未归还这一段。
+        艮 status != 0 { 破 }
+        艮 start < end {
+            乾 "released" end
+            震 "released" - start
+            小畜 "plan" 2 start released
+            震 "free" + released
+            小畜 "plan" 3 free 0
+        }
+        乾 "end" start
+        震 "end" - 1
+    }
+    小畜 "header" status
+    召 "果" 【巽为风卦】 连 header plan
+}
+
+益 "sequence_checks" "waiting" "empty_table" "has_state" "state_id" {
+    乾 "status" 0
+    复 1 {
+        艮 waiting == 0 {
+            乾 "status" 6
+            破
+        }
+        艮 empty_table == 0 {
+            乾 "status" 7
+            破
+        }
+        艮 has_state != 0 {
+            艮 state_id != -1 { 乾 "status" 8 }
+        }
+    }
+    小畜 "果" status 0
+}
+
+益 "try_allocate_seq" "num_blocks" "free" "want" "has_state" "state_free" {
+    召 can_allocate_nolock num_blocks free want = "decision"
+    召 "blocks" 【巽为风卦】 项 decision 1
+    乾 "status" 0
+    乾 "can" 1
+    艮 blocks != 0 { 乾 "can" 0 }
+    艮 has_state != 0 {
+        召 can_allocate_single_nolock state_free = "state"
+        召 "slot" 【巽为风卦】 项 state 1
+        艮 slot == 0 { 乾 "can" 0 }
+    }
+    艮 blocks == 2 { 乾 "status" 9 }
+    小畜 "果" status can
+}
+
+益 "allocate_seq" "has_state" {
+    小畜 "果" 0 1
+    艮 has_state != 0 { 小畜 "果" 2 }
+}
+
+艮 篇终
