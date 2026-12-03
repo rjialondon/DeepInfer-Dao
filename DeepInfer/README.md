@@ -2,7 +2,9 @@
 
 DeepInfer is the high-performance inference framework that powers DeepSeek's large-scale production services. This open-source release provides offline inference with the core features needed for serving at scale.
 
-This Dao edition uses Xianglu (香炉) for native scheduling, request sequences, dynamic draft lengths, V4 attention, sparse index selection, the V4 mixture-of-experts layer, target sampling, DFlash draft generation, Worker step execution, the ModelRunner, the DeepSeek model, the main and DFlash decoder layers, YOCO prefill compaction, and Hugging Face weight loading and tensor-name mapping. Before running inference, install the published runtime for your platform and set `DEEPINFER_DAO_FURNACE`. [Runtime setup and scheduler checks](doc/scheduler-dao.md) · [V4 attention, indexer and expert checks](doc/attention-dao.md) · [Target sampling and DFlash checks](doc/target-sampling-dao.md) · [Worker and ModelRunner checks](doc/worker-dao.md) · [DeepSeek model and decoder checks](doc/deepseek-dao.md)
+DeepInfer-Dao is a community port that runs selected DeepInfer operations through Xianglu (香炉). The port covers scheduling and cache block management, V4 attention and expert placement, model execution, sampling, Hugging Face loading, residual mixing, and cross-layer cache sharing. The port's regression suites compare against a pinned upstream snapshot on CPU. The accelerator specifications and benchmark results below come from upstream DeepInfer. [Dao port overview and CPU quick start](https://github.com/rjialondon/DeepInfer-Dao#readme)
+
+Set `DEEPINFER_DAO_FURNACE` to the absolute path of the Xianglu executable before running a migrated component. [Runtime setup and scheduler checks](doc/scheduler-dao.md) · [V4 attention, indexer and expert checks](doc/attention-dao.md) · [Target sampling and DFlash checks](doc/target-sampling-dao.md) · [Worker and ModelRunner checks](doc/worker-dao.md) · [DeepSeek model and decoder checks](doc/deepseek-dao.md)
 
 Supported models:
 
@@ -101,7 +103,7 @@ See [eval/README.md](eval/README.md).
 
 ## License
 
-DeepInfer is released under the Apache License 2.0. See [LICENSE](LICENSE) for details.
+DeepInfer and this Dao port are distributed under the Apache License 2.0. Bundled third-party components retain their own license terms and notices. The Xianglu runtime is distributed separately by WangTian. Commercial use or redistribution of that binary requires the publisher’s permission. [Package license](LICENSE) · [Xianglu distribution terms](doc/scheduler-dao.md#get-the-runtime)
 
 ## Acknowledgments
 

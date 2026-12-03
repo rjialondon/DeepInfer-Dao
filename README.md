@@ -1,0 +1,32 @@
+# DeepInfer-Dao · 斗转星移
+
+这是 DeepSeek-AI 的 DeepInfer 推理框架的社区道码移植版。项目逐个选取能与原版对拍的 Python 或 C++ 源文件，把业务逻辑迁到同目录的 `.dao`，保留原有调用入口。运行时由香炉（Xianglu）执行道码。所用上游快照为 `7008148`，在本仓可用 `e52cbdd` 检出迁移前的源码。[上游快照](https://github.com/deepseek-ai/DeepInfer/tree/700814822b63fd04b73146b7deb346380cd90351) · [采集版本记录](DeepInfer-下载记录.json)
+
+DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the original call sites and compares results against a pinned upstream snapshot. [English build and runtime guide](DeepInfer/README.md)
+
+## 已验证的范围
+
+截至 `c7f4676`，主仓登记的 298 个业务源文件中有 **22 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+
+例如，六层模型中，前四层共用第 0 层的主 KV 缓存，索引 K 缓存分成两组。经缓存管理器写入 CPU 张量后，原版和道码版的主 KV 都读回 `[10,10,10,10,14,15]`，索引 K 都读回 `[20,20,22,22,24,25]`。这个案例已在 macOS arm64 和 Ubuntu x86-64 的源码树及搬移后的 wheel 中复核。GPU/NPU 专用内核、真机多卡时序和整机吞吐仍待对应硬件验证。[跨层共享实现](DeepInfer/deepinfer/model_executor/models/v4_modules/cross_layer.dao) · [Ubuntu 回归记录](https://github.com/rjialondon/DeepInfer-Dao/actions/runs/47183577323)
+
+## 在 CPU 上复跑跨层共享
+
+准备 Git 和 Python 3.12 或 3.14，按运行指南下载对应平台的香炉、核对 SHA-256，再把 `DEEPINFER_DAO_FURNACE` 设为香炉可执行文件的绝对路径。下面这组配置测试只用 Python 标准库和香炉，无需模型权重。从包含基线提交的 Git 工作副本根目录执行。[香炉下载、校验与环境设置](DeepInfer/doc/scheduler-dao.md#get-the-runtime)
+
+```sh
+check_dir=$(mktemp -d)
+git archive e52cbdd:DeepInfer \
+  deepinfer/attrdict.py \
+  deepinfer/model_executor/models/v4_modules/cross_layer.py | tar -x -C "$check_dir"
+
+python3 -I -B DeepInfer/scripts/check_cross_layer.py --lattice \
+  --project DeepInfer --original "$check_dir" --report "$check_dir/result.json"
+printf 'Report: %s/result.json\n' "$check_dir"
+```
+
+测试穷举三个主层、一个草稿层的 64 种共享分界。预期报告中 `verification_ok` 为 `true`，`accepted` 为 16，`rejected` 为 48，且 `source_digest` 与 `dao_digest` 相同。[复跑脚本](DeepInfer/scripts/check_cross_layer.py)
+
+## 许可证
+
+DeepInfer 主代码和本仓的道码移植沿用 Apache License 2.0。随源码收录的第三方组件遵循各自目录或文件中的许可和署名。香炉成品由望天单独发布，个人学习、研究和复跑可按其说明使用。商用或再分发香炉成品须获发布方许可。[项目许可证](LICENSE) · [第三方组件](DeepInfer/vendor) · [香炉发行说明](https://github.com/rjialondon/WangTian/blob/f83f37a162dd66be2204bdda3dcd28adb36ec177/香炉成品/说明.md)
