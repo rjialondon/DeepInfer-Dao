@@ -62,10 +62,11 @@ jobs:
           echo "$FURNACE_SHA256  香炉-linux-x86_64/香炉" | sha256sum --check
           echo "DEEPINFER_DAO_FURNACE=$PWD/香炉-linux-x86_64/香炉" >> "$GITHUB_ENV"
 
-      - name: Extract the fixed ModelRunner, callers and native inputs
+      - name: Extract the fixed ModelRunner, model configuration, callers and native inputs
         run: |
           python -I -B DeepInfer/scripts/check_model_runner.py --list-sources > "$RUNNER_TEMP/reference-paths"
-          mapfile -t sources < "$RUNNER_TEMP/reference-paths"
+          python -I -B DeepInfer/scripts/check_model_config_loader.py --list-sources >> "$RUNNER_TEMP/reference-paths"
+          mapfile -t sources < <(sort -u "$RUNNER_TEMP/reference-paths")
           test "${#sources[@]}" -gt 0
           mkdir -p "$RUNNER_TEMP/original"
           git archive "$BASELINE" "${sources[@]/#/DeepInfer/}" | tar -x -C "$RUNNER_TEMP/original"
@@ -75,10 +76,17 @@ jobs:
           python -I -B DeepInfer/scripts/check_model_runner.py --project DeepInfer \
             --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/runner.json"
 
+      - name: Compare model configuration with the frozen implementation
+        run: |
+          args=(--project DeepInfer --original "$RUNNER_TEMP/original/DeepInfer" --furnace "$DEEPINFER_DAO_FURNACE")
+          python -I -B DeepInfer/scripts/check_model_config_loader.py "${args[@]}" --report "$RUNNER_TEMP/model-config-normal.json"
+          python -I -B -O DeepInfer/scripts/check_model_config_loader.py "${args[@]}" --report "$RUNNER_TEMP/model-config-optimized.json"
+
       - name: Build from the source distribution and run the relocated wheel
         run: |
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
-            --runner-original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/packaging.json"
+            --runner-original "$RUNNER_TEMP/original/DeepInfer" --model-config-original "$RUNNER_TEMP/original/DeepInfer" \
+            --report "$RUNNER_TEMP/packaging.json"
 
       - name: Compare the checkout and relocated wheel
         working-directory: ${{ runner.temp }}
@@ -89,7 +97,8 @@ jobs:
           from pathlib import Path
 
           checkout = json.loads(Path("runner.json").read_bytes())
-          installed = json.loads(Path("packaging.json").read_bytes())["installed_model_runner"]
+          package = json.loads(Path("packaging.json").read_bytes())
+          installed = package["installed_model_runner"]
           for report in (checkout, installed):
               assert report["verification_ok"]
               assert report["source_commit"] == os.environ["BASELINE"]
@@ -118,6 +127,16 @@ jobs:
               assert actual["transport_driver_starts"].keys() == transports.keys()
               for name, rows in transports.items():
                   assert starts(actual["transport_driver_starts"][name]) == starts(rows), (label, name)
+          for mode in ("normal", "optimized"):
+              config = json.loads(Path(f"model-config-{mode}.json").read_bytes())
+              wheel_config = package["installed_model_config"][mode]
+              assert config["verification_ok"] and wheel_config["verification_ok"]
+              assert Path(config["project_root"]).resolve() == Path(os.environ["GITHUB_WORKSPACE"], "DeepInfer").resolve()
+              assert config.keys() == wheel_config.keys()
+              for field in config.keys() - {"project_root"}:
+                  assert config[field] == wheel_config[field], (mode, field)
+              assert config["optimized"] == wheel_config["optimized"] == (mode == "optimized")
+              assert config["furnace_sha256"] == wheel_config["furnace_sha256"] == os.environ["FURNACE_SHA256"]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               print("All 21 ModelRunner methods and both generators executed. The checkout and relocated "
                     "wheel reproduced the same eight Worker/ModelRunner/sampling combinations, native inputs "
@@ -129,6 +148,8 @@ jobs:
           name: model-runner-cpu-reports
           path: |
             ${{ runner.temp }}/runner.json
+            ${{ runner.temp }}/model-config-normal.json
+            ${{ runner.temp }}/model-config-optimized.json
             ${{ runner.temp }}/packaging.json
           if-no-files-found: error
           retention-days: 14

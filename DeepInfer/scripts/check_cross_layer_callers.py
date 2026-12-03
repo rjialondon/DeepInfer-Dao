@@ -18,6 +18,7 @@ from unittest.mock import patch
 
 V4 = Path("deepinfer/model_executor/models/v4_modules")
 PKG = ".".join(V4.parts)
+CONFIG_LOADER = "deepinfer/model_config_loader.py"
 CACHE_COMMON = "deepinfer/model_executor/layers/tilelang_ops/cache_common.py"
 SOURCE_SHA = {
     str(V4 / "cross_layer.py"): "250c1815a4ccb286d040c5c2773f337d7fee03b645f13004c7cdf70704ee9536",
@@ -26,7 +27,7 @@ SOURCE_SHA = {
     "deepinfer/model_executor/model_metadata_utils.py": "63c501d251cce7843a386dcfd5543add82ee60cf112ab95782a4a63d278afa8c",
     "deepinfer/model_executor/layer_utils.py": "0aa862777dd5932bc367f19deb89c070d9598a80e383df955e2f5982c8c96c2b",
     "deepinfer/attrdict.py": "3fa75e9374e76468539e42927a1157f75faa6afb458c2e280ab2f8aaa183694a",
-    "deepinfer/model_config_loader.py": "5afd73a464420a85cbdfaaf52b2a40f8c95e7e496b0ac9768da66e21122b72dd",
+    CONFIG_LOADER: "5afd73a464420a85cbdfaaf52b2a40f8c95e7e496b0ac9768da66e21122b72dd",
     "deepinfer/environ.py": "eac5345abee8bf52db44ebf0a239ec29343218ac7cfc434c3ee56d3a30780feb",
     "deepinfer/model_executor/models/v4_modules/yoco.py": "84f271da8c02c0050d9a4a7f6652c5bdcf8f3918fa1024af1bb2f7dc8584965b",
     "deepinfer/model_executor/models/v4_modules/hc_lazy.py": "30910dd16cb3ba9cb017ac9c2913e0abf34a8ace5fa7cbad40344baf1c95923d",
@@ -122,7 +123,7 @@ def install_builder_leaves(torch):
 
 
 @contextmanager
-def callers(root, topology, published_yoco, torch):
+def callers(root, topology, published_yoco, torch, config_root):
     with patch.dict(sys.modules):
         for name in ("deepinfer", "deepinfer.worker", "deepinfer.model_executor", "deepinfer.model_executor.layers",
                      "deepinfer.model_executor.layers.tilelang_ops", "deepinfer.model_executor.models", PKG):
@@ -154,7 +155,7 @@ def callers(root, topology, published_yoco, torch):
         fixture_module("deepinfer.model_executor.layers.tilelang_ops.state_cache", load_state_to_cache=not_used,
                        select_state_slice=not_used)
         install_cache_formats(root / CACHE_COMMON, torch)
-        load_caller(root, "deepinfer/model_config_loader.py")
+        load_caller(config_root, CONFIG_LOADER)
         load_caller(root, "deepinfer/model_executor/layer_utils.py")
         cross = load(PKG + ".cross_layer", topology)
         try:
@@ -339,17 +340,19 @@ def scenarios(api, torch):
     return data
 
 
-def observe(root, topology, delivered, published_yoco=None):
+def observe(root, topology, delivered, config_root, published_yoco=None):
     import torch
     torch.set_num_threads(1)
     for rel, expected in SOURCE_SHA.items():
         if published_yoco and rel == str(V4 / "yoco.py"):
             expected = PREVIOUS_YOCO_SHA[rel]
         if rel != str(V4 / "cross_layer.py"):
-            assert sha(root / rel) == expected, rel
+            # Keep get_max_nextn fixed in this topology comparison, including for a relocated wheel.
+            dependency_root = config_root if rel == CONFIG_LOADER else root
+            assert sha(dependency_root / rel) == expected, rel
     if not delivered:
         assert sha(topology) == SOURCE_SHA[str(V4 / "cross_layer.py")]
-    with callers(root, topology, published_yoco, torch) as api:
+    with callers(root, topology, published_yoco, torch, config_root) as api:
         members = [getattr(api.cross.SharedLayerTopology, name) for name in vars(api.cross.SharedLayerTopology)
                    if name == "__init__" or not name.startswith("__")]
         functions = [api.cross.build_shared_layer_topology, api.cross.build_shared_layer_metadata, *members]
@@ -406,10 +409,10 @@ def observe(root, topology, delivered, published_yoco=None):
 
 
 def compare(original, previous, project):
-    direct, entry, origins, _, _ = observe(original, original / V4 / "cross_layer.py", False)
+    direct, entry, origins, _, _ = observe(original, original / V4 / "cross_layer.py", False, original)
     old, old_entry, old_origins, _, old_yoco = observe(
-        previous or project, (previous or original) / V4 / "cross_layer.py", False, project)
-    current, current_entry, current_origins, wire, yoco_wire = observe(project, project / V4 / "cross_layer.py", True, project)
+        previous or project, (previous or original) / V4 / "cross_layer.py", False, previous or original, project)
+    current, current_entry, current_origins, wire, yoco_wire = observe(project, project / V4 / "cross_layer.py", True, original, project)
     assert direct == old == current
     assert entry == old_entry == current_entry and origins == old_origins == current_origins
     assert old_yoco == yoco_wire

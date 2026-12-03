@@ -1,0 +1,30 @@
+震 卷首 展
+家人 "model_config_loader" "model_config_loader.dao"
+离 "get_max_nextn" model_config_loader "get_max_nextn"
+离 "validate_candidate_block_capacity" model_config_loader "validate_candidate_block_capacity"
+离 "load_model_config" model_config_loader "load_model_config"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "get_max_nextn" {
+        召 get_max_nextn debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "validate_candidate_block_capacity" {
+        召 validate_candidate_block_capacity debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "load_model_config" {
+        召 load_model_config debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终
