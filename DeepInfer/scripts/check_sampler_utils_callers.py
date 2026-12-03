@@ -49,12 +49,12 @@ def observe(caller, helpers, original, work, furnace):
     calls, wire = Counter(), Counter()
     with ExitStack() as stack:
         stack.enter_context(patch.dict(os.environ, DEEPINFER_DAO_FURNACE=str(executable)))
-        api = stack.enter_context(loader.loaded(caller, original, sampler_utils_project=helpers))
+        api = stack.enter_context(loader.loaded(caller, original, sampler_project=original, sampler_utils_project=helpers))
         utils = api._sampler_utils
         paths = {"target_sampling": Path(api.__file__).resolve(), "helpers": Path(utils.__file__).resolve(),
                  "sampler": Path(api._sampler.__file__).resolve()}
         assert paths == {"target_sampling": caller/LAYERS/"target_sampling.py", "helpers": helpers/LAYERS/"sampler_utils.py",
-                         "sampler": caller/LAYERS/"sampler.py"}
+                         "sampler": original/LAYERS/"sampler.py"}
         for name in ("get_logits", "compute_prompt_logprobs", "prepare_top_info", "process_sampling", "split_prompt_logprobs"):
             assert getattr(api, name) is getattr(utils, name), name
         expected_drivers = set()
@@ -111,7 +111,6 @@ def check(project, original, work):
     from check_attention import digest, sha
     for name, expected in SOURCE.items():
         assert sha(original/LAYERS/name) == expected, name
-    assert sha(project/LAYERS/"sampler.py") == SOURCE["sampler.py"]
     furnace = Path(shutil.which(os.environ["DEEPINFER_DAO_FURNACE"])).resolve()
     torch.set_num_threads(1)
     runs = {}

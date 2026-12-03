@@ -50,7 +50,7 @@ def check_inputs(project, original):
         raise ValueError("The reference manifest does not match the e52cbdd baseline")
     ref = loader.decoder_reference
     for name, expected in sources.items():
-        if name in {target_loader.UTILS, cache.RUNNER, cache.MODEL, cache.YOCO, ref.PATH, ref.HC_PATH, ref.CROSS_PATH} or Path(name) in MODULES.values():
+        if name in {target_loader.SAMPLER, target_loader.UTILS, cache.RUNNER, cache.MODEL, cache.YOCO, ref.PATH, ref.HC_PATH, ref.CROSS_PATH} or Path(name) in MODULES.values():
             continue
         if name.startswith("vendor/") and not (project / name).exists():
             continue
@@ -103,7 +103,7 @@ def observe(project, original, dflash_root, target_root, full, furnace, work):
                     attached_hosts[role] = vars(host)
             caller = str(Path(api._sampler.__file__).resolve())
             graph = str(Path(api._dflash_graph.__file__).resolve())
-            if caller != str(target_root / CALLER) or graph != str(project / loader.GRAPH):
+            if caller != str(original / CALLER) or graph != str(project / loader.GRAPH):
                 raise RuntimeError(f"Unexpected caller or graph runner: {caller}, {graph}")
             execution.update(caller_path=caller, graph_path=graph, sampler_forward_calls=0)
 

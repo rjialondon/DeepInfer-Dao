@@ -1,6 +1,6 @@
 # Target sampling and DFlash on Xianglu
 
-The original `Sampler.forward` calls `TargetSampling` at its existing Python import path. The Dao module controls prefill and decode, buffer reuse, speculative verification and the two callbacks that finish processing results on the host. Logits, token tensors and their storage stay in PyTorch. Sampling kernels and collectives still use the configured backend. The Python package includes the target sampling module, driver and host, and the adjacent V4 transport they use. Set `DEEPINFER_DAO_FURNACE` to the published runtime for your platform. [Runtime setup](scheduler-dao.md#get-the-runtime)
+The sampler coordinator runs `Sampler.forward` in Dao and calls `TargetSampling` at its existing Python import path. The Dao module controls prefill and decode, buffer reuse, speculative verification and the two callbacks that finish processing results on the host. Logits, token tensors and their storage stay in PyTorch. Sampling kernels and collectives still use the configured backend. The Python package includes the target sampling module, driver and host, and the adjacent V4 transport they use. Set `DEEPINFER_DAO_FURNACE` to the published runtime for your platform. [Runtime setup](scheduler-dao.md#get-the-runtime)
 
 ## Reproduce the CPU comparison
 
@@ -30,13 +30,17 @@ The six `sampler_utils` helpers now run through the same Python interfaces from 
 
 The CPU caller test runs the original and delivered sampler on identical inputs. A batch of 8,193 rows produces chunks of 8,192 and 1. The three requests receive 8,192 rows, `None`, and one row. Changing only the seed in a speculative decoding case moves the first request's last valid offset from 1 to 2 while the second remains at 0. The test compares the six helpers in both the checkout and the relocated wheel.
 
+## Sampler coordination
+
+The coordinator invokes target sampling first and returns its output immediately for prefill or when speculative decoding is disabled. During decoding it passes the verified context to DFlash and attaches the draft token IDs, confidence scores and a view of the shared CPU output buffer. Both the target and draft components keep their original interfaces. The coordinator uses the same per-frame timeout setting as the sampling helpers.
+
 ## DFlash draft generation
 
 The sampler calls the existing DFlash interface. The Dao module controls cache updates, draft generation, confidence calculation and writes to the draft pool. PyTorch holds the weights, tensors, and output buffers. The DFlash host uses the shared V4 transport and starts its own driver.
 
 The regression pairs both versions of DFlash with both versions of target sampling. A two-layer model generates two drafts per request. With the next target logits fixed, changing only the first request's input token from 2 to 5 changes its first draft from 12 to 13. The next target pass accepts zero of its drafts instead of two. The second request still accepts one draft and returns token 14. The target-only regression above keeps its controlled draft provider pinned to the original revision.
 
-With the CPU environment described above, run the following in Bash from the repository root. The reference list includes only the files used by this comparison. The last command repeats the comparison from a relocated wheel built from the source distribution.
+With the CPU environment described above, run the following in Bash from the repository root. The reference list includes only the files used by this comparison. The packaging command repeats the DFlash and coordinator comparisons from a relocated wheel built from the source distribution.
 
 ```bash
 work=$(mktemp -d)
@@ -46,6 +50,8 @@ while IFS= read -r path; do refs+=("DeepInfer/$path"); done < "$work/references"
 git archive e52cbddcc2450e04804bb551eaa28ef675ab6871 "${refs[@]}" | tar -x -C "$work"
 python -I -B DeepInfer/scripts/check_dflash.py --project DeepInfer \
     --original "$work/DeepInfer" --report "$work/dflash.json"
+python -I -B DeepInfer/scripts/check_sampler_callers.py --project DeepInfer \
+    --original "$work/DeepInfer" --report "$work/sampler-coordinator.json"
 python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
     --dflash-original "$work/DeepInfer" --report "$work/packaging.json"
 ```

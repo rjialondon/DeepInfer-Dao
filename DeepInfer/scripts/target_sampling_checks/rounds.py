@@ -365,7 +365,7 @@ def worker(project, original, rank, store):
         with loader.loaded(project, original) as api, torch.inference_mode(), api._cpu_storage(), numerics.patches(api) as ref:
             directory = project / loader.REL
             assert Path(api.__file__).resolve() == directory / "target_sampling.py"
-            assert Path(api._sampler.__file__).resolve() == directory / "sampler.py"
+            assert Path(api._sampler.__file__).resolve() == original / loader.SAMPLER
             runtime = sys.modules.get(loader.PACKAGE + "._target_sampling_runtime")
             if (directory / "_target_sampling_driver.dao").is_file():
                 assert Path(runtime.__file__).resolve() == directory / "_target_sampling_runtime.py"

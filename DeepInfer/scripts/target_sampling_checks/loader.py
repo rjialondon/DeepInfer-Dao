@@ -18,6 +18,7 @@ SHARED = Path("deepinfer/model_executor/models/v4_modules/_attn_runtime.py")
 SUPPORT = ("deepinfer/model_executor/utils.py", "deepinfer/sequence.py", "deepinfer/model_executor/sampling_inputs.py",
            str(REL / "sampler_utils.py"), str(REL / "mtp_info_pool.py"), str(REL / "sampler.py"),
            "deepinfer/structure_output/mask.py", "deepinfer/worker/target_sampling_cuda_graph_runner.py")
+SAMPLER = str(REL / "sampler.py")
 UTILS = str(REL / "sampler_utils.py")
 BUCKET = "deepinfer/worker/cuda_graph_runner.py"
 VERIFICATION = str(REL / "tilelang_ops/sampler.py")
@@ -80,14 +81,15 @@ def cpu_storage():
 
 
 @contextmanager
-def loaded(project, original, native=None, *, sampler_utils_project=None):
+def loaded(project, original, native=None, *, sampler_project=None, sampler_utils_project=None):
     """Use the project's sampler and Dao host. Take test references from the pinned original."""
     project, original = Path(project).resolve(), Path(original).resolve()
-    # Each single-component regression selects its own helper independently of the target sampler.
+    sampler_root = Path(sampler_project or original).resolve()
     utils_root = Path(sampler_utils_project or original).resolve()
+    variants = {SAMPLER: sampler_root, UTILS: utils_root}
+
     def source_path(relative):
-        root = utils_root if relative == UTILS else project
-        return root / relative
+        return variants.get(relative, project) / relative
 
     def belongs(name):
         return name.partition(".")[0] in {"deepinfer", "deep_select"}
@@ -149,7 +151,8 @@ def loaded(project, original, native=None, *, sampler_utils_project=None):
         with patch.object(package, "__path__", [str(utils_root / REL), *package.__path__]):
             importlib.import_module(PACKAGE + ".sampler_utils")
         api = importlib.import_module(PACKAGE + ".target_sampling")
-        api._sampler = importlib.import_module(PACKAGE + ".sampler")
+        with patch.object(package, "__path__", [str(sampler_root / REL), *package.__path__]):
+            api._sampler = importlib.import_module(PACKAGE + ".sampler")
         api._graph = importlib.import_module("deepinfer.worker.target_sampling_cuda_graph_runner")
         api._sampler_utils = importlib.import_module(PACKAGE + ".sampler_utils")
         api._sampling_inputs = importlib.import_module("deepinfer.model_executor.sampling_inputs")

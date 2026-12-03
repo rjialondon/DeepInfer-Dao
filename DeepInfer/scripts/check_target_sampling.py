@@ -36,7 +36,7 @@ def check_inputs(original, project, cpp_root):
     if digest(source) != ORIGINAL_MANIFEST:
         raise ValueError("The reference files do not match the e52cbdd baseline")
     for name, expected in source.items():
-        if name in {loader.UTILS, str(SAMPLING), str(ENGINE / "sequence.hpp"), rounds.DFLASH, rounds.POST}:
+        if name in {loader.UTILS, loader.SAMPLER, str(SAMPLING), str(ENGINE / "sequence.hpp"), rounds.DFLASH, rounds.POST}:
             continue
         path = (cpp_root if name.startswith("csrc/") else project) / name
         if sha(path) != expected:
@@ -75,7 +75,7 @@ def observe_groups(project, original, dao):
             execution[field] = str(expected)
 
         verify_path("module_path", api.__file__, project / SAMPLING)
-        verify_path("caller_path", api._sampler.__file__, project / CALLER)
+        verify_path("caller_path", api._sampler.__file__, original / CALLER)
         verify_path("graph_path", api._graph.__file__, project / GRAPH)
         runtime = sys.modules.get(loader.PACKAGE + "._target_sampling_runtime")
         if dao:

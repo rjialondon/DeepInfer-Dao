@@ -11,6 +11,7 @@ on:
       - 'DeepInfer/scripts/check_attention.py'
       - 'DeepInfer/scripts/attention_checks/**'
       - 'DeepInfer/scripts/check_dflash.py'
+      - 'DeepInfer/scripts/check_sampler_callers.py'
       - 'DeepInfer/scripts/dflash_checks/**'
       - 'DeepInfer/scripts/mlp_checks/**'
       - 'DeepInfer/scripts/target_sampling_checks/**'
@@ -28,6 +29,7 @@ on:
       - 'DeepInfer/scripts/check_attention.py'
       - 'DeepInfer/scripts/attention_checks/**'
       - 'DeepInfer/scripts/check_dflash.py'
+      - 'DeepInfer/scripts/check_sampler_callers.py'
       - 'DeepInfer/scripts/dflash_checks/**'
       - 'DeepInfer/scripts/mlp_checks/**'
       - 'DeepInfer/scripts/target_sampling_checks/**'
@@ -91,6 +93,11 @@ jobs:
           python -I -B DeepInfer/scripts/check_dflash.py --project DeepInfer \
             --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/dflash.json"
 
+      - name: Compare the sampler coordinator with its target and draft callers
+        run: |
+          python -I -B DeepInfer/scripts/check_sampler_callers.py --project DeepInfer \
+            --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/sampler-coordinator.json"
+
       - name: Build from the source distribution and run the relocated wheel
         run: |
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
@@ -106,6 +113,11 @@ jobs:
 
           checkout = json.loads(Path("dflash.json").read_bytes())
           installed = json.loads(Path("packaging.json").read_bytes())["installed_dflash"]
+          coordinator = json.loads(Path("sampler-coordinator.json").read_bytes())
+          wheel = json.loads(Path("packaging.json").read_bytes())["installed_sampler_coordinator"]
+          assert coordinator["verification_ok"] and wheel["verification_ok"]
+          for key in ("observations", "observations_sha256", "runtime_sha256"):
+              assert coordinator[key] == wheel[key], f"Relocation changed sampler coordinator: {key}"
           for report in (checkout, installed):
               assert report["verification_ok"]
               assert len(set(report["called_methods"])) == 14
@@ -131,6 +143,7 @@ jobs:
           name: dflash-cpu-reports
           path: |
             ${{ runner.temp }}/dflash.json
+            ${{ runner.temp }}/sampler-coordinator.json
             ${{ runner.temp }}/packaging.json
           if-no-files-found: error
           retention-days: 14

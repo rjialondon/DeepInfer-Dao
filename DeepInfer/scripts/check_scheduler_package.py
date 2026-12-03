@@ -33,6 +33,7 @@ YOCO_FILES = ("yoco.py", "_yoco_runtime.py", "_yoco_driver.dao", "yoco.dao")
 LAYER_PACKAGE = "deepinfer.model_executor.layers"
 LAYER_DIR = Path(*LAYER_PACKAGE.split("."))
 SAMPLING_FILES = ("target_sampling.py", "_target_sampling_runtime.py", "_target_sampling_driver.dao", "target_sampling.dao")
+SAMPLER_FILES = ("sampler.py", "_sampler_runtime.py", "_sampler_driver.dao", "sampler.dao")
 SAMPLER_UTILS_FILES = ("sampler_utils.py", "_sampler_utils_runtime.py", "_sampler_utils_driver.dao", "sampler_utils.dao")
 DFLASH_PACKAGE = "deepinfer.model_executor.models.mtp"
 DFLASH_DIR = Path(*DFLASH_PACKAGE.split("."))
@@ -57,7 +58,7 @@ RESOURCE_PACKAGES = {
                               "_weights_reader.py", "_weights_experts.py", "_weights_engram.py",
                               "loading.py", "_loading_runtime.py", "loading.dao", "_loading_driver.dao"),
     DEEPSEEK_PACKAGE: (*DEEPSEEK_FILES, *DECODER_FILES),
-    ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES, *HC_FILES, *CROSS_LAYER_FILES), LAYER_PACKAGE: (*SAMPLING_FILES, *SAMPLER_UTILS_FILES),
+    ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES, *HC_FILES, *CROSS_LAYER_FILES), LAYER_PACKAGE: (*SAMPLING_FILES, *SAMPLER_UTILS_FILES, *SAMPLER_FILES),
     DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES),
 }
 HEADERS = ("scheduler.hpp", "block_manager.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
@@ -404,10 +405,10 @@ int main() {
             "host_path": LAYER_DIR / "_target_sampling_runtime.py",
             "driver_path": LAYER_DIR / "_target_sampling_driver.dao",
             "shared_host_path": ATTENTION_DIR / "_attn_runtime.py",
-            "caller_path": LAYER_DIR / "sampler.py",
             "graph_path": Path("deepinfer/worker/target_sampling_cuda_graph_runner.py"),
             "sequence_driver_path": Path("deepinfer/_dao/_sequence_driver.dao"),
         }
+        assert Path(execution["caller_path"]).resolve() == sampling_original / LAYER_DIR / "sampler.py"
         for field, path in paths.items():
             assert Path(execution[field]).resolve() == relocated / path, (field, execution[field])
         expected_resources = {path.as_posix(): resource_hashes[path]
@@ -443,13 +444,20 @@ int main() {
                 assert hashlib.sha256(path.read_bytes()).hexdigest() == resource_hashes[directory / name]
             assert Path(execution["shared_host_paths"][role]).resolve() == attention_dir / "_attn_runtime.py"
             assert execution["driver_starts"][role] > 0
-        assert Path(execution["caller_path"]).resolve() == relocated / LAYER_DIR / "sampler.py"
+        assert Path(execution["caller_path"]).resolve() == dflash_original / LAYER_DIR / "sampler.py"
         dflash_graph = Path("deepinfer/worker/dflash_cuda_graph_runner.py")
         assert Path(execution["graph_path"]).resolve() == relocated / dflash_graph
         expected_resources = {(directory / name).as_posix(): resource_hashes[directory / name]
                               for _, directory, names in components for name in names}
         assert evidence["runtime_sha256"] == expected_resources
         result["installed_dflash"] = evidence
+        report = tmp / "installed-sampler-coordinator.json"
+        run(*python, root / "scripts/check_sampler_callers.py", "--project", relocated,
+            "--original", dflash_original, "--report", report, cwd=tmp, env=env)
+        coordinator = json.loads(report.read_bytes())
+        assert coordinator["verification_ok"]
+        assert coordinator["runtime_sha256"] == {(LAYER_DIR / n).as_posix(): resource_hashes[LAYER_DIR / n] for n in SAMPLER_FILES}
+        result["installed_sampler_coordinator"] = coordinator
     if worker_original:
         report = tmp / "installed-worker.json"
         run(*python, root / "scripts/check_worker.py", "--project", relocated, "--original", worker_original,

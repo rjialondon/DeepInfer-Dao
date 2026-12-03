@@ -34,7 +34,8 @@ def module_name(path):
 
 
 @contextmanager
-def loaded(project, original, *, dflash_project=None, target_project=None, native=None):
+def loaded(project, original, *, dflash_project=None, target_project=None, native=None,
+           sampler_project=None, sampler_utils_project=None):
     project, original = Path(project).resolve(), Path(original).resolve()
     dflash_project = Path(dflash_project or project).resolve()
     target_project = Path(target_project or project).resolve()
@@ -45,7 +46,9 @@ def loaded(project, original, *, dflash_project=None, target_project=None, nativ
     for key in saved:
         del sys.modules[key]
     try:
-        with sampling_loader.loaded(target_project, original, native=native) as target:
+        overrides = {"sampler_project": sampler_project, "sampler_utils_project": sampler_utils_project}
+        selected_roots = {name: root for name, root in overrides.items() if root is not None}
+        with sampling_loader.loaded(target_project, original, native=native, **selected_roots) as target:
             name = PACKAGE+".dflash"
             modules = {module_name(p) for p in SUPPORT} | {name}
             def namespace(key):
