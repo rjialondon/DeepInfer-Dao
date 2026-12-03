@@ -9,6 +9,7 @@ on:
       - 'DeepInfer/scripts/check_attention.py'
       - 'DeepInfer/scripts/attention_checks/**'
       - 'DeepInfer/scripts/check_target_sampling.py'
+      - 'DeepInfer/scripts/check_sampler_utils_callers.py'
       - 'DeepInfer/scripts/target_sampling_checks/**'
       - 'DeepInfer/scripts/check_scheduler_package.py'
       - 'DeepInfer/MANIFEST.in'
@@ -22,6 +23,7 @@ on:
       - 'DeepInfer/scripts/check_attention.py'
       - 'DeepInfer/scripts/attention_checks/**'
       - 'DeepInfer/scripts/check_target_sampling.py'
+      - 'DeepInfer/scripts/check_sampler_utils_callers.py'
       - 'DeepInfer/scripts/target_sampling_checks/**'
       - 'DeepInfer/scripts/check_scheduler_package.py'
       - 'DeepInfer/MANIFEST.in'
@@ -116,6 +118,11 @@ jobs:
           python -I -B DeepInfer/scripts/check_target_sampling.py --project DeepInfer \
             --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/sampling.json"
 
+      - name: Compare prompt logprobs and draft sampling through the delivered helpers
+        run: |
+          python -I -B DeepInfer/scripts/check_sampler_utils_callers.py --project DeepInfer \
+            --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/sampler-utils.json"
+
       - name: Build from the sdist and run the relocated wheel with its native input producer
         run: |
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
@@ -131,6 +138,16 @@ jobs:
 
           checkout = json.loads(Path("sampling.json").read_bytes())
           installed = json.loads(Path("packaging.json").read_bytes())["installed_target_sampling"]
+          helpers = json.loads(Path("sampler-utils.json").read_bytes())
+          wheel_helpers = json.loads(Path("packaging.json").read_bytes())["installed_sampler_utils"]
+          assert helpers["verification_ok"] and wheel_helpers["verification_ok"]
+          for key in helpers.keys() - {"execution"}:
+              assert helpers[key] == wheel_helpers[key], f"Relocation changed sampler utilities: {key}"
+          for mode, result in helpers["execution"].items():
+              wheel = wheel_helpers["execution"][mode]
+              for key in ("observations_sha256", "entry_calls", "helper_dao_calls"):
+                  assert wheel[key] == result[key], (mode, key)
+
           for report in (checkout, installed):
               assert report["verification_ok"]
               assert len(set(report["called_methods"])) == 14
@@ -153,6 +170,7 @@ jobs:
           name: target-sampling-cpu-reports
           path: |
             ${{ runner.temp }}/sampling.json
+            ${{ runner.temp }}/sampler-utils.json
             ${{ runner.temp }}/packaging.json
           if-no-files-found: error
           retention-days: 14

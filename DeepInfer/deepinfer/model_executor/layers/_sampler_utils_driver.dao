@@ -1,0 +1,45 @@
+震 卷首 展
+家人 "sampler_utils" "sampler_utils.dao"
+离 "get_logits" sampler_utils "get_logits"
+离 "prepare_top_info" sampler_utils "prepare_top_info"
+离 "split_prompt_logprobs" sampler_utils "split_prompt_logprobs"
+离 "_compute_prompt_logprobs_chunk" sampler_utils "_compute_prompt_logprobs_chunk"
+离 "compute_prompt_logprobs" sampler_utils "compute_prompt_logprobs"
+离 "process_sampling" sampler_utils "process_sampling"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "get_logits" {
+        召 get_logits debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "prepare_top_info" {
+        召 prepare_top_info debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "split_prompt_logprobs" {
+        召 split_prompt_logprobs debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_compute_prompt_logprobs_chunk" {
+        召 _compute_prompt_logprobs_chunk debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "compute_prompt_logprobs" {
+        召 compute_prompt_logprobs debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "process_sampling" {
+        召 process_sampling debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

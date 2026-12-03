@@ -43,7 +43,8 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
     target_root = Path(target_project or sampling).resolve()
     decoder_root = Path(decoder_project or original).resolve()
     hc = Path(draft_loader.decoder_reference.HC_PATH)
-    variants = {hc: Path(hc_project or original).resolve(), REL / "deepseek.py": model, draft_loader.REL / "dflash.py": draft_root,
+    utils = Path(sampling_loader.UTILS)
+    variants = {utils: original, hc: Path(hc_project or original).resolve(), REL / "deepseek.py": model, draft_loader.REL / "dflash.py": draft_root,
                 sampling_loader.REL / "target_sampling.py": target_root,
                 REL / "decoder_layer.py": decoder_root, Path(draft_cache.YOCO): Path(yoco_project or original).resolve(),
                 HF_WEIGHTS: Path(weights_project or original).resolve(), HF_NAMES: Path(names_project or original).resolve(),
@@ -139,6 +140,7 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
                 finally:
                     package.__path__ = original_paths
 
+            load_dependency(utils)
             load_dependency(hc)
             load_dependency(Path(draft_cache.YOCO))
             load_dependency(HF_NAMES)

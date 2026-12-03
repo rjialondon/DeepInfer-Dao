@@ -33,6 +33,7 @@ YOCO_FILES = ("yoco.py", "_yoco_runtime.py", "_yoco_driver.dao", "yoco.dao")
 LAYER_PACKAGE = "deepinfer.model_executor.layers"
 LAYER_DIR = Path(*LAYER_PACKAGE.split("."))
 SAMPLING_FILES = ("target_sampling.py", "_target_sampling_runtime.py", "_target_sampling_driver.dao", "target_sampling.dao")
+SAMPLER_UTILS_FILES = ("sampler_utils.py", "_sampler_utils_runtime.py", "_sampler_utils_driver.dao", "sampler_utils.dao")
 DFLASH_PACKAGE = "deepinfer.model_executor.models.mtp"
 DFLASH_DIR = Path(*DFLASH_PACKAGE.split("."))
 DFLASH_FILES = ("dflash.py", "_dflash_runtime.py", "_dflash_driver.dao", "dflash.dao")
@@ -56,7 +57,7 @@ RESOURCE_PACKAGES = {
                               "_weights_reader.py", "_weights_experts.py", "_weights_engram.py",
                               "loading.py", "_loading_runtime.py", "loading.dao", "_loading_driver.dao"),
     DEEPSEEK_PACKAGE: (*DEEPSEEK_FILES, *DECODER_FILES),
-    ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES, *HC_FILES, *CROSS_LAYER_FILES), LAYER_PACKAGE: SAMPLING_FILES,
+    ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES, *HC_FILES, *CROSS_LAYER_FILES), LAYER_PACKAGE: (*SAMPLING_FILES, *SAMPLER_UTILS_FILES),
     DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES),
 }
 HEADERS = ("scheduler.hpp", "block_manager.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
@@ -420,6 +421,13 @@ int main() {
                 assert (cell[field + "_starts"] > 0) == (expected_path is not None)
         assert execution["driver_starts"] > 0 and execution["sequence_driver_starts"] > 0
         result["installed_target_sampling"] = evidence
+        report = tmp / "installed-sampler-utils.json"
+        run(*python, root / "scripts/check_sampler_utils_callers.py", "--project", relocated,
+            "--original", sampling_original, "--report", report, cwd=tmp, env=env)
+        helpers = json.loads(report.read_bytes())
+        assert helpers["verification_ok"]
+        assert helpers["runtime_sha256"] == {name: resource_hashes[LAYER_DIR / name] for name in SAMPLER_UTILS_FILES}
+        result["installed_sampler_utils"] = helpers
     if dflash_original:
         report = tmp / "installed-dflash.json"
         run(*python, root / "scripts/check_dflash.py", "--project", relocated, "--original", dflash_original,

@@ -192,8 +192,9 @@ def scenario(api, ref, *, graph=False, rank=0, world=1, second_round_golden=-1):
     env={"torch":torch,"DRAFT_POS_HASH_MUL":integer_constant(original,COMMON,"DRAFT_POS_HASH_MUL"),
          "_BITS_PER_BLOCK":32,"bf16_gemm_nt":lambda x,w,out:out.copy_(x.float()@w.float().T)}
     for file,names in ((PREPARE,["prepare_verification_input_ref"]),(STORE,["store_mtp_info_ref"]),
-                       (MASK,["apply_token_bitmask_ref"]),(UTIL,["get_logits"])):
+                       (MASK,["apply_token_bitmask_ref"])):
         definitions(original,file,names,env)
+    definitions(api._sealed_root, UTIL, ["get_logits"], env)
     ctx = torch.distributed.group.WORLD if world>1 else NS(size=lambda:1)
     env.update(PG=NS(context_parallel_group=lambda:ctx),dist=torch.distributed,
                envs=NS(DEEPINFER_ZERO_OVERHEAD_SCHEDULING=False),cuda_timer=NS(flush_out=lambda **kwargs:None))

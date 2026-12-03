@@ -18,6 +18,7 @@ SHARED = Path("deepinfer/model_executor/models/v4_modules/_attn_runtime.py")
 SUPPORT = ("deepinfer/model_executor/utils.py", "deepinfer/sequence.py", "deepinfer/model_executor/sampling_inputs.py",
            str(REL / "sampler_utils.py"), str(REL / "mtp_info_pool.py"), str(REL / "sampler.py"),
            "deepinfer/structure_output/mask.py", "deepinfer/worker/target_sampling_cuda_graph_runner.py")
+UTILS = str(REL / "sampler_utils.py")
 BUCKET = "deepinfer/worker/cuda_graph_runner.py"
 VERIFICATION = str(REL / "tilelang_ops/sampler.py")
 NATIVE_FIELDS = {
@@ -79,9 +80,15 @@ def cpu_storage():
 
 
 @contextmanager
-def loaded(project, original, native=None):
+def loaded(project, original, native=None, *, sampler_utils_project=None):
     """Use the project's sampler and Dao host. Take test references from the pinned original."""
     project, original = Path(project).resolve(), Path(original).resolve()
+    # Each single-component regression selects its own helper independently of the target sampler.
+    utils_root = Path(sampler_utils_project or original).resolve()
+    def source_path(relative):
+        root = utils_root if relative == UTILS else project
+        return root / relative
+
     def belongs(name):
         return name.partition(".")[0] in {"deepinfer", "deep_select"}
 
@@ -111,7 +118,7 @@ def loaded(project, original, native=None):
         for name in modules:
             namespace(name.rpartition(".")[0])
         for relative in paths:
-            for stmt in ast.parse((project / relative).read_bytes()).body:
+            for stmt in ast.parse(source_path(relative).read_bytes()).body:
                 if (not isinstance(stmt, ast.ImportFrom) or not belongs(stmt.module or "")
                         or stmt.module in modules):
                     continue
@@ -138,6 +145,9 @@ def loaded(project, original, native=None):
         selected(namespace(PACKAGE + ".tilelang_ops.sampler"), VERIFICATION, "VerificationResult",
                  "from __future__ import annotations\nfrom dataclasses import dataclass\nimport torch")
 
+        package = sys.modules[PACKAGE]
+        with patch.object(package, "__path__", [str(utils_root / REL), *package.__path__]):
+            importlib.import_module(PACKAGE + ".sampler_utils")
         api = importlib.import_module(PACKAGE + ".target_sampling")
         api._sampler = importlib.import_module(PACKAGE + ".sampler")
         api._graph = importlib.import_module("deepinfer.worker.target_sampling_cuda_graph_runner")
@@ -147,7 +157,7 @@ def loaded(project, original, native=None):
         if api._sampler.TargetSampling is not api.TargetSampling:
             raise AssertionError("Sampler did not import the tested TargetSampling")
         for name in modules:
-            path = project / (name.replace(".", "/") + ".py")
+            path = source_path(name.replace(".", "/") + ".py")
             module = sys.modules.get(name)
             if module is None or Path(module.__file__).resolve() != path:
                 raise AssertionError(f"Expected {name} from {path}")

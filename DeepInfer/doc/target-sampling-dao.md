@@ -4,7 +4,7 @@ The original `Sampler.forward` calls `TargetSampling` at its existing Python imp
 
 ## Reproduce the CPU comparison
 
-From the repository root, use an environment with CPU PyTorch, NumPy, Gloo, setuptools, wheel, a C++20 compiler and Python development headers. Extract the original source and its references into a temporary directory. The two commands below exercise the checkout and a relocated installation built from the source distribution.
+From the repository root, use an environment with CPU PyTorch, NumPy, Gloo, setuptools, wheel, a C++20 compiler and Python development headers. Extract the original source and its references into a temporary directory. The commands below exercise the checkout and a relocated installation built from the source distribution.
 
 ```sh
 work=$(mktemp -d)
@@ -12,6 +12,8 @@ git archive e52cbddcc2450e04804bb551eaa28ef675ab6871 DeepInfer/csrc DeepInfer/de
     tar -x -C "$work"
 python -I -B DeepInfer/scripts/check_target_sampling.py --project DeepInfer \
     --original "$work/DeepInfer" --report "$work/sampling.json"
+python -I -B DeepInfer/scripts/check_sampler_utils_callers.py --project DeepInfer \
+    --original "$work/DeepInfer" --report "$work/sampler-utils.json"
 python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
     --sampling-original "$work/DeepInfer" --report "$work/packaging.json"
 ```
@@ -21,6 +23,12 @@ The test feeds two requests through three decode rounds and checks the sampled t
 Native fixtures compile the original C++ input preparation against each version of the sequence header. They pass its read-only Python bindings to both versions of target sampling. The four combinations compare ordinary and compact prefill, two-request decode and rejected inputs. For the relocated wheel, the check builds native inputs from the corresponding source distribution and uses the installed sequence and sampling drivers. [Regression workflow](../../.github/workflows/target-sampling-dao.yml)
 
 For a fixed-seed, token-by-token comparison, both implementations must use the same draw rule. With equal probabilities on tokens 0 and 1, seed 6 and position 0, the upstream distribution reference draws token 1. The CPU replay of the CUDA fixed-point draw selects token 0. The report records both. Hardware RNG, device-side sampling kernels, CUDA graph capture and end-to-end model quality require validation on the target system.
+
+## Prompt probabilities and candidate selection
+
+The six `sampler_utils` helpers now run through the same Python interfaces from their adjacent Dao module. They select between the full vocabulary and the top-k candidate space, remap draft candidates, split prompt work into chunks, and return per-request results. Tensor storage, GEMM, selection and fused sampling use the configured backend. The helper transport accepts a per-frame deadline in milliseconds via `DEEPINFER_DAO_SAMPLER_UTILS_TIMEOUT_MS`, with a default of 120,000 ms.
+
+The CPU caller test runs the original and delivered sampler on identical inputs. A batch of 8,193 rows produces chunks of 8,192 and 1. The three requests receive 8,192 rows, `None`, and one row. Changing only the seed in a speculative decoding case moves the first request's last valid offset from 1 to 2 while the second remains at 0. The test compares the six helpers in both the checkout and the relocated wheel.
 
 ## DFlash draft generation
 
