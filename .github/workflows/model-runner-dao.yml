@@ -99,8 +99,11 @@ jobs:
           python -I -B - <<'PYTHON'
           import json
           import os
+          import runpy
           from pathlib import Path
 
+          script = Path(os.environ["GITHUB_WORKSPACE"], "DeepInfer/scripts/check_scheduler_package.py")
+          compare_cpu_report = runpy.run_path(str(script))["compare_relocated_cpu_report"]
           checkout = json.loads(Path("runner.json").read_bytes())
           package = json.loads(Path("packaging.json").read_bytes())
           installed = package["installed_model_runner"]
@@ -143,18 +146,7 @@ jobs:
                   wheel = package[package_field][mode]
                   assert current["verification_ok"] and wheel["verification_ok"]
                   assert Path(current["project_root"]).resolve() == Path(os.environ["GITHUB_WORKSPACE"], "DeepInfer").resolve()
-                  assert current.keys() == wheel.keys()
-                  # The layer iterator and model output share the idle-session policy.
-                  # Compare exact business calls and participating drivers across both runs.
-                  variable_fields = {"project_root"}
-                  if component in {"layer_utils", "model_output"}:
-                      variable_fields.add("furnace_starts")
-                      checkout_starts = current["furnace_starts"]
-                      wheel_starts = wheel["furnace_starts"]
-                      assert checkout_starts.keys() == wheel_starts.keys()
-                      assert all(checkout_starts[key] > 0 and wheel_starts[key] > 0 for key in checkout_starts)
-                  for field in current.keys() - variable_fields:
-                      assert current[field] == wheel[field], (component, mode, field)
+                  compare_cpu_report(component, current, wheel)
                   assert current["optimized"] == (mode == "optimized")
                   assert current["furnace_sha256"] == os.environ["FURNACE_SHA256"]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:

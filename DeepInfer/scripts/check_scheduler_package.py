@@ -71,6 +71,24 @@ RESOURCE_PACKAGES = {
 HEADERS = ("scheduler.hpp", "block_manager.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
 
 
+
+def compare_relocated_cpu_report(component, checkout, installed):
+    """Check behavioral evidence while allowing idle Dao sessions to expire."""
+    assert checkout.keys() == installed.keys(), component
+    for field, expected in checkout.items():
+        if field == "project_root":
+            continue
+        if field == "furnace_starts" and component in {"layer_utils", "model_output", "decode_perf_callers"}:
+            actual = installed[field]
+            assert expected and expected.keys() == actual.keys(), (component, field)
+            for driver, count in expected.items():
+                assert count > 0 and actual[driver] > 0, (component, driver)
+                if component == "decode_perf_callers" and not driver.endswith("/_model_output_driver.dao"):
+                    assert count == actual[driver], (component, driver)
+        else:
+            assert expected == installed[field], (component, field)
+
+
 def run(*args, cwd, env=None, **kwargs):
     return subprocess.run(args, cwd=cwd, env=env, check=True, **kwargs)
 
