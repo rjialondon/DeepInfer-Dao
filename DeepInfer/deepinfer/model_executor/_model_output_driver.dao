@@ -1,0 +1,25 @@
+震 卷首 展
+家人 "model_output" "model_output.dao"
+离 "CausalLMForwardOutput__narrow" model_output "CausalLMForwardOutput__narrow"
+离 "CausalLMForwardOutput__copy_" model_output "CausalLMForwardOutput__copy_"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "CausalLMForwardOutput.narrow" {
+        召 CausalLMForwardOutput__narrow debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "CausalLMForwardOutput.copy_" {
+        召 CausalLMForwardOutput__copy_ debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

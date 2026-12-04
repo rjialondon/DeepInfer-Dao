@@ -21,8 +21,9 @@ SHARED = (REL / "_worker_runtime.py", Path("deepinfer/model_executor/models/mtp/
           Path("deepinfer/model_executor/models/v4_modules/_attn_runtime.py"))
 PARAMS = "deepinfer/sampling_params.py"
 LAYER_UTILS = "deepinfer/model_executor/layer_utils.py"
+MODEL_OUTPUT = "deepinfer/model_executor/model_output.py"
 SUPPORT = (
-    PARAMS, "deepinfer/model_executor/model_output.py", "deepinfer/model_executor/sampling_inputs.py",
+    PARAMS, MODEL_OUTPUT, "deepinfer/model_executor/sampling_inputs.py",
     LAYER_UTILS, "deepinfer/model_executor/layers/mtp_info_pool.py",
     "deepinfer/model_executor/models/v4_modules/cross_layer.py", "deepinfer/model_executor/model_metadata_utils.py",
     "deepinfer/model_executor/input_metadata/__init__.py", "deepinfer/model_executor/input_metadata/input_metadata.py",
@@ -131,7 +132,7 @@ def loaded(project, original, *, runner_project=None, worker_project=None, sampl
             ep = "deepinfer/model_executor/eplb/__init__.py"
             selected(runner, ep, SELECTIONS[ep], vars(eplb))
             def support_path(path):
-                return (original if path in (decoder_reference.CROSS_PATH, PARAMS, LAYER_UTILS) else runner) / path
+                return (original if path in (decoder_reference.CROSS_PATH, PARAMS, LAYER_UTILS, MODEL_OUTPUT) else runner) / path
 
             for path in [*SUPPORT, str(REL / "model_runner.py")]:
                 for n in ast.parse(support_path(path).read_bytes()).body:
@@ -150,7 +151,7 @@ def loaded(project, original, *, runner_project=None, worker_project=None, sampl
                         else:
                             value = type(name, (), {}) if name[:1].isupper() else missing(key)
                         setattr(obj, name, value)
-            for path in (PARAMS, LAYER_UTILS):
+            for path in (PARAMS, LAYER_UTILS, MODEL_OUTPUT):
                 name = module_name(path)
                 spec = importlib.util.spec_from_file_location(name, original / path)
                 support = importlib.util.module_from_spec(spec)

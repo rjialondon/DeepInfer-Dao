@@ -5,6 +5,8 @@ from typing import Self
 
 import torch
 
+from ._model_output_runtime import invoke as _dao_invoke
+
 
 @dataclass(frozen=True, slots=True)
 class CausalLMForwardOutput:
@@ -12,10 +14,11 @@ class CausalLMForwardOutput:
     """Input of the lm_head. Shape: [num_tokens, hidden_size]."""
 
     def narrow(self, num_tokens: int) -> Self:
-        assert 0 < num_tokens <= self.hidden_states.size(0), f"{num_tokens=}, {self.hidden_states.size(0)=}"
-        return type(self)(
-            hidden_states=self.hidden_states[:num_tokens],
-        )
+        _arguments = {"self": self, "num_tokens": num_tokens}
+        del self, num_tokens
+        return _dao_invoke(globals(), "CausalLMForwardOutput.narrow", _arguments)
 
     def copy_(self, src: Self) -> None:
-        self.hidden_states.copy_(src.hidden_states)
+        _arguments = {"self": self, "src": src}
+        del self, src
+        return _dao_invoke(globals(), "CausalLMForwardOutput.copy_", _arguments)

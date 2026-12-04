@@ -309,7 +309,9 @@ setuptools.setup(
             "model_config_loader.dao", "_model_config_loader_driver.dao",
         ],
         "deepinfer.hugging_face": ["weights.dao", "names.dao", "loading.dao", "_loading_driver.dao"],
-        "deepinfer.model_executor": ["layer_utils.dao", "_layer_utils_driver.dao"],
+        "deepinfer.model_executor": [
+            "layer_utils.dao", "_layer_utils_driver.dao", "model_output.dao", "_model_output_driver.dao",
+        ],
         "deepinfer.model_executor.eplb": ["policy.dao", "_policy_driver.dao"],
         "deepinfer.model_executor.layers.tilelang_ops": ["eplb_schedule.dao", "_eplb_schedule_driver.dao"],
         "deepinfer.model_executor.layers": [

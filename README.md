@@ -8,7 +8,9 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-主仓登记的 298 个业务源文件中有 **27 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+主仓登记的 298 个业务源文件中有 **28 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+
+模型输出缓冲的切片和原地写入已进入道码。用 CPU 张量执行原图运行器的捕获与输出交回逻辑，可以同时核对有效行、填充行和共享存储。图和流在试卷中由受控对象提供。[模型输出对拍](DeepInfer/scripts/check_model_output.py)
 
 模型配置加载已从原 `ModelConfig` 构造和恢复入口接入道码。样例里 18 个运行时 token 压缩后有 9 个 KV 位置，每块容纳 4 个位置，可用 3 块。配置请求 3 块能加载，改成 4 块就得到原版的容量错误。恢复对象时会重读同一份 `config.json`，改动词表大小后，恢复对象和先前已构造的对象分别读到 47 和 32。[配置加载对拍](DeepInfer/scripts/check_model_config_loader.py)
 
