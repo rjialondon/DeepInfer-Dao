@@ -8,6 +8,8 @@ on:
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/scripts/check_scheduler*.py'
       - 'DeepInfer/scripts/check_sampling_params_callers.py'
+      - 'DeepInfer/scripts/check_flops*.py'
+      - 'DeepInfer/tests/engine/test_flops_estimator.py'
       - 'DeepInfer/scripts/check_mtp*.py'
       - 'DeepInfer/setup.py'
       - 'DeepInfer/pyproject.toml'
@@ -21,6 +23,8 @@ on:
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/scripts/check_scheduler*.py'
       - 'DeepInfer/scripts/check_sampling_params_callers.py'
+      - 'DeepInfer/scripts/check_flops*.py'
+      - 'DeepInfer/tests/engine/test_flops_estimator.py'
       - 'DeepInfer/scripts/check_mtp*.py'
       - 'DeepInfer/setup.py'
       - 'DeepInfer/pyproject.toml'
@@ -35,7 +39,7 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       BASELINE: e52cbddcc2450e04804bb551eaa28ef675ab6871
       PREVIOUS: df057f53e2af6738784dca33b55684844456b8d6
@@ -103,10 +107,19 @@ jobs:
           python -I -B DeepInfer/scripts/check_sampling_params_callers.py --project DeepInfer \
             --original "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/sampling-params.json"
 
+      - name: Compare FLOP estimates and sampler accounting against the fixed C++ source
+        run: |
+          for suite in flops_estimator flops_callers; do
+            python -I -B "DeepInfer/scripts/check_${suite}.py" --project DeepInfer \
+              --original "$RUNNER_TEMP/source/DeepInfer" --furnace "$DEEPINFER_DAO_FURNACE" \
+              --report "$RUNNER_TEMP/${suite}.json"
+          done
+
       - name: Install and relocate the packaged Dao resources
         run: |
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer --native \
-            --sampling-params-original "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/wheel.json"
+            --sampling-params-original "$RUNNER_TEMP/source/DeepInfer" --flops-original "$RUNNER_TEMP/source/DeepInfer" \
+            --report "$RUNNER_TEMP/wheel.json"
 
       - name: Run the original scheduler, sequence and MTP estimator
         run: |
@@ -135,6 +148,18 @@ jobs:
           reports = {label: json.loads(Path(f"{label}.json").read_bytes()) for label in ("source", "previous", "dao")}
           original = reports["source"]
           wheel = json.loads(Path("wheel.json").read_bytes())
+          root = Path(os.environ["GITHUB_WORKSPACE"], "DeepInfer").resolve()
+          for suite in ("flops_estimator", "flops_callers"):
+              checkout = json.loads(Path(suite + ".json").read_bytes())
+              installed = wheel["installed_" + suite]
+              assert checkout["verification_ok"] and installed["verification_ok"]
+              assert Path(checkout["project_root"]).resolve() == root
+              assert checkout.keys() == installed.keys()
+              variable = {"project_root", "native_source", "driver_path", "candidate_starts"}
+              for field in checkout.keys() - variable:
+                  assert checkout[field] == installed[field], (suite, field)
+              if "candidate_starts" in checkout:
+                  assert checkout["candidate_starts"] > 0 and installed["candidate_starts"] > 0
           params = json.loads(Path("sampling-params.json").read_bytes())
           installed_params = wheel["installed_sampling_params"]
           assert params["verification_ok"] and installed_params["verification_ok"]
@@ -204,6 +229,8 @@ jobs:
           path: |
             ${{ runner.temp }}/wheel.json
             ${{ runner.temp }}/sampling-params.json
+            ${{ runner.temp }}/flops_estimator.json
+            ${{ runner.temp }}/flops_callers.json
             ${{ runner.temp }}/source.json
             ${{ runner.temp }}/previous.json
             ${{ runner.temp }}/dao.json

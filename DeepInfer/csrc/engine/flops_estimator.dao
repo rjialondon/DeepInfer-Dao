@@ -1,0 +1,534 @@
+震 篇首 展
+
+# 相同的 (ratio, cap, shift) 共用一份压缩键计数，保留两种查询范围各自的系数。
+益 "add_pairs" "terms" "ratio" "cap" "shift" "coef" "consumer" {
+    小畜 "tuple" ratio cap shift
+    召 "key" 【山火贲卦】 序列化 tuple
+    小畜 "initial" ratio cap shift 0 0
+    召 "previous" 【巽为风卦】 名取 terms key 备 initial
+    召 "full_coef" 【巽为风卦】 项 previous 3
+    召 "consumer_coef" 【巽为风卦】 项 previous 4
+    艮 consumer == 1 { 震 "consumer_coef" + coef } 不然 { 震 "full_coef" + coef }
+    小畜 "term" ratio cap shift full_coef consumer_coef
+    坎籍 "terms" key term
+    乾 "果" terms
+}
+
+# 构造的第一阶段。只有全部注意力层通过 KProject 检查后，宿主才读取其余模型属性。
+益 "init_attention" "mode_bytes" "keep_tokens" "scalars" "columns" {
+    召 "n_layer" 【巽为风卦】 项 scalars 0
+    召 "n_prefill_layer" 【巽为风卦】 项 scalars 1
+    召 "hidden" 【巽为风卦】 项 scalars 2
+    召 "heads" 【巽为风卦】 项 scalars 3
+    召 "q_rank" 【巽为风卦】 项 scalars 4
+    召 "head_dim" 【巽为风卦】 项 scalars 5
+    召 "o_dim" 【巽为风卦】 项 scalars 6
+    召 "wv_groups" 【巽为风卦】 项 scalars 7
+    召 "window_size" 【巽为风卦】 项 scalars 8
+    召 "ratios" 【巽为风卦】 项 columns 0
+    召 "topks" 【巽为风卦】 项 columns 1
+    召 "idx_heads" 【巽为风卦】 项 columns 2
+    召 "idx_dims" 【巽为风卦】 项 columns 3
+    召 "candidate_blocks" 【巽为风卦】 项 columns 4
+    召 "candidate_sizes" 【巽为风卦】 项 columns 5
+    召 "packed" 【巽为风卦】 项 columns 6
+    召 "swas" 【巽为风卦】 项 columns 7
+    召 "kprojs" 【巽为风卦】 项 columns 8
+    召 "kv_sources" 【巽为风卦】 项 columns 9
+    召 "index_sources" 【巽为风卦】 项 columns 10
+    召 "index_k_sources" 【巽为风卦】 项 columns 11
+    召 "mode" 【山火贲卦】 序列化 mode_bytes
+    乾 "compact" 0
+    乾 "truncate" 1
+    艮 mode == "[99,111,109,112,97,99,116]" { 乾 "compact" 1 }
+    艮 mode == "[111,102,102]" { 乾 "truncate" 0 }
+
+    乾 "has_truncated_swa" 0
+    乾 "full_attn_per_row" 0
+    乾 "consumer_attn_per_row" 0
+    乾 "full_swa_coef" 0
+    乾 "consumer_swa_coef" 0
+    乾 "decode_kproj_per_row" 0
+    坎籍 "kproj_coefs"
+    坎籍 "pair_coefs"
+    乾 "i" 0
+    复 {
+        艮 i >= n_layer { 破 }
+        召 "is_packed" 【巽为风卦】 项 packed i
+        乾 "ratio" 0
+        艮 is_packed == 1 { 召 "ratio" 【巽为风卦】 项 ratios i }
+        召 "topk" 【巽为风卦】 项 topks i
+        召 "swa" 【巽为风卦】 项 swas i
+        乾 "use_swa" 0
+        艮 swa == 1 { 艮 window_size > 0 { 乾 "use_swa" 1 } }
+        乾 "consumer" 0
+        艮 truncate == 1 { 艮 i >= n_prefill_layer { 乾 "consumer" 1 } }
+        乾 "compact_queries" consumer
+        震 "compact_queries" * compact
+        艮 use_swa == 1 { 艮 consumer == 1 { 乾 "has_truncated_swa" 1 } }
+        乾 "local_index" 0
+        艮 topk > 0 { 召 "local_index" 【巽为风卦】 项 index_sources i }
+        乾 "idx_h" 0
+        乾 "idx_d" 0
+        艮 local_index == 1 {
+            召 "idx_h" 【巽为风卦】 项 idx_heads i
+            召 "idx_d" 【巽为风卦】 项 idx_dims i
+            召 "kproj" 【巽为风卦】 项 kprojs i
+            艮 kproj == 0 {
+                小畜 "果" 1
+                破
+            }
+        }
+
+        # Q A/B、滑窗 KV、Wv、输出投影及索引头。
+        乾 "projection" q_rank
+        艮 swa == 1 { 震 "projection" + head_dim }
+        乾 "q_coef" 2
+        震 "q_coef" * hidden
+        震 "q_coef" * projection
+        乾 "index_width" idx_h
+        震 "index_width" * idx_d
+        乾 "width" heads
+        震 "width" * head_dim
+        震 "width" + index_width
+        乾 "q_b" 2
+        震 "q_b" * q_rank
+        震 "q_b" * width
+        乾 "wv" 2
+        震 "wv" * heads
+        震 "wv" * head_dim
+        震 "wv" * o_dim
+        乾 "output" 2
+        震 "output" * wv_groups
+        震 "output" * o_dim
+        震 "output" * hidden
+        乾 "indexer" 2
+        震 "indexer" * hidden
+        震 "indexer" * idx_h
+        震 "q_coef" + q_b
+        震 "q_coef" + wv
+        震 "q_coef" + output
+        震 "q_coef" + indexer
+        艮 compact_queries == 1 { 震 "consumer_attn_per_row" + q_coef } 不然 { 震 "full_attn_per_row" + q_coef }
+
+        艮 is_packed == 1 {
+            召 "kv_source" 【巽为风卦】 项 kv_sources i
+            艮 kv_source == 1 {
+                乾 "compressor" 2
+                震 "compressor" * hidden
+                震 "compressor" * head_dim
+                艮 ratio != 1 { 震 "compressor" * 2 }
+                震 "full_attn_per_row" + compressor
+            }
+        }
+        艮 local_index == 1 {
+            召 "index_k_source" 【巽为风卦】 项 index_k_sources i
+            艮 index_k_source == 1 {
+                乾 "coef" 2
+                震 "coef" * head_dim
+                震 "coef" * idx_d
+                召 "prior" 【巽为风卦】 名取 kproj_coefs ratio 备 0
+                震 "prior" + coef
+                坎籍 "kproj_coefs" ratio prior
+                震 "decode_kproj_per_row" + coef
+            }
+        }
+        乾 "core_coef" 2
+        震 "core_coef" * heads
+        震 "core_coef" * 2
+        震 "core_coef" * head_dim
+        艮 use_swa == 1 {
+            艮 consumer == 1 { 震 "consumer_swa_coef" + core_coef } 不然 { 震 "full_swa_coef" + core_coef }
+        }
+        艮 ratio > 0 { 召 add_pairs pair_coefs ratio topk 0 core_coef compact_queries = "pair_coefs" }
+        艮 local_index == 1 {
+            乾 "index_coef" 2
+            震 "index_coef" * idx_h
+            震 "index_coef" * idx_d
+            召 "cap" 【巽为风卦】 项 candidate_blocks i
+            艮 cap > 0 {
+                召 "block" 【巽为风卦】 项 candidate_sizes i
+                乾 "group_ratio" ratio
+                震 "group_ratio" * block
+                乾 "shift" block
+                震 "shift" - 1
+                震 "shift" * ratio
+                震 "index_coef" * block
+                召 add_pairs pair_coefs group_ratio cap shift index_coef compact_queries = "pair_coefs"
+            } 不然 {
+                召 add_pairs pair_coefs ratio 0 0 index_coef compact_queries = "pair_coefs"
+            }
+        }
+        震 "i" + 1
+    }
+    艮 i >= n_layer {
+        召 "ratios_used" 【巽为风卦】 诸名 kproj_coefs
+        召 "n_kproj" 【巽为风卦】 项数 ratios_used
+        小畜 "果" 0 compact keep_tokens window_size has_truncated_swa full_attn_per_row consumer_attn_per_row full_swa_coef consumer_swa_coef decode_kproj_per_row n_kproj
+        巽 ratios_used "key" {
+            召 "coef" 【巽为风卦】 名取 kproj_coefs key
+            # 籍名是十进字符串，以整数送回 C++。
+            召 "ratio" 【山火贲卦】 反序列化 key
+            小畜 "果" ratio coef
+        }
+        召 "keys" 【巽为风卦】 诸名 pair_coefs
+        巽 keys "key" {
+            召 "term" 【巽为风卦】 名取 pair_coefs key
+            巽 term "field" { 小畜 "果" field }
+        }
+    }
+}
+
+益 "mlp_flops_per_row" "hidden" "width" "top_k" "shared" {
+    乾 "experts" top_k
+    震 "experts" + shared
+    乾 "果" 2
+    震 "果" * 3
+    震 "果" * hidden
+    震 "果" * width
+    震 "果" * experts
+}
+
+益 "router_flops_per_row" "hidden" "experts" {
+    乾 "果" 2
+    震 "果" * hidden
+    震 "果" * experts
+}
+
+益 "hc_flops_per_row" "hc" "n_layer" "n_prefill_layer" "compact" {
+    召 "count" 【巽为风卦】 项数 hc
+    乾 "producer" 0
+    乾 "consumer" 0
+    艮 count != 0 {
+        召 "hidden" 【巽为风卦】 项 hc 0
+        召 "c" 【巽为风卦】 项 hc 1
+        召 "shifted" 【巽为风卦】 项 hc 2
+        乾 "mix" 2
+        震 "mix" * c
+        震 "mix" * hidden
+        乾 "projection_width" c
+        震 "projection_width" + 2
+        乾 "pre" mix
+        震 "pre" * c
+        震 "pre" * projection_width
+        震 "pre" + mix
+        乾 "post" c
+        震 "post" + 1
+        震 "post" * mix
+        乾 "sublayers" pre
+        震 "sublayers" + post
+        乾 "head" mix
+        艮 shifted == 0 {
+            乾 "proj" mix
+            震 "proj" * c
+            震 "head" + proj
+        }
+        乾 "boundary" 0
+        艮 compact == 1 { 艮 n_prefill_layer < n_layer { 乾 "boundary" pre } }
+        乾 "producer" 2
+        震 "producer" * sublayers
+        震 "producer" * n_prefill_layer
+        震 "producer" + boundary
+        艮 shifted == 1 { 震 "producer" - mix }
+        乾 "consumer" n_layer
+        震 "consumer" - n_prefill_layer
+        震 "consumer" * sublayers
+        震 "consumer" * 2
+        震 "consumer" + head
+        震 "consumer" - boundary
+    }
+    小畜 "果" producer consumer
+}
+
+益 "engram_flops_per_row" "engram" "n_prefill_layer" {
+    召 "count" 【巽为风卦】 项数 engram
+    乾 "producer" 0
+    乾 "consumer" 0
+    艮 count != 0 {
+        召 "hidden" 【巽为风卦】 项 engram 0
+        召 "c" 【巽为风卦】 项 engram 1
+        召 "widths" 【巽为风卦】 项 engram 2
+        召 "layer_ids" 【巽为风卦】 项 engram 3
+        乾 "embed" 0
+        巽 widths "width" { 震 "embed" + width }
+        乾 "per_row" c
+        震 "per_row" + 1
+        震 "per_row" * 2
+        震 "per_row" * embed
+        震 "per_row" * hidden
+        乾 "mix" 2
+        震 "mix" * c
+        震 "mix" * hidden
+        震 "per_row" + mix
+        巽 layer_ids "layer" {
+            艮 layer < n_prefill_layer { 震 "producer" + per_row } 不然 { 震 "consumer" + per_row }
+        }
+    }
+    小畜 "果" producer consumer
+}
+
+# 状态先列非注意力两种行价和 logits 行价，后接注意力头与合并后的可变长项。
+益 "finish" "attention" "scalars" "hc" "engram" "logits" {
+    召 "n_layer" 【巽为风卦】 项 scalars 0
+    召 "n_prefill_layer" 【巽为风卦】 项 scalars 1
+    召 "mlp_hidden" 【巽为风卦】 项 scalars 2
+    召 "width" 【巽为风卦】 项 scalars 3
+    召 "top_k" 【巽为风卦】 项 scalars 4
+    召 "shared" 【巽为风卦】 项 scalars 5
+    召 "router_hidden" 【巽为风卦】 项 scalars 6
+    召 "experts" 【巽为风卦】 项 scalars 7
+    召 "compact" 【巽为风卦】 项 attention 0
+    召 mlp_flops_per_row mlp_hidden width top_k shared = "mlp"
+    召 router_flops_per_row router_hidden experts = "router"
+    召 hc_flops_per_row hc n_layer n_prefill_layer compact = "hc_cost"
+    召 engram_flops_per_row engram n_prefill_layer = "engram_cost"
+    召 "hc_p" 【巽为风卦】 项 hc_cost 0
+    召 "hc_c" 【巽为风卦】 项 hc_cost 1
+    召 "engram_p" 【巽为风卦】 项 engram_cost 0
+    召 "engram_c" 【巽为风卦】 项 engram_cost 1
+    乾 "per_row" mlp
+    震 "per_row" + router
+    乾 "producer" n_prefill_layer
+    震 "producer" * per_row
+    震 "producer" + hc_p
+    震 "producer" + engram_p
+    乾 "consumer" n_layer
+    震 "consumer" - n_prefill_layer
+    震 "consumer" * per_row
+    震 "consumer" + hc_c
+    震 "consumer" + engram_c
+    召 "hidden" 【巽为风卦】 项 logits 0
+    召 "vocab" 【巽为风卦】 项 logits 1
+    乾 "logits_per_row" 2
+    震 "logits_per_row" * hidden
+    震 "logits_per_row" * vocab
+    小畜 "果" 0 producer consumer logits_per_row
+    巽 attention "field" { 小畜 "果" field }
+}
+
+益 "floor_prefix" "n" "ratio" {
+    n 除 ratio = "blocks" "remainder"
+    乾 "total" n
+    震 "total" + 1
+    震 "total" * blocks
+    乾 "term" blocks
+    震 "term" + 1
+    震 "term" * blocks
+    震 "term" * ratio
+    term 除 2 = "half" "remainder"
+    乾 "果" total
+    震 "果" - half
+}
+
+益 "capped_prefix" "n" "ratio" "cap" {
+    乾 "stop" ratio
+    震 "stop" * cap
+    艮 n < stop { 乾 "stop" n }
+    召 floor_prefix stop ratio = "prefix"
+    乾 "果" n
+    震 "果" - stop
+    震 "果" * cap
+    震 "果" + prefix
+}
+
+益 "pairs" "begin" "end" "ratio" "cap" {
+    艮 cap == 0 {
+        召 floor_prefix begin ratio = "lo"
+        召 floor_prefix end ratio = "hi"
+    } 不然 {
+        召 capped_prefix begin ratio cap = "lo"
+        召 capped_prefix end ratio cap = "hi"
+    }
+    乾 "果" hi
+    震 "果" - lo
+}
+
+益 "query_ranges" "q" "k" "is_prompt" "full_len" "swa_valid_start" "state" {
+    召 "compact" 【巽为风卦】 项 state 3
+    召 "keep_tokens" 【巽为风卦】 项 state 4
+    召 "window_size" 【巽为风卦】 项 state 5
+    召 "has_truncated_swa" 【巽为风卦】 项 state 6
+    复 1 {
+        艮 q <= 0 {
+            小畜 "果" 2
+            破
+        }
+        艮 k < q {
+            小畜 "果" 2
+            破
+        }
+        艮 full_len == -1 { 乾 "full_len" k }
+        艮 is_prompt == 1 { 艮 full_len < k {
+            小畜 "果" 3
+            破
+        } }
+        乾 "start" k
+        震 "start" - q
+        艮 swa_valid_start < 0 {
+            小畜 "果" 4
+            破
+        }
+        艮 swa_valid_start > start {
+            小畜 "果" 4
+            破
+        }
+
+        乾 "full_swa" 0
+        艮 window_size > 0 {
+            乾 "begin" start
+            震 "begin" - swa_valid_start
+            乾 "end" k
+            震 "end" - swa_valid_start
+            召 pairs begin end 1 window_size = "full_swa"
+        }
+        乾 "consumer_begin" start
+        乾 "consumer_swa" full_swa
+        艮 is_prompt == 1 {
+            乾 "clipped" compact
+            震 "clipped" + has_truncated_swa
+            艮 clipped > 0 {
+                乾 "cutoff" full_len
+                震 "cutoff" - keep_tokens
+                艮 compact == 1 {
+                    乾 "consumer_begin" cutoff
+                    艮 consumer_begin < start { 乾 "consumer_begin" start }
+                    艮 consumer_begin >= k {
+                        乾 "consumer_begin" k
+                        震 "consumer_begin" - 1
+                    }
+                }
+                乾 "swa_start" cutoff
+                艮 swa_start < swa_valid_start { 乾 "swa_start" swa_valid_start }
+                乾 "consumer_swa" 0
+                艮 window_size > 0 {
+                    乾 "begin" consumer_begin
+                    震 "begin" - swa_start
+                    乾 "end" k
+                    震 "end" - swa_start
+                    艮 begin < 0 { 乾 "begin" 0 }
+                    艮 end < 0 { 乾 "end" 0 }
+                    召 pairs begin end 1 window_size = "consumer_swa"
+                }
+            }
+        }
+        小畜 "果" 0 start k full_swa consumer_begin consumer_swa
+    }
+}
+
+益 "calc_kproj_flops" "state" "start" "k" "q" "is_prompt" {
+    召 "count" 【巽为风卦】 项 state 12
+    乾 "total" 0
+    艮 is_prompt == 0 {
+        召 "decode_kproj_per_row" 【巽为风卦】 项 state 11
+        乾 "total" decode_kproj_per_row
+        震 "total" * q
+    } 不然 {
+        乾 "i" 13
+        复 count {
+            召 "ratio" 【巽为风卦】 项 state i
+            震 "i" + 1
+            召 "coef" 【巽为风卦】 项 state i
+            震 "i" + 1
+            k 除 ratio = "end_blocks" "remainder"
+            start 除 ratio = "start_blocks" "remainder"
+            乾 "rows" end_blocks
+            震 "rows" - start_blocks
+            艮 rows < 1 { 乾 "rows" 1 }
+            乾 "term" coef
+            震 "term" * rows
+            震 "total" + term
+        }
+    }
+    乾 "果" total
+}
+
+益 "calc_pair_flops" "state" "start" "end" "consumer_begin" {
+    召 "n_kproj" 【巽为风卦】 项 state 12
+    乾 "i" n_kproj
+    震 "i" * 2
+    震 "i" + 13
+    召 "size" 【巽为风卦】 项数 state
+    乾 "total" 0
+    复 {
+        艮 i >= size { 破 }
+        召 "ratio" 【巽为风卦】 项 state i
+        震 "i" + 1
+        召 "cap" 【巽为风卦】 项 state i
+        震 "i" + 1
+        召 "shift" 【巽为风卦】 项 state i
+        震 "i" + 1
+        召 "full_coef" 【巽为风卦】 项 state i
+        震 "i" + 1
+        召 "consumer_coef" 【巽为风卦】 项 state i
+        震 "i" + 1
+        乾 "begin" start
+        震 "begin" + shift
+        乾 "last" end
+        震 "last" + shift
+        召 pairs begin last ratio cap = "full_pairs"
+        乾 "begin" consumer_begin
+        震 "begin" + shift
+        召 pairs begin last ratio cap = "consumer_pairs"
+        乾 "full_term" full_coef
+        震 "full_term" * full_pairs
+        乾 "consumer_term" consumer_coef
+        震 "consumer_term" * consumer_pairs
+        震 "total" + full_term
+        震 "total" + consumer_term
+    }
+    乾 "果" total
+}
+
+益 "calc_flops" "state" "q" "k" "is_prompt" "full_len" "swa_valid_start" {
+    召 query_ranges q k is_prompt full_len swa_valid_start state = "ranges"
+    召 "status" 【巽为风卦】 项 ranges 0
+    艮 status != 0 {
+        小畜 "果" status
+    } 不然 {
+        召 "start" 【巽为风卦】 项 ranges 1
+        召 "end" 【巽为风卦】 项 ranges 2
+        召 "full_swa" 【巽为风卦】 项 ranges 3
+        召 "consumer_begin" 【巽为风卦】 项 ranges 4
+        召 "consumer_swa" 【巽为风卦】 项 ranges 5
+        召 "producer_non_attn" 【巽为风卦】 项 state 0
+        召 "consumer_non_attn" 【巽为风卦】 项 state 1
+        召 "logits_per_row" 【巽为风卦】 项 state 2
+        召 "full_attn" 【巽为风卦】 项 state 7
+        召 "consumer_attn" 【巽为风卦】 项 state 8
+        召 "full_swa_coef" 【巽为风卦】 项 state 9
+        召 "consumer_swa_coef" 【巽为风卦】 项 state 10
+        乾 "consumer_rows" end
+        震 "consumer_rows" - consumer_begin
+        召 calc_kproj_flops state start end q is_prompt = "kproj"
+        召 calc_pair_flops state start end consumer_begin = "pair_flops"
+        乾 "full_term" full_attn
+        震 "full_term" * q
+        乾 "consumer_term" consumer_attn
+        震 "consumer_term" * consumer_rows
+        乾 "full_window" full_swa_coef
+        震 "full_window" * full_swa
+        乾 "consumer_window" consumer_swa_coef
+        震 "consumer_window" * consumer_swa
+        乾 "attn" full_term
+        震 "attn" + consumer_term
+        震 "attn" + full_window
+        震 "attn" + consumer_window
+        震 "attn" + kproj
+        震 "attn" + pair_flops
+        乾 "full_ffn" producer_non_attn
+        震 "full_ffn" * q
+        乾 "consumer_ffn" consumer_non_attn
+        震 "consumer_ffn" * consumer_rows
+        乾 "logit_rows" q
+        艮 is_prompt == 1 { 乾 "logit_rows" 1 }
+        乾 "logits" logits_per_row
+        震 "logits" * logit_rows
+        乾 "total" attn
+        震 "total" + full_ffn
+        震 "total" + consumer_ffn
+        震 "total" + logits
+        小畜 "果" 0 attn total
+    }
+}
+
+艮 篇终

@@ -19,10 +19,11 @@ ENTRYPOINTS = {
     "DEEPINFER_DAO_SCHEDULER_DRIVER": "_scheduler_driver.dao",
     "DEEPINFER_DAO_BLOCK_ALLOCATOR_DRIVER": "_block_allocator_driver.dao",
     "DEEPINFER_DAO_BLOCK_MANAGER_DRIVER": "_block_manager_driver.dao",
+    "DEEPINFER_DAO_FLOPS_ESTIMATOR_DRIVER": "_flops_estimator_driver.dao",
     "DEEPINFER_DAO_SEQUENCE_DRIVER": "_sequence_driver.dao",
     "DEEPINFER_DAO_MTP_HOST": "_mtp_host.py",
 }
-PROGRAMS = (*ENTRYPOINTS.values(), "block_allocator.dao", "block_manager.dao", "_scheduler_native.dao", "scheduler.dao", "sequence.dao", "_mtp_driver.dao", "mtp_varlen.dao")
+PROGRAMS = (*ENTRYPOINTS.values(), "block_allocator.dao", "block_manager.dao", "flops_estimator.dao", "_scheduler_native.dao", "scheduler.dao", "sequence.dao", "_mtp_driver.dao", "mtp_varlen.dao")
 ATTENTION_PACKAGE = "deepinfer.model_executor.models.v4_modules"
 ATTENTION_DIR = Path(*ATTENTION_PACKAGE.split("."))
 ATTENTION_FILES = ("attn.py", "_attn_runtime.py", "_attn_driver.dao", "attn.dao")
@@ -68,7 +69,7 @@ RESOURCE_PACKAGES = {
     ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES, *HC_FILES, *CROSS_LAYER_FILES), LAYER_PACKAGE: (*SAMPLING_FILES, *SAMPLER_UTILS_FILES, *SAMPLER_FILES),
     DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES, *DECODE_PERF_FILES),
 }
-HEADERS = ("scheduler.hpp", "block_manager.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
+HEADERS = ("scheduler.hpp", "block_manager.hpp", "flops_estimator.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
 
 
 
@@ -216,7 +217,7 @@ def check(root, tmp, native, attention_original, index_original, index_previous,
           decoder_layer_original=None, decoder_layer_checkout=None, eplb_original=None, eplb_checkout=None,
           hc_original=None, hc_checkout=None, cross_layer_original=None, cross_layer_previous=None, cross_layer_checkout=None,
           sampling_params_original=None, model_config_original=None, layer_utils_original=None, model_output_original=None,
-          decode_perf_original=None):
+          decode_perf_original=None, flops_original=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -595,6 +596,15 @@ int main() {
         assert result["eplb_schedule_sha256"] == hashlib.sha256((eplb_checkout / "schedule.json").read_bytes()).hexdigest()
         result["installed_eplb_manager"] = evidence
         result["eplb_checkout_equals_wheel"] = True
+    if flops_original:
+        for suite in ("flops_estimator", "flops_callers"):
+            report = tmp / f"installed-{suite}.json"
+            run(*python, root / f"scripts/check_{suite}.py", "--project", relocated,
+                "--native-source", tmp / "retired-sdist", "--original", flops_original,
+                "--furnace", env["DEEPINFER_DAO_FURNACE"], "--report", report, cwd=tmp, env=env)
+            evidence = json.loads(report.read_bytes())
+            assert evidence["verification_ok"] and Path(evidence["project_root"]).resolve() == relocated
+            result[f"installed_{suite}"] = evidence
     if sampling_params_original:
         report = tmp / "installed-sampling-params.json"
         run(*python, root / "scripts/check_sampling_params_callers.py", "--project", relocated,
@@ -647,6 +657,7 @@ if __name__ == "__main__":
         parser.add_argument("--index-previous", type=Path, help="previous DeepInfer delivery with Dao attention and the original indexer")
         parser.add_argument("--mlp-original", type=Path, help="original DeepInfer tree for the installed expert-layer regression")
         parser.add_argument("--mlp-previous", type=Path, help="previous delivery with Dao attention and indexer and the original expert layer")
+        parser.add_argument("--flops-original", type=Path, help="compare original FLOP estimates and native sampler accounting with the relocated wheel")
         parser.add_argument("--sampling-params-original", type=Path, help="compare request parameters through admission and CPU scheduling from the relocated wheel")
         parser.add_argument("--model-config-original", type=Path, help="compare checkpoint configuration and candidate capacity from the relocated wheel")
         parser.add_argument("--layer-utils-original", type=Path, help="compare lazy attention-layer iteration and its callers from the relocated wheel")
@@ -704,7 +715,8 @@ if __name__ == "__main__":
                            model_config_original=args.model_config_original.resolve() if args.model_config_original else None,
                            layer_utils_original=args.layer_utils_original.resolve() if args.layer_utils_original else None,
                            model_output_original=args.model_output_original.resolve() if args.model_output_original else None,
-                           decode_perf_original=args.decode_perf_original.resolve() if args.decode_perf_original else None)
+                           decode_perf_original=args.decode_perf_original.resolve() if args.decode_perf_original else None,
+                           flops_original=args.flops_original.resolve() if args.flops_original else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))

@@ -25,6 +25,7 @@ ENGINE = "csrc/engine/"
 FILES = tuple(ENGINE + name for name in ("prepare_sample.cpp", "prepare_sample.hpp", "sequence.hpp",
               "pybind_output.cpp", "input_metadata/prepare_tensor_input.hpp", "flops_estimator.hpp")) + (
                   "csrc/utils/object_pool.hpp",)
+SEALED_ESTIMATOR = ENGINE + "flops_estimator.hpp"
 SEQUENCE_FILES = tuple(ENGINE + name for name in
                        ("sequence.hpp", "_sequence_transport.hpp", "_sequence_driver.dao", "sequence.dao"))
 HEADER_FILES = (FILES[1], FILES[2], FILES[5], FILES[6])
@@ -78,12 +79,14 @@ CLOSE_SEQUENCE
 '''
 
 
-def build(cpp_root, work, dao_sequence):
+def build(cpp_root, work, dao_sequence, original):
     headers = HEADER_FILES + ((SEQUENCE_FILES[1],) if dao_sequence else ())
     for name in headers:
         dest = work / name
         dest.parent.mkdir(exist_ok=True, parents=True)
-        shutil.copyfile(cpp_root / name, dest)
+        # This input-only fixture always passes a null estimator.
+        selected = original if name == SEALED_ESTIMATOR else cpp_root
+        shutil.copyfile(selected / name, dest)
     # Specify the dependent template in the temporary copy of an unused pool member.
     pool = work / "csrc/utils/object_pool.hpp"
     text = pool.read_text()
@@ -257,9 +260,9 @@ def worker(project, original, cpp_root, work, sampler_projects):
     torch.set_num_threads(1)
     dao_sequence = project != original
     for name in FILES:
-        if name != SEQUENCE_FILES[0] and (cpp_root / name).read_bytes() != (original / name).read_bytes():
+        if name not in (SEQUENCE_FILES[0], SEALED_ESTIMATOR) and (cpp_root / name).read_bytes() != (original / name).read_bytes():
             raise ValueError(f"Native sampler dependency differs from the original: {name}")
-    native = build(cpp_root, work, dao_sequence)
+    native = build(cpp_root, work, dao_sequence, original)
     if dao_sequence:
         driver = sequence_driver(project)
         for name in ("_sequence_driver.dao", "sequence.dao"):

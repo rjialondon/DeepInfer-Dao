@@ -1,0 +1,46 @@
+震 卷首 展
+家人 "estimator" "flops_estimator.dao"
+离 "init_attention" estimator "init_attention"
+离 "finish" estimator "finish"
+离 "calc_flops" estimator "calc_flops"
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "frame" 【山火贲卦】 反序列化 line
+    召 "op" 【巽为风卦】 项 frame 0
+    艮 op == "quit" { 破 }
+    复 1 {
+        艮 op == "attention" {
+            召 "mode_bytes" 【巽为风卦】 项 frame 1
+            召 "keep_tokens" 【巽为风卦】 项 frame 2
+            召 "scalars" 【巽为风卦】 项 frame 3
+            召 "columns" 【巽为风卦】 项 frame 4
+            召 init_attention mode_bytes keep_tokens scalars columns = "reply"
+            破
+        }
+        艮 op == "finish" {
+            召 "attention" 【巽为风卦】 项 frame 1
+            召 "scalars" 【巽为风卦】 项 frame 2
+            召 "hc" 【巽为风卦】 项 frame 3
+            召 "engram" 【巽为风卦】 项 frame 4
+            召 "logits" 【巽为风卦】 项 frame 5
+            召 finish attention scalars hc engram logits = "reply"
+            破
+        }
+        艮 op == "calc" {
+            召 "state" 【巽为风卦】 项 frame 1
+            召 "q" 【巽为风卦】 项 frame 2
+            召 "k" 【巽为风卦】 项 frame 3
+            召 "is_prompt" 【巽为风卦】 项 frame 4
+            召 "full_len" 【巽为风卦】 项 frame 5
+            召 "swa_valid_start" 【巽为风卦】 项 frame 6
+            召 calc_flops state q k is_prompt full_len swa_valid_start = "reply"
+            破
+        }
+        召 "reply" 【山火贲卦】 反序列化 "[-1]"
+    }
+    召 "out" 【山火贲卦】 序列化 reply
+    召 【水风井卦】 倾诉 out "\n"
+}
+艮 卷终

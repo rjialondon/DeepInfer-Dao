@@ -302,6 +302,7 @@ setuptools.setup(
             "scheduler.dao", "_scheduler_native.dao", "_scheduler_driver.dao",
             "block_allocator.dao", "_block_allocator_driver.dao",
             "block_manager.dao", "_block_manager_driver.dao",
+            "flops_estimator.dao", "_flops_estimator_driver.dao",
             "sequence.dao", "_sequence_driver.dao", "mtp_varlen.dao", "_mtp_driver.dao",
         ],
         "deepinfer": [
