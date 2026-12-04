@@ -1,0 +1,60 @@
+震 卷首 展
+家人 "decode_perf_cache" "decode_perf_cache.dao"
+离 "_is_hex" decode_perf_cache "_is_hex"
+离 "DecodePerfCache____init__" decode_perf_cache "DecodePerfCache____init__"
+离 "DecodePerfCache___get_hash_key" decode_perf_cache "DecodePerfCache___get_hash_key"
+离 "DecodePerfCache___parse_filename" decode_perf_cache "DecodePerfCache___parse_filename"
+离 "DecodePerfCache___cleanup" decode_perf_cache "DecodePerfCache___cleanup"
+离 "DecodePerfCache___read" decode_perf_cache "DecodePerfCache___read"
+离 "DecodePerfCache__load_decode_perf_cache" decode_perf_cache "DecodePerfCache__load_decode_perf_cache"
+离 "DecodePerfCache__write_decode_perf_cache" decode_perf_cache "DecodePerfCache__write_decode_perf_cache"
+离 "_is_hex___genexpr_23_35" decode_perf_cache "_is_hex___genexpr_23_35"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "_is_hex" {
+        召 _is_hex debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DecodePerfCache.__init__" {
+        召 DecodePerfCache____init__ debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DecodePerfCache._get_hash_key" {
+        召 DecodePerfCache___get_hash_key debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DecodePerfCache._parse_filename" {
+        召 DecodePerfCache___parse_filename debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DecodePerfCache._cleanup" {
+        召 DecodePerfCache___cleanup debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DecodePerfCache._read" {
+        召 DecodePerfCache___read debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DecodePerfCache.load_decode_perf_cache" {
+        召 DecodePerfCache__load_decode_perf_cache debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "DecodePerfCache.write_decode_perf_cache" {
+        召 DecodePerfCache__write_decode_perf_cache debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_is_hex._genexpr_23_35" {
+        召 _is_hex___genexpr_23_35 debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

@@ -22,6 +22,7 @@ SHARED = (REL / "_worker_runtime.py", Path("deepinfer/model_executor/models/mtp/
 PARAMS = "deepinfer/sampling_params.py"
 LAYER_UTILS = "deepinfer/model_executor/layer_utils.py"
 MODEL_OUTPUT = "deepinfer/model_executor/model_output.py"
+DECODE_PERF_CACHE = "deepinfer/worker/decode_perf_cache.py"
 SUPPORT = (
     PARAMS, MODEL_OUTPUT, "deepinfer/model_executor/sampling_inputs.py",
     LAYER_UTILS, "deepinfer/model_executor/layers/mtp_info_pool.py",
@@ -30,7 +31,7 @@ SUPPORT = (
     "deepinfer/model_executor/input_metadata/dflash.py", "deepinfer/model_executor/input_metadata/yoco.py",
     "deepinfer/model_executor/parallel_utils/communication_op.py",
     "deepinfer/worker/cache_engine.py", "deepinfer/worker/cuda_graph_runner.py", "deepinfer/worker/dflash_cuda_graph_runner.py",
-    "deepinfer/worker/target_sampling_cuda_graph_runner.py", "deepinfer/worker/decode_perf_cache.py",
+    "deepinfer/worker/target_sampling_cuda_graph_runner.py", DECODE_PERF_CACHE,
 )
 SELECTIONS = {
     "deepinfer/utils.py": ("_SyncDebugArbiter", "_sync_debug_arbiter", "_noop_guard", "forbid_cuda_sync", "allow_cuda_sync"),
@@ -61,7 +62,7 @@ def selected(source, path, names, namespace):
 
 
 @contextmanager
-def loaded(project, original, *, runner_project=None, worker_project=None, sampling_project=None, native=None):
+def loaded(project, original, *, runner_project=None, worker_project=None, sampling_project=None, native=None, graph_subjects=False):
     import threading
     import torch
 
@@ -131,8 +132,13 @@ def loaded(project, original, *, runner_project=None, worker_project=None, sampl
             vars(eplb).update(contextmanager=contextmanager)
             ep = "deepinfer/model_executor/eplb/__init__.py"
             selected(runner, ep, SELECTIONS[ep], vars(eplb))
+            # Historical single-piece comparisons use sealed support. The cache caller
+            # integration loads both graph subjects normally from its selected package.
+            sealed_support = [PARAMS, LAYER_UTILS]
+            if not graph_subjects:
+                sealed_support.extend((MODEL_OUTPUT, DECODE_PERF_CACHE))
             def support_path(path):
-                return (original if path in (decoder_reference.CROSS_PATH, PARAMS, LAYER_UTILS, MODEL_OUTPUT) else runner) / path
+                return (original if path in (*sealed_support, decoder_reference.CROSS_PATH) else runner) / path
 
             for path in [*SUPPORT, str(REL / "model_runner.py")]:
                 for n in ast.parse(support_path(path).read_bytes()).body:
@@ -151,7 +157,7 @@ def loaded(project, original, *, runner_project=None, worker_project=None, sampl
                         else:
                             value = type(name, (), {}) if name[:1].isupper() else missing(key)
                         setattr(obj, name, value)
-            for path in (PARAMS, LAYER_UTILS, MODEL_OUTPUT):
+            for path in sealed_support:
                 name = module_name(path)
                 spec = importlib.util.spec_from_file_location(name, original / path)
                 support = importlib.util.module_from_spec(spec)

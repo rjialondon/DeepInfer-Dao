@@ -322,7 +322,10 @@ setuptools.setup(
             "deepseek.dao", "_deepseek_driver.dao", "decoder_layer.dao", "_decoder_layer_driver.dao",
         ],
         "deepinfer.model_executor.models.mtp": ["dflash.dao", "_dflash_driver.dao"],
-        "deepinfer.worker": ["worker.dao", "_worker_driver.dao", "model_runner.dao", "_model_runner_driver.dao"],
+        "deepinfer.worker": [
+            "worker.dao", "_worker_driver.dao", "model_runner.dao", "_model_runner_driver.dao",
+            "decode_perf_cache.dao", "_decode_perf_cache_driver.dao",
+        ],
         "deepinfer.model_executor.models.v4_modules": [
             "attn.dao", "_attn_driver.dao", "index_attn.dao", "_index_attn_driver.dao",
             "mlp.dao", "_mlp_driver.dao", "yoco.dao", "_yoco_driver.dao", "hc.dao", "_hc_driver.dao",

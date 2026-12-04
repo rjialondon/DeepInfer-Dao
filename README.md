@@ -8,7 +8,9 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-主仓登记的 298 个业务源文件中有 **28 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+主仓登记的 298 个业务源文件中有 **29 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+
+解码耗时曲线的缓存已从原 `ModelRunner.profile_decode_perf` 接入道码。两个 Gloo 进程在缓存首次缺失时都参加计时，只有 rank 0 将曲线写盘。再次调用时，两个进程从缓存取得同一条曲线，均跳过图重放和计时归约。最新文件损坏时，两个进程都收到上一份有效曲线。这里用的是受控耗时。[缓存对拍](DeepInfer/scripts/check_decode_perf_cache.py) · [双进程调用对拍](DeepInfer/scripts/check_decode_perf_callers.py)
 
 模型输出缓冲的切片和原地写入已进入道码。用 CPU 张量执行原图运行器的捕获与输出交回逻辑，可以同时核对有效行、填充行和共享存储。图和流在试卷中由受控对象提供。[模型输出对拍](DeepInfer/scripts/check_model_output.py)
 

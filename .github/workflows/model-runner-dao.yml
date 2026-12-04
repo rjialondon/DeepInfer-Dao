@@ -64,10 +64,9 @@ jobs:
 
       - name: Extract the fixed ModelRunner, model configuration, callers and native inputs
         run: |
-          python -I -B DeepInfer/scripts/check_model_runner.py --list-sources > "$RUNNER_TEMP/reference-paths"
-          python -I -B DeepInfer/scripts/check_model_config_loader.py --list-sources >> "$RUNNER_TEMP/reference-paths"
-          python -I -B DeepInfer/scripts/check_layer_utils.py --list-sources >> "$RUNNER_TEMP/reference-paths"
-          python -I -B DeepInfer/scripts/check_model_output.py --list-sources >> "$RUNNER_TEMP/reference-paths"
+          for component in model_runner model_config_loader layer_utils model_output decode_perf_cache decode_perf_callers; do
+            python -I -B "DeepInfer/scripts/check_${component}.py" --list-sources
+          done > "$RUNNER_TEMP/reference-paths"
           mapfile -t sources < <(sort -u "$RUNNER_TEMP/reference-paths")
           test "${#sources[@]}" -gt 0
           mkdir -p "$RUNNER_TEMP/original"
@@ -78,20 +77,21 @@ jobs:
           python -I -B DeepInfer/scripts/check_model_runner.py --project DeepInfer \
             --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/runner.json"
 
-      - name: Compare checkpoint configuration, layer iteration and model output with the frozen implementations
+      - name: Compare configuration, model outputs and the decode profile cache with the frozen implementations
         run: |
           args=(--project DeepInfer --original "$RUNNER_TEMP/original/DeepInfer" --furnace "$DEEPINFER_DAO_FURNACE")
-          for component in model_config_loader layer_utils model_output; do
+          for component in model_config_loader layer_utils model_output decode_perf_cache; do
             python -I -B "DeepInfer/scripts/check_${component}.py" "${args[@]}" --report "$RUNNER_TEMP/$component-normal.json"
             python -I -B -O "DeepInfer/scripts/check_${component}.py" "${args[@]}" --report "$RUNNER_TEMP/$component-optimized.json"
           done
+          python -I -B DeepInfer/scripts/check_decode_perf_callers.py "${args[@]}" --report "$RUNNER_TEMP/decode_perf_callers-normal.json"
 
       - name: Build from the source distribution and run the relocated wheel
         run: |
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
             --runner-original "$RUNNER_TEMP/original/DeepInfer" --model-config-original "$RUNNER_TEMP/original/DeepInfer" \
             --layer-utils-original "$RUNNER_TEMP/original/DeepInfer" --model-output-original "$RUNNER_TEMP/original/DeepInfer" \
-            --report "$RUNNER_TEMP/packaging.json"
+            --decode-perf-original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/packaging.json"
 
       - name: Compare the checkout and relocated wheel
         working-directory: ${{ runner.temp }}
@@ -134,9 +134,11 @@ jobs:
                   assert starts(actual["transport_driver_starts"][name]) == starts(rows), (label, name)
           for component, package_field in (
               ("model_config_loader", "installed_model_config"), ("layer_utils", "installed_layer_utils"),
-              ("model_output", "installed_model_output"),
+              ("model_output", "installed_model_output"), ("decode_perf_cache", "installed_decode_perf_cache"),
+              ("decode_perf_callers", "installed_decode_perf_callers"),
           ):
-              for mode in ("normal", "optimized"):
+              modes = ("normal",) if component == "decode_perf_callers" else ("normal", "optimized")
+              for mode in modes:
                   current = json.loads(Path(f"{component}-{mode}.json").read_bytes())
                   wheel = package[package_field][mode]
                   assert current["verification_ok"] and wheel["verification_ok"]
@@ -172,6 +174,9 @@ jobs:
             ${{ runner.temp }}/layer_utils-optimized.json
             ${{ runner.temp }}/model_output-normal.json
             ${{ runner.temp }}/model_output-optimized.json
+            ${{ runner.temp }}/decode_perf_cache-normal.json
+            ${{ runner.temp }}/decode_perf_cache-optimized.json
+            ${{ runner.temp }}/decode_perf_callers-normal.json
             ${{ runner.temp }}/packaging.json
           if-no-files-found: error
           retention-days: 14

@@ -54,6 +54,7 @@ SAMPLING_PARAMS_FILES = ("sampling_params.py", "_sampling_params_runtime.py", "_
 MODEL_CONFIG_FILES = ("model_config_loader.py", "_model_config_loader_runtime.py", "_model_config_loader_driver.dao", "model_config_loader.dao")
 LAYER_UTILS_FILES = ("layer_utils.py", "_layer_utils_runtime.py", "_layer_utils_driver.dao", "layer_utils.dao")
 MODEL_OUTPUT_FILES = ("model_output.py", "_model_output_runtime.py", "_model_output_driver.dao", "model_output.dao")
+DECODE_PERF_FILES = ("decode_perf_cache.py", "_decode_perf_cache_runtime.py", "_decode_perf_cache_driver.dao", "decode_perf_cache.dao")
 RESOURCE_PACKAGES = {
     "deepinfer": (*SAMPLING_PARAMS_FILES, *MODEL_CONFIG_FILES),
     "deepinfer.model_executor": (*LAYER_UTILS_FILES, *MODEL_OUTPUT_FILES),
@@ -65,7 +66,7 @@ RESOURCE_PACKAGES = {
                               "loading.py", "_loading_runtime.py", "loading.dao", "_loading_driver.dao"),
     DEEPSEEK_PACKAGE: (*DEEPSEEK_FILES, *DECODER_FILES),
     ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES, *HC_FILES, *CROSS_LAYER_FILES), LAYER_PACKAGE: (*SAMPLING_FILES, *SAMPLER_UTILS_FILES, *SAMPLER_FILES),
-    DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES),
+    DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES, *DECODE_PERF_FILES),
 }
 HEADERS = ("scheduler.hpp", "block_manager.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
 
@@ -196,7 +197,8 @@ def check(root, tmp, native, attention_original, index_original, index_previous,
           sampling_original=None, dflash_original=None, worker_original=None, runner_original=None, deepseek_original=None,
           decoder_layer_original=None, decoder_layer_checkout=None, eplb_original=None, eplb_checkout=None,
           hc_original=None, hc_checkout=None, cross_layer_original=None, cross_layer_previous=None, cross_layer_checkout=None,
-          sampling_params_original=None, model_config_original=None, layer_utils_original=None, model_output_original=None):
+          sampling_params_original=None, model_config_original=None, layer_utils_original=None, model_output_original=None,
+          decode_perf_original=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -586,12 +588,15 @@ int main() {
         ("model_config", "check_model_config_loader.py", model_config_original, Path("deepinfer"), MODEL_CONFIG_FILES),
         ("layer_utils", "check_layer_utils.py", layer_utils_original, Path("deepinfer/model_executor"), LAYER_UTILS_FILES),
         ("model_output", "check_model_output.py", model_output_original, Path("deepinfer/model_executor"), MODEL_OUTPUT_FILES),
+        ("decode_perf_cache", "check_decode_perf_cache.py", decode_perf_original, WORKER_DIR, DECODE_PERF_FILES),
+        ("decode_perf_callers", "check_decode_perf_callers.py", decode_perf_original, WORKER_DIR, DECODE_PERF_FILES),
     )
     for component, script, original, directory, filenames in component_checks:
         if original is None:
             continue
         reports = {}
-        for mode, flags in (("normal", ()), ("optimized", ("-O",))):
+        modes = (("normal", ()),) if component == "decode_perf_callers" else (("normal", ()), ("optimized", ("-O",)))
+        for mode, flags in modes:
             report = tmp / f"installed-{component}-{mode}.json"
             run(*python, *flags, root / "scripts" / script, "--project", relocated,
                 "--original", original, "--furnace", env["DEEPINFER_DAO_FURNACE"],
@@ -628,6 +633,7 @@ if __name__ == "__main__":
         parser.add_argument("--model-config-original", type=Path, help="compare checkpoint configuration and candidate capacity from the relocated wheel")
         parser.add_argument("--layer-utils-original", type=Path, help="compare lazy attention-layer iteration and its callers from the relocated wheel")
         parser.add_argument("--model-output-original", type=Path, help="compare model output views and copies from the relocated wheel")
+        parser.add_argument("--decode-perf-original", type=Path, help="compare decode profile cache operations and their two-rank caller from the relocated wheel")
         parser.add_argument("--sampling-original", type=Path, help="run target sampling from the relocated wheel against the original DeepInfer tree")
         parser.add_argument("--dflash-original", type=Path, help="run the relocated DFlash draft model against the original DeepInfer tree")
         parser.add_argument("--worker-original", type=Path, help="run the relocated Worker against the original DeepInfer tree")
@@ -679,7 +685,8 @@ if __name__ == "__main__":
                            sampling_params_original=args.sampling_params_original.resolve() if args.sampling_params_original else None,
                            model_config_original=args.model_config_original.resolve() if args.model_config_original else None,
                            layer_utils_original=args.layer_utils_original.resolve() if args.layer_utils_original else None,
-                           model_output_original=args.model_output_original.resolve() if args.model_output_original else None)
+                           model_output_original=args.model_output_original.resolve() if args.model_output_original else None,
+                           decode_perf_original=args.decode_perf_original.resolve() if args.decode_perf_original else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))
