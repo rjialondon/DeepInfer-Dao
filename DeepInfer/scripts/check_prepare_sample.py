@@ -256,6 +256,22 @@ def observe(lib, original):
         run("prefill.layout."+mode, entries, mode=mode, keep=3)
     check(rows["prefill.layout.COMPACT"]["selected"][2] == [0,2,3], "at least one row per compacted chunk")
     run("prefill.compact_boundary", [p(q=3,k=5,tokens=tuple(range(n))) for n in (5,6,7,8,9)], mode="COMPACT", keep=3)
+    # The direct C++ ABI accepts synthetic k beyond the owning sequence here.
+    # The subtraction can overflow signed int. Compare against the compiler's
+    # actual result on each platform; only assert concrete values for defined inputs.
+    for label, keep_tokens in (("above_int_min", 6), ("at_int_min", 7),
+                               ("below_int_min", 8), ("max_keep", hi)):
+        key = "prefill.compact_int32." + label
+        run(key, [p(q=3, k=hi)], mode="COMPACT", keep=keep_tokens, with_metrics=False)
+        rows[key]["input"] = {"q": 3, "k": hi, "data_length": 3, "keep": keep_tokens}
+        if keep_tokens <= 7:
+            check(rows[key]["selected"][2] == [2], key)
+    long_tokens = tuple(range(32768))
+    positions = [32766, 32767, 32768]
+    run("prefill.compact_long_position", [p(q=3, k=k, tokens=long_tokens) for k in positions],
+        mode="COMPACT", keep=3)
+    tail = rows["prefill.compact_long_position"]
+    check(tail["positions"][2] == positions and tail["selected"][2] == [0, 2, 5], "real long prefill chunks")
     run("prefill.no_estimator", [p(logs=True,first=1)], with_metrics=False)
     run("prefill.no_prompt_view_without_logprobs", [p(null_prompt=True,first=0)])
     run("prefill.empty_golden", [p(golden=[])])

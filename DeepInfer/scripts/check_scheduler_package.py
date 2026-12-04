@@ -613,6 +613,11 @@ int main() {
             if suite == "prepare_sample":
                 assert Path(evidence["native_source"]).resolve() == tmp / "retired-sdist"
                 assert Path(evidence["driver_path"]).resolve() == programs / "_prepare_sample_driver.dao"
+                products = evidence["product_sha256"]
+                for name in ("prepare_sample.dao", "_prepare_sample_driver.dao"):
+                    assert products[name] == result["wheel_resources"][name], name
+                bridge = root / "csrc/engine/prepare_sample.cpp"
+                assert products[bridge.name] == hashlib.sha256(bridge.read_bytes()).hexdigest()
             result[f"installed_{suite}"] = evidence
     if sampling_params_original:
         report = tmp / "installed-sampling-params.json"

@@ -162,6 +162,8 @@
                 乾 "clip_prefix" data_len
                 震 "clip_prefix" - yoco_prefill_keep_tokens
                 震 "clip_prefix" - q_start
+                # 原 ABI 在有符号 32 位上算 clip_prefix，再用它选择保留行。
+                艮 clip_prefix < -2147483648 { 震 "clip_prefix" + 4294967296 }
                 艮 clip_prefix < 0 { 乾 "clip_prefix" 0 }
                 艮 clip_prefix >= seqlen_q {
                     乾 "clip_prefix" seqlen_q
