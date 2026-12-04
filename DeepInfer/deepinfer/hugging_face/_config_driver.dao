@@ -1,0 +1,100 @@
+震 卷首 展
+家人 "config" "config.dao"
+离 "_assert_supported" config "_assert_supported"
+离 "_source_map" config "_source_map"
+离 "_shared_layer_cfg" config "_shared_layer_cfg"
+离 "_rope_yarn_params" config "_rope_yarn_params"
+离 "_win_spec" config "_win_spec"
+离 "_compress_spec" config "_compress_spec"
+离 "_dflash_spec" config "_dflash_spec"
+离 "_build_attn_module_list" config "_build_attn_module_list"
+离 "_n_prefill_layer" config "_n_prefill_layer"
+离 "_build_moe" config "_build_moe"
+离 "_build_dflash_cfg" config "_build_dflash_cfg"
+离 "_build_engram" config "_build_engram"
+离 "_build_vision" config "_build_vision"
+离 "load_hf_model_config" config "load_hf_model_config"
+离 "_source_map___genexpr_67_22" config "_source_map___genexpr_67_22"
+离 "_build_attn_module_list___genexpr_158_16" config "_build_attn_module_list___genexpr_158_16"
+离 "_n_prefill_layer___genexpr_165_15" config "_n_prefill_layer___genexpr_165_15"
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 request 0
+    艮 name == "quit" { 破 }
+    乾 "debug" 1
+    召 "argc" 【巽为风卦】 项数 request
+    艮 argc > 1 { 召 "debug" 【巽为风卦】 项 request 1 }
+    乾 "found" 0
+    艮 name == "_assert_supported" {
+        召 _assert_supported debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_source_map" {
+        召 _source_map debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_shared_layer_cfg" {
+        召 _shared_layer_cfg debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_rope_yarn_params" {
+        召 _rope_yarn_params debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_win_spec" {
+        召 _win_spec debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_compress_spec" {
+        召 _compress_spec debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_dflash_spec" {
+        召 _dflash_spec debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_build_attn_module_list" {
+        召 _build_attn_module_list debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_n_prefill_layer" {
+        召 _n_prefill_layer debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_build_moe" {
+        召 _build_moe debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_build_dflash_cfg" {
+        召 _build_dflash_cfg debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_build_engram" {
+        召 _build_engram debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_build_vision" {
+        召 _build_vision debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "load_hf_model_config" {
+        召 load_hf_model_config debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_source_map._genexpr_67_22" {
+        召 _source_map___genexpr_67_22 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_build_attn_module_list._genexpr_158_16" {
+        召 _build_attn_module_list___genexpr_158_16 debug = "unused"
+        乾 "found" 1
+    }
+    艮 name == "_n_prefill_layer._genexpr_165_15" {
+        召 _n_prefill_layer___genexpr_165_15 debug = "unused"
+        乾 "found" 1
+    }
+    讼 found == 1
+}
+艮 卷终

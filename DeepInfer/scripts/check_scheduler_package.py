@@ -54,6 +54,7 @@ EPLB_FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.d
 HC_FILES = ("hc.py", "_hc_runtime.py", "_hc_driver.dao", "hc.dao")
 CROSS_LAYER_FILES = ("cross_layer.py", "_cross_layer_runtime.py", "_cross_layer_driver.dao", "cross_layer.dao")
 SAMPLING_PARAMS_FILES = ("sampling_params.py", "_sampling_params_runtime.py", "_sampling_params_driver.dao", "sampling_params.dao")
+HF_CONFIG_FILES = ("config.py", "_config_runtime.py", "_config_driver.dao", "config.dao")
 MODEL_CONFIG_FILES = ("model_config_loader.py", "_model_config_loader_runtime.py", "_model_config_loader_driver.dao", "model_config_loader.dao")
 LAYER_UTILS_FILES = ("layer_utils.py", "_layer_utils_runtime.py", "_layer_utils_driver.dao", "layer_utils.dao")
 MODEL_OUTPUT_FILES = ("model_output.py", "_model_output_runtime.py", "_model_output_driver.dao", "model_output.dao")
@@ -64,7 +65,7 @@ RESOURCE_PACKAGES = {
     EPLB_PACKAGE: EPLB_FILES,
     "deepinfer.model_executor.layers.tilelang_ops": ("eplb_schedule.py", "_eplb_schedule_runtime.py",
                                                    "_eplb_schedule_driver.dao", "eplb_schedule.dao"),
-    "deepinfer.hugging_face": ("weights.py", "weights.dao", "names.py", "names.dao", "_weights_runtime.py",
+    "deepinfer.hugging_face": (*HF_CONFIG_FILES, "weights.py", "weights.dao", "names.py", "names.dao", "_weights_runtime.py",
                               "_weights_reader.py", "_weights_experts.py", "_weights_engram.py",
                               "loading.py", "_loading_runtime.py", "loading.dao", "_loading_driver.dao"),
     DEEPSEEK_PACKAGE: (*DEEPSEEK_FILES, *DECODER_FILES),
@@ -219,7 +220,7 @@ def check(root, tmp, native, attention_original, index_original, index_previous,
           decoder_layer_original=None, decoder_layer_checkout=None, eplb_original=None, eplb_checkout=None,
           hc_original=None, hc_checkout=None, cross_layer_original=None, cross_layer_previous=None, cross_layer_checkout=None,
           sampling_params_original=None, model_config_original=None, layer_utils_original=None, model_output_original=None,
-          decode_perf_original=None, flops_original=None, prepare_sample_original=None, zos_original=None):
+          decode_perf_original=None, flops_original=None, prepare_sample_original=None, zos_original=None, hf_config_original=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -630,6 +631,7 @@ int main() {
         assert params["verification_ok"]
         result["installed_sampling_params"] = params
     component_checks = (
+        ("hf_config", "check_hf_config.py", hf_config_original, Path("deepinfer/hugging_face"), HF_CONFIG_FILES),
         ("model_config", "check_model_config_loader.py", model_config_original, Path("deepinfer"), MODEL_CONFIG_FILES),
         ("layer_utils", "check_layer_utils.py", layer_utils_original, Path("deepinfer/model_executor"), LAYER_UTILS_FILES),
         ("model_output", "check_model_output.py", model_output_original, Path("deepinfer/model_executor"), MODEL_OUTPUT_FILES),
@@ -678,6 +680,7 @@ if __name__ == "__main__":
         parser.add_argument("--zos-original", type=Path, help="compare native ZOS remapping, decode inputs and sampling updates from the relocated wheel")
         parser.add_argument("--prepare-sample-original", type=Path, help="exercise the native sampling inputs and their callers with relocated programs")
         parser.add_argument("--sampling-params-original", type=Path, help="compare request parameters through admission and CPU scheduling from the relocated wheel")
+        parser.add_argument("--hf-config-original", type=Path, help="compare Hugging Face checkpoint parsing and its callers from the relocated wheel")
         parser.add_argument("--model-config-original", type=Path, help="compare checkpoint configuration and candidate capacity from the relocated wheel")
         parser.add_argument("--layer-utils-original", type=Path, help="compare lazy attention-layer iteration and its callers from the relocated wheel")
         parser.add_argument("--model-output-original", type=Path, help="compare model output views and copies from the relocated wheel")
@@ -737,7 +740,8 @@ if __name__ == "__main__":
                            decode_perf_original=args.decode_perf_original.resolve() if args.decode_perf_original else None,
                            flops_original=args.flops_original.resolve() if args.flops_original else None,
                            prepare_sample_original=args.prepare_sample_original.resolve() if args.prepare_sample_original else None,
-                           zos_original=args.zos_original.resolve() if args.zos_original else None)
+                           zos_original=args.zos_original.resolve() if args.zos_original else None,
+                           hf_config_original=args.hf_config_original.resolve() if args.hf_config_original else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result))

@@ -311,7 +311,7 @@ setuptools.setup(
             "sampling_params.dao", "_sampling_params_driver.dao",
             "model_config_loader.dao", "_model_config_loader_driver.dao",
         ],
-        "deepinfer.hugging_face": ["weights.dao", "names.dao", "loading.dao", "_loading_driver.dao"],
+        "deepinfer.hugging_face": ["weights.dao", "names.dao", "loading.dao", "_loading_driver.dao", "config.dao", "_config_driver.dao"],
         "deepinfer.model_executor": [
             "layer_utils.dao", "_layer_utils_driver.dao", "model_output.dao", "_model_output_driver.dao",
         ],

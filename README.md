@@ -8,7 +8,7 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-主仓登记的 298 个业务源文件中有 **32 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+主仓登记的 298 个业务源文件中有 **33 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
 
 两轮重叠解码之间的请求匹配、输入准备和采样长度回写已接入道码。上一轮是请求 `[1,2]`，下一轮换成 `[2,3,1]` 并加一个填充位置，得到上一轮的行号 `[1,-1,0,-1]`。沿着真实 Worker 连跑三轮，只改请求 1 的一个 token，另两条请求的下一轮输入保持原值。原生接口继续提供张量和块表，CPU 对拍覆盖了请求换序、Engram 窗口和上一轮草稿的读取。[道码实现](DeepInfer/csrc/engine/zos.dao) · [原生对拍](DeepInfer/scripts/check_zos.py) · [三轮解码调用](DeepInfer/scripts/check_zos_callers.py)
 
@@ -21,6 +21,8 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 模型输出缓冲的切片和原地写入已进入道码。用 CPU 张量执行原图运行器的捕获与输出交回逻辑，可以同时核对有效行、填充行和共享存储。图和流在试卷中由受控对象提供。[模型输出对拍](DeepInfer/scripts/check_model_output.py)
 
 模型配置加载已从原 `ModelConfig` 构造和恢复入口接入道码。样例里 18 个运行时 token 压缩后有 9 个 KV 位置，每块容纳 4 个位置，可用 3 块。配置请求 3 块能加载，改成 4 块就得到原版的容量错误。恢复对象时会重读同一份 `config.json`，改动词表大小后，恢复对象和先前已构造的对象分别读到 47 和 32。[配置加载对拍](DeepInfer/scripts/check_model_config_loader.py)
+
+Hugging Face 配置解析器把同一份 `config.json` 转成注意力、DFlash、Engram、视觉和共享缓存配置。四个主层加一个草稿层时，只在 `kv_source_layer_ids` 中增添第 2 层，重新加载后，五层的 KV 来源从 `[0,0,0,0,4]` 变成 `[0,0,2,2,4]`。试卷从配置文件一直核到实际的跨层拓扑对象。[配置解析道码](DeepInfer/deepinfer/hugging_face/config.dao) · [封存版与移植版对拍](DeepInfer/scripts/check_hf_config.py)
 
 注意力配置表里夹着模型输出头。元数据和 YOCO 现在通过道码逐层取配置，跳过输出头并保留各业务层的原对象。试卷改动一个消费层的稀疏索引和滑窗设置，密集注意力压缩率从 `[1]` 变成 `[1, 2]`，YOCO 随之启用隐藏状态共享。单独换掉输出头时，两项观察都保持原值。[运行时层号对拍](DeepInfer/scripts/check_layer_utils.py)
 
