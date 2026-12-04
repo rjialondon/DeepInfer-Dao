@@ -1,0 +1,308 @@
+震 篇首 展
+
+# 上游用两个或三个 int32 相加减。这里只在有关表达式结果上取宿主的低 32 位。
+益 "int32_value" "value" {
+    艮 value > 2147483647 { 震 "value" - 4294967296 }
+    艮 value < -2147483648 { 震 "value" + 4294967296 }
+    乾 "果" value
+}
+
+益 "prepare_zos_inputs" "frame" {
+    召 "n_seq_with_padding" 【巽为风卦】 项 frame 1
+    召 "nextn" 【巽为风卦】 项 frame 2
+    召 "curr_ids" 【巽为风卦】 项 frame 3
+    召 "prev_ids" 【巽为风卦】 项 frame 4
+    召 "placeholders" 【巽为风卦】 项 frame 5
+    召 "qs" 【巽为风卦】 项 frame 6
+    召 "ks" 【巽为风卦】 项 frame 7
+    召 "n_seq" 【巽为风卦】 项数 curr_ids
+    召 "n_prev" 【巽为风卦】 项数 prev_ids
+    复 1 {
+        艮 n_seq_with_padding < n_seq {
+            小畜 "果" 1
+            破
+        }
+        乾 "same_order" 0
+        艮 n_seq == n_prev {
+            乾 "same_order" 1
+            乾 "i" 0
+            巽 curr_ids "seq_id" {
+                召 "placeholder" 【巽为风卦】 项 placeholders i
+                召 "prev_id" 【巽为风卦】 项 prev_ids i
+                艮 placeholder != 0 {
+                    乾 "same_order" 0
+                    破
+                }
+                艮 seq_id != prev_id {
+                    乾 "same_order" 0
+                    破
+                }
+                震 "i" + 1
+            }
+        }
+        坎籍 "prev_indices"
+        艮 same_order == 0 {
+            乾 "i" 0
+            巽 prev_ids "seq_id" {
+                召 "placeholder" 【巽为风卦】 项 placeholders i
+                艮 placeholder == 0 { 坎籍 "prev_indices" seq_id i }
+                震 "i" + 1
+            }
+        }
+        乾 "has_overlap" 0
+        乾 "i" 0
+        小畜 "result" 0 1
+        巽 curr_ids "seq_id" {
+            乾 "previous" i
+            艮 same_order == 0 { 召 "previous" 【巽为风卦】 名取 prev_indices seq_id 备 -1 }
+            艮 previous >= 0 { 乾 "has_overlap" 1 }
+            召 "q" 【巽为风卦】 项 qs i
+            召 "k" 【巽为风卦】 项 ks i
+            艮 nextn > 0 {
+                震 "k" - q
+                召 int32_value k = "k"
+            }
+            小畜 "result" previous q k
+            震 "i" + 1
+        }
+        艮 has_overlap == 0 { 小畜 "果" 0 0 } 不然 {
+            小畜 "result" -1 1 1
+            乾 "果" result
+        }
+    }
+}
+
+益 "prepare_decode_zos_inputs" "frame" {
+    召 "block_size" 【巽为风卦】 项 frame 1
+    召 "max_num_blocks" 【巽为风卦】 项 frame 2
+    召 "max_seqlen_q" 【巽为风卦】 项 frame 3
+    召 "max_ngram_size" 【巽为风卦】 项 frame 4
+    召 "block_table_compress_ratio" 【巽为风卦】 项 frame 5
+    召 "rows" 【巽为风卦】 项 frame 6
+    复 1 {
+        艮 block_size <= 0 {
+            小畜 "果" 2
+            破
+        }
+        艮 max_num_blocks <= 0 {
+            小畜 "果" 3
+            破
+        }
+        艮 max_seqlen_q <= 0 {
+            小畜 "果" 4
+            破
+        }
+        艮 max_ngram_size < 0 {
+            小畜 "果" 5
+            破
+        }
+        艮 block_table_compress_ratio <= 0 {
+            小畜 "果" 6
+            破
+        }
+        block_size 除 block_table_compress_ratio = "tokens_per_block" "remainder"
+        艮 remainder != 0 {
+            小畜 "果" 7
+            破
+        }
+
+        乾 "total_q" 0
+        乾 "total_blocks" 0
+        乾 "q_offset" 0
+        乾 "i" 0
+        乾 "error" 0
+        召 "spans" 【山火贲卦】 反序列化 "[]"
+        巽 rows "row" {
+            召 "q" 【巽为风卦】 项 row 0
+            召 "k" 【巽为风卦】 项 row 1
+            召 "placeholder" 【巽为风卦】 项 row 2
+            召 "table_size" 【巽为风卦】 项 row 3
+            乾 "n_blocks" 1
+            艮 placeholder == 0 {
+                乾 "max_k" k
+                震 "max_k" - q
+                震 "max_k" + max_seqlen_q
+                召 int32_value max_k = "max_k"
+                艮 max_k < 0 {
+                    小畜 "果" 8 i max_k
+                    乾 "error" 1
+                    破
+                }
+                max_k 除 block_table_compress_ratio = "compressed_k" "unused"
+                震 "compressed_k" + tokens_per_block
+                震 "compressed_k" - 1
+                compressed_k 除 tokens_per_block = "n_blocks" "unused"
+            }
+            艮 n_blocks > max_num_blocks {
+                小畜 "果" 9 i n_blocks
+                乾 "error" 1
+                破
+            }
+            艮 n_blocks > table_size {
+                小畜 "果" 10 i n_blocks
+                乾 "error" 1
+                破
+            }
+            艮 n_blocks > 2147483647 {
+                小畜 "果" 11 i n_blocks
+                乾 "error" 1
+                破
+            }
+            震 "total_q" + q
+            震 "total_blocks" + n_blocks
+            震 "q_offset" + q
+            召 int32_value q_offset = "q_offset"
+            小畜 "spans" n_blocks q_offset total_blocks
+            震 "i" + 1
+        }
+        艮 error != 0 { 破 }
+        艮 total_q > 2147483647 {
+            小畜 "果" 12 total_q
+            破
+        }
+        艮 total_blocks > 2147483647 {
+            小畜 "果" 13 total_blocks
+            破
+        }
+        小畜 "果" 0 total_q total_blocks
+        巽 spans "value" { 小畜 "果" value }
+    }
+}
+
+益 "prepare_token_inputs" "frame" {
+    召 "overlap" 【巽为风卦】 项 frame 1
+    召 "placeholder" 【巽为风卦】 项 frame 2
+    召 "remap" 【巽为风卦】 项 frame 3
+    召 "max_seqlen_q" 【巽为风卦】 项 frame 4
+    召 "max_ngram_size" 【巽为风卦】 项 frame 5
+    召 "seqlen_q" 【巽为风卦】 项 frame 6
+    召 "seqlen_k" 【巽为风卦】 项 frame 7
+    召 "token_size" 【巽为风卦】 项 frame 8
+    召 "draft_size" 【巽为风卦】 项 frame 9
+    召 "compressed_size" 【巽为风卦】 项 frame 10
+    乾 "mode" 1
+    乾 "token_start" 0
+    乾 "src_start" 0
+    乾 "dst_start" 0
+    乾 "n_history" 0
+    乾 "last" 0
+    乾 "draft_dst" 0
+    复 1 {
+        艮 overlap == 0 {
+            艮 seqlen_q < 1 {
+                小畜 "果" 14
+                破
+            }
+            艮 seqlen_q > max_seqlen_q {
+                小畜 "果" 15
+                破
+            }
+            乾 "n_draft" seqlen_q
+            震 "n_draft" - 1
+        } 不然 {
+            艮 placeholder != 0 {
+                小畜 "果" 0 0 0 0 0 0 0 0 0
+                破
+            }
+            乾 "n_draft" max_seqlen_q
+            震 "n_draft" - 1
+            艮 draft_size < n_draft {
+                小畜 "果" 19
+                破
+            }
+            乾 "mode" 3
+            艮 remap < 0 { 乾 "mode" 2 }
+        }
+        艮 mode != 3 {
+            乾 "token_start" seqlen_k
+            震 "token_start" - seqlen_q
+            召 int32_value token_start = "token_start"
+            艮 token_start < 0 {
+                小畜 "果" 16 token_start
+                破
+            }
+            艮 token_start >= token_size {
+                小畜 "果" 17 token_start
+                破
+            }
+        }
+        艮 mode == 1 {
+            艮 draft_size < n_draft {
+                小畜 "果" 18
+                破
+            }
+        }
+        艮 max_ngram_size > 0 {
+            艮 compressed_size < 1 {
+                小畜 "果" 20
+                破
+            }
+            艮 mode != 3 {
+                乾 "last" compressed_size
+                震 "last" - 1
+            }
+            艮 overlap != 0 {
+                乾 "history" max_ngram_size
+                震 "history" - 1
+                乾 "win_end" compressed_size
+                乾 "draft_dst" history
+                艮 mode == 2 {
+                    震 "win_end" - 1
+                    乾 "draft_dst" 1
+                }
+                乾 "src_start" win_end
+                震 "src_start" - history
+                艮 src_start < 0 {
+                    震 "dst_start" - src_start
+                    乾 "src_start" 0
+                }
+                乾 "n_history" win_end
+                震 "n_history" - src_start
+            }
+        }
+        小畜 "果" 0 mode token_start n_draft src_start dst_start n_history last draft_dst
+    }
+}
+
+益 "compress_token" "frame" {
+    召 "lookup_size" 【巽为风卦】 项 frame 1
+    召 "tokens" 【巽为风卦】 项 frame 2
+    复 1 {
+        艮 lookup_size == 0 {
+            小畜 "果" 0 0
+            破
+        }
+        乾 "i" 0
+        乾 "error" 0
+        巽 tokens "token" {
+            艮 token < 0 {
+                乾 "error" 21
+                破
+            }
+            艮 token >= lookup_size {
+                乾 "error" 22
+                破
+            }
+            震 "i" + 1
+        }
+        艮 error == 0 { 小畜 "果" 0 1 } 不然 { 小畜 "果" error i }
+    }
+}
+
+益 "update_metadata_for_sampling_zos" "frame" {
+    召 "metadata_id" 【巽为风卦】 项 frame 1
+    召 "scheduled_id" 【巽为风卦】 项 frame 2
+    召 "q" 【巽为风卦】 项 frame 3
+    召 "cached" 【巽为风卦】 项 frame 4
+    召 "remap" 【巽为风卦】 项 frame 5
+    艮 metadata_id != scheduled_id { 小畜 "果" 23 } 不然 {
+        乾 "k" q
+        震 "k" + cached
+        召 int32_value k = "k"
+        乾 "refresh" 0
+        艮 remap >= 0 { 乾 "refresh" 1 }
+        小畜 "果" 0 q k refresh
+    }
+}
+
+艮 篇终

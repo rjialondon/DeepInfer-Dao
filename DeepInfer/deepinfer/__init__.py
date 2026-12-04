@@ -43,6 +43,7 @@ for _driver_env, _driver_name in (
     ("DEEPINFER_DAO_BLOCK_MANAGER_DRIVER", "_block_manager_driver.dao"),
     ("DEEPINFER_DAO_FLOPS_ESTIMATOR_DRIVER", "_flops_estimator_driver.dao"),
     ("DEEPINFER_DAO_PREPARE_SAMPLE_DRIVER", "_prepare_sample_driver.dao"),
+    ("DEEPINFER_DAO_ZOS_DRIVER", "_zos_driver.dao"),
     ("DEEPINFER_DAO_SEQUENCE_DRIVER", "_sequence_driver.dao"),
     ("DEEPINFER_DAO_MTP_HOST", "_mtp_host.py"),
 ):

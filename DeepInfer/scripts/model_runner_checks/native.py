@@ -37,7 +37,7 @@ def extend_v4(source, folder, fragment):
 FILES = sorted(set(V4_FILES) | set(worker_native.SAMPLER_FILES) | set(worker_native.EXTRA_FILES))
 # The mixed model/worker matrix has a fixed native sampling and scheduling stack.
 BASELINE_ABI = {"csrc/engine/scheduler.hpp", "csrc/engine/sequence.hpp",
-                "csrc/engine/flops_estimator.hpp", "csrc/engine/prepare_sample.cpp"}
+                "csrc/engine/flops_estimator.hpp", "csrc/engine/prepare_sample.cpp", "csrc/engine/zos.cpp"}
 DELIVERED_FILES = sorted(set(FILES) - BASELINE_ABI)
 load_binary = worker_native.load_binary
 

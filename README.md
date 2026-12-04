@@ -8,7 +8,9 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-主仓登记的 298 个业务源文件中有 **31 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+主仓登记的 298 个业务源文件中有 **32 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+
+两轮重叠解码之间的请求匹配、输入准备和采样长度回写已接入道码。上一轮是请求 `[1,2]`，下一轮换成 `[2,3,1]` 并加一个填充位置，得到上一轮的行号 `[1,-1,0,-1]`。沿着真实 Worker 连跑三轮，只改请求 1 的一个 token，另两条请求的下一轮输入保持原值。原生接口继续提供张量和块表，CPU 对拍覆盖了请求换序、Engram 窗口和上一轮草稿的读取。[道码实现](DeepInfer/csrc/engine/zos.dao) · [原生对拍](DeepInfer/scripts/check_zos.py) · [三轮解码调用](DeepInfer/scripts/check_zos_callers.py)
 
 采样准备的两个原生入口已接到道码。预填选哪一行、何时抑制 EOS、推测解码去哪个槽读草稿，以及哪些请求需要结构化输出掩码，都由香炉计算。CPU 对拍中只把第一个请求的草稿读槽从 2 改为 1，两请求各自接受的草稿数从 `[2,0]` 变为 `[0,0]`，最终 token 从 `[7,8]` 变为 `[5,8]`。张量分配和设备复制继续走原生接口。[道码选行](DeepInfer/csrc/engine/prepare_sample.dao) · [原生对拍](DeepInfer/scripts/check_prepare_sample.py) · [实际采样调用](DeepInfer/scripts/check_prepare_sample_callers.py)
 
