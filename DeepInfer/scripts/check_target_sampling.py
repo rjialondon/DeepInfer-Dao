@@ -36,7 +36,7 @@ def check_inputs(original, project, cpp_root):
     if digest(source) != ORIGINAL_MANIFEST:
         raise ValueError("The reference files do not match the e52cbdd baseline")
     for name, expected in source.items():
-        if name in {loader.UTILS, loader.SAMPLER, str(SAMPLING), str(ENGINE / "sequence.hpp"), native.SEALED_ESTIMATOR, rounds.DFLASH, rounds.POST}:
+        if name in {loader.UTILS, loader.SAMPLER, str(SAMPLING), str(ENGINE / "sequence.hpp"), *native.SEALED_INPUTS, rounds.DFLASH, rounds.POST}:
             continue
         path = (cpp_root if name.startswith("csrc/") else project) / name
         if sha(path) != expected:
@@ -46,7 +46,7 @@ def check_inputs(original, project, cpp_root):
     if runtime[str(loader.SHARED)] != SHARED_HOST_SHA:
         raise ValueError("The published attention transport has changed")
 
-    native_sources = {name: sha((original if name == native.SEALED_ESTIMATOR else cpp_root) / name)
+    native_sources = {name: sha((original if name in native.SEALED_INPUTS else cpp_root) / name)
                       for name in sorted(set(native.FILES) | set(native.SEQUENCE_FILES))}
     sequence_driver = native.sequence_driver(project)
     sequence_programs = {}

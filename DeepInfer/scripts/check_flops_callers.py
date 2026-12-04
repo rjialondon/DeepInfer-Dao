@@ -60,11 +60,8 @@ def build(original, native_source, folder, candidate):
     fixture = folder / "inputs"
     build_dir = folder / "build"
     for name in sources():
-        selected = original / name
-        if candidate and name in {str(HEADER), str(ENGINE / "prepare_sample.cpp")}:
-            selected = native_source / name
-            if name != str(HEADER):
-                require(selected.read_bytes() == (original / name).read_bytes(), name)
+        # Vary the estimator against the same reference caller on both sides.
+        selected = (native_source if candidate and name == str(HEADER) else original) / name
         target = fixture / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(selected, target)

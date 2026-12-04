@@ -25,7 +25,8 @@ ENGINE = "csrc/engine/"
 FILES = tuple(ENGINE + name for name in ("prepare_sample.cpp", "prepare_sample.hpp", "sequence.hpp",
               "pybind_output.cpp", "input_metadata/prepare_tensor_input.hpp", "flops_estimator.hpp")) + (
                   "csrc/utils/object_pool.hpp",)
-SEALED_ESTIMATOR = ENGINE + "flops_estimator.hpp"
+# Keep the inputs fixed while varying SequenceMetadata and the target sampler independently.
+SEALED_INPUTS = {ENGINE + "flops_estimator.hpp", ENGINE + "prepare_sample.cpp"}
 SEQUENCE_FILES = tuple(ENGINE + name for name in
                        ("sequence.hpp", "_sequence_transport.hpp", "_sequence_driver.dao", "sequence.dao"))
 HEADER_FILES = (FILES[1], FILES[2], FILES[5], FILES[6])
@@ -85,14 +86,14 @@ def build(cpp_root, work, dao_sequence, original):
         dest = work / name
         dest.parent.mkdir(exist_ok=True, parents=True)
         # This input-only fixture always passes a null estimator.
-        selected = original if name == SEALED_ESTIMATOR else cpp_root
+        selected = original if name in SEALED_INPUTS else cpp_root
         shutil.copyfile(selected / name, dest)
     # Specify the dependent template in the temporary copy of an unused pool member.
     pool = work / "csrc/utils/object_pool.hpp"
     text = pool.read_text()
     assert text.count("p.cast<T *>()") == 1
     pool.write_text(text.replace("p.cast<T *>()", "p.template cast<T *>()"))
-    producer = (cpp_root / FILES[0]).read_text()
+    producer = (original / FILES[0]).read_text()
     bindings = (cpp_root / FILES[3]).read_text()
     enum = (cpp_root / FILES[4]).read_text().split("enum class YocoPrefillTruncationMode :", 1)[1].split("};", 1)[0]
     source = CPP.replace("ENUMERATION", "enum class YocoPrefillTruncationMode :" + enum + "};")
@@ -260,7 +261,7 @@ def worker(project, original, cpp_root, work, sampler_projects):
     torch.set_num_threads(1)
     dao_sequence = project != original
     for name in FILES:
-        if name not in (SEQUENCE_FILES[0], SEALED_ESTIMATOR) and (cpp_root / name).read_bytes() != (original / name).read_bytes():
+        if name not in {SEQUENCE_FILES[0], *SEALED_INPUTS} and (cpp_root / name).read_bytes() != (original / name).read_bytes():
             raise ValueError(f"Native sampler dependency differs from the original: {name}")
     native = build(cpp_root, work, dao_sequence, original)
     if dao_sequence:

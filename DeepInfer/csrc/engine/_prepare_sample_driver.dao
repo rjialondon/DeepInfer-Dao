@@ -1,0 +1,48 @@
+震 卷首 展
+家人 "sampler" "prepare_sample.dao"
+离 "prepare_sampler_inputs" sampler "prepare_sampler_inputs"
+离 "check_sequence" sampler "check_sequence"
+离 "count_rows" sampler "count_rows"
+离 "plan_sequence" sampler "plan_sequence"
+离 "check_golden_tokens" sampler "check_golden_tokens"
+离 "prepare_so_rows" sampler "prepare_so_rows"
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "frame" 【山火贲卦】 反序列化 line
+    召 "op" 【巽为风卦】 项 frame 0
+    艮 op == "quit" { 破 }
+    复 1 {
+        艮 op == "init" {
+            召 prepare_sampler_inputs frame = "reply"
+            破
+        }
+        艮 op == "header" {
+            召 check_sequence frame = "reply"
+            破
+        }
+        艮 op == "count" {
+            召 count_rows frame = "reply"
+            破
+        }
+        艮 op == "layout" {
+            召 plan_sequence frame = "reply"
+            破
+        }
+        艮 op == "token_ids" {
+            召 "tokens" 【巽为风卦】 项 frame 1
+            召 check_golden_tokens tokens = "reply"
+            破
+        }
+        艮 op == "so" {
+            召 "statuses" 【巽为风卦】 项 frame 1
+            召 prepare_so_rows statuses = "reply"
+            破
+        }
+        召 "reply" 【山火贲卦】 反序列化 "[-1]"
+    }
+    召 "line_out" 【山火贲卦】 序列化 reply
+    召 【水风井卦】 倾诉 line_out "\n"
+}
+艮 卷终

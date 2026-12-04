@@ -8,7 +8,9 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-主仓登记的 298 个业务源文件中有 **30 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+主仓登记的 298 个业务源文件中有 **31 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+
+采样准备的两个原生入口已接到道码。预填选哪一行、何时抑制 EOS、推测解码去哪个槽读草稿，以及哪些请求需要结构化输出掩码，都由香炉计算。CPU 对拍中只把第一个请求的草稿读槽从 2 改为 1，两请求各自接受的草稿数从 `[2,0]` 变为 `[0,0]`，最终 token 从 `[7,8]` 变为 `[5,8]`。张量分配和设备复制继续走原生接口。[道码选行](DeepInfer/csrc/engine/prepare_sample.dao) · [原生对拍](DeepInfer/scripts/check_prepare_sample.py) · [实际采样调用](DeepInfer/scripts/check_prepare_sample_callers.py)
 
 主模型工作量估算器 `FlopsEstimator` 的逐层系数、滑窗、压缩键计数和 YOCO 截断公式由道码直接计算。C++ 从原模型元数据取值，向香炉传整数，并把两项计数交回采样准备入口。同一个四行预填样例，关闭截断时注意力和总 FLOPs 分别是 192、356，启用 compact 后是 72、164。这里统计的是模型运算量。[道码公式](DeepInfer/csrc/engine/flops_estimator.dao) · [原生接口对拍](DeepInfer/scripts/check_flops_estimator.py) · [采样准备调用](DeepInfer/scripts/check_flops_callers.py)
 

@@ -9,7 +9,9 @@ on:
       - 'DeepInfer/scripts/check_scheduler*.py'
       - 'DeepInfer/scripts/check_sampling_params_callers.py'
       - 'DeepInfer/scripts/check_flops*.py'
+      - 'DeepInfer/scripts/check_prepare_sample*.py'
       - 'DeepInfer/tests/engine/test_flops_estimator.py'
+      - 'DeepInfer/tests/engine/test_prefill_so.py'
       - 'DeepInfer/scripts/check_mtp*.py'
       - 'DeepInfer/setup.py'
       - 'DeepInfer/pyproject.toml'
@@ -24,7 +26,9 @@ on:
       - 'DeepInfer/scripts/check_scheduler*.py'
       - 'DeepInfer/scripts/check_sampling_params_callers.py'
       - 'DeepInfer/scripts/check_flops*.py'
+      - 'DeepInfer/scripts/check_prepare_sample*.py'
       - 'DeepInfer/tests/engine/test_flops_estimator.py'
+      - 'DeepInfer/tests/engine/test_prefill_so.py'
       - 'DeepInfer/scripts/check_mtp*.py'
       - 'DeepInfer/setup.py'
       - 'DeepInfer/pyproject.toml'
@@ -89,7 +93,7 @@ jobs:
             mkdir -p "$dest"
             git archive "$commit" DeepInfer/csrc DeepInfer/deepinfer DeepInfer/tests/engine DeepInfer/pyproject.toml |
               tar -x -C "$dest"
-            for test in test_prefill_zos.py test_sequence.py; do
+            for test in test_prefill_zos.py test_sequence.py test_prefill_so.py; do
               cmp "$dest/DeepInfer/tests/engine/$test" "DeepInfer/tests/engine/$test"
             done
           done
@@ -107,9 +111,9 @@ jobs:
           python -I -B DeepInfer/scripts/check_sampling_params_callers.py --project DeepInfer \
             --original "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/sampling-params.json"
 
-      - name: Compare FLOP estimates and sampler accounting against the fixed C++ source
+      - name: Compare FLOP estimates, native sampling inputs and their callers with the fixed C++ source
         run: |
-          for suite in flops_estimator flops_callers; do
+          for suite in flops_estimator flops_callers prepare_sample; do
             python -I -B "DeepInfer/scripts/check_${suite}.py" --project DeepInfer \
               --original "$RUNNER_TEMP/source/DeepInfer" --furnace "$DEEPINFER_DAO_FURNACE" \
               --report "$RUNNER_TEMP/${suite}.json"
@@ -119,6 +123,7 @@ jobs:
         run: |
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer --native \
             --sampling-params-original "$RUNNER_TEMP/source/DeepInfer" --flops-original "$RUNNER_TEMP/source/DeepInfer" \
+            --prepare-sample-original "$RUNNER_TEMP/source/DeepInfer" \
             --report "$RUNNER_TEMP/wheel.json"
 
       - name: Run the original scheduler, sequence and MTP estimator
@@ -149,13 +154,24 @@ jobs:
           original = reports["source"]
           wheel = json.loads(Path("wheel.json").read_bytes())
           root = Path(os.environ["GITHUB_WORKSPACE"], "DeepInfer").resolve()
-          for suite in ("flops_estimator", "flops_callers"):
+          for suite in ("flops_estimator", "flops_callers", "prepare_sample"):
               checkout = json.loads(Path(suite + ".json").read_bytes())
               installed = wheel["installed_" + suite]
               assert checkout["verification_ok"] and installed["verification_ok"]
               assert Path(checkout["project_root"]).resolve() == root
               assert checkout.keys() == installed.keys()
               variable = {"project_root", "native_source", "driver_path", "candidate_starts"}
+              if suite == "prepare_sample":
+                  assert Path(checkout["driver_path"]).resolve() == root / "csrc/engine/_prepare_sample_driver.dao"
+                  assert checkout["rows"] and checkout["callers"]
+                  assert checkout["furnace_starts"].keys() == installed["furnace_starts"].keys()
+                  for evidence in (checkout, installed):
+                      assert not evidence["sealed_furnace_starts"]
+                      assert evidence["furnace_starts"]["_prepare_sample_driver.dao"] > 0
+                      assert evidence["furnace_starts"]["_flops_estimator_driver.dao"] > 0
+                      for name in ("prepare_sample.dao", "_prepare_sample_driver.dao"):
+                          assert evidence["product_sha256"][name] == wheel["wheel_resources"][name]
+                  variable.add("furnace_starts")
               for field in checkout.keys() - variable:
                   assert checkout[field] == installed[field], (suite, field)
               if "candidate_starts" in checkout:
@@ -231,6 +247,7 @@ jobs:
             ${{ runner.temp }}/sampling-params.json
             ${{ runner.temp }}/flops_estimator.json
             ${{ runner.temp }}/flops_callers.json
+            ${{ runner.temp }}/prepare_sample.json
             ${{ runner.temp }}/source.json
             ${{ runner.temp }}/previous.json
             ${{ runner.temp }}/dao.json

@@ -35,8 +35,9 @@ def extend_v4(source, folder, fragment):
     return fragment.replace(old, "").replace("SAMPLER_BINDINGS", block+"\nSAMPLER_BINDINGS")
 
 FILES = sorted(set(V4_FILES) | set(worker_native.SAMPLER_FILES) | set(worker_native.EXTRA_FILES))
-# Historical mixed-stack checks compile the reference scheduler and its estimator together.
-BASELINE_ABI = {"csrc/engine/scheduler.hpp", "csrc/engine/sequence.hpp", "csrc/engine/flops_estimator.hpp"}
+# The mixed model/worker matrix has a fixed native sampling and scheduling stack.
+BASELINE_ABI = {"csrc/engine/scheduler.hpp", "csrc/engine/sequence.hpp",
+                "csrc/engine/flops_estimator.hpp", "csrc/engine/prepare_sample.cpp"}
 DELIVERED_FILES = sorted(set(FILES) - BASELINE_ABI)
 load_binary = worker_native.load_binary
 

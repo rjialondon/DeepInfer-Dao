@@ -1,0 +1,266 @@
+震 篇首 展
+
+# 前两关与每条请求的 FLOPs 测算交错，测完才检查本条提示词表。
+益 "prepare_sampler_inputs" "frame" {
+    召 "num_seqs" 【巽为风卦】 项 frame 1
+    召 "max_mtp_tokens" 【巽为风卦】 项 frame 2
+    召 "first_present" 【巽为风卦】 项 frame 3
+    召 "is_prompt" 【巽为风卦】 项 frame 4
+    召 "yoco_compaction" 【巽为风卦】 项 frame 5
+    召 "yoco_prefill_keep_tokens" 【巽为风卦】 项 frame 6
+    复 1 {
+        艮 num_seqs == 0 {
+            小畜 "果" 1
+            破
+        }
+        艮 max_mtp_tokens < 0 {
+            小畜 "果" 2
+            破
+        }
+        艮 first_present == 0 {
+            小畜 "果" 3
+            破
+        }
+        艮 yoco_compaction == 1 {
+            艮 yoco_prefill_keep_tokens <= 0 {
+                小畜 "果" 4
+                破
+            }
+        }
+        乾 "nextn_token_cnt" max_mtp_tokens
+        艮 is_prompt == 1 { 乾 "nextn_token_cnt" 0 }
+        小畜 "果" 0 nextn_token_cnt
+    }
+}
+
+益 "check_sequence" "frame" {
+    召 "present" 【巽为风卦】 项 frame 1
+    召 "row_prompt" 【巽为风卦】 项 frame 2
+    召 "is_prompt" 【巽为风卦】 项 frame 3
+    召 "seqlen_q" 【巽为风卦】 项 frame 4
+    召 "seqlen_k" 【巽为风卦】 项 frame 5
+    复 1 {
+        艮 present == 0 {
+            小畜 "果" 5
+            破
+        }
+        艮 row_prompt != is_prompt {
+            小畜 "果" 6
+            破
+        }
+        艮 seqlen_q <= 0 {
+            小畜 "果" 7
+            破
+        }
+        艮 seqlen_k < seqlen_q {
+            小畜 "果" 8
+            破
+        }
+        小畜 "果" 0
+    }
+}
+
+益 "num_prompt_logprobs" "seqlen_q" "need_prompt_logprobs" "last" {
+    乾 "果" 0
+    艮 need_prompt_logprobs == 1 {
+        乾 "果" seqlen_q
+        震 "果" - last
+    }
+}
+
+益 "suppresses_eos" "first_n_token_no_eos" "last" "output_len" {
+    乾 "果" 0
+    艮 first_n_token_no_eos == 1 {
+        艮 last == 1 {
+            艮 output_len == 0 { 乾 "果" 1 }
+        }
+    }
+}
+
+益 "count_rows" "frame" {
+    召 "is_prompt" 【巽为风卦】 项 frame 1
+    召 "seqlen_q" 【巽为风卦】 项 frame 2
+    召 "seqlen_k" 【巽为风卦】 项 frame 3
+    召 "need_prompt_logprobs" 【巽为风卦】 项 frame 4
+    召 "prompt_size" 【巽为风卦】 项 frame 5
+    召 "last" 【巽为风卦】 项 frame 6
+    召 "first_n_token_no_eos" 【巽为风卦】 项 frame 7
+    召 "output_len" 【巽为风卦】 项 frame 8
+    复 1 {
+        艮 is_prompt == 0 {
+            小畜 "果" 0 seqlen_q 0 0
+            破
+        }
+        艮 need_prompt_logprobs == 1 {
+            艮 prompt_size < 0 {
+                小畜 "果" 9
+                破
+            }
+            艮 seqlen_k > prompt_size {
+                小畜 "果" 10
+                破
+            }
+        }
+        召 num_prompt_logprobs seqlen_q need_prompt_logprobs last = "log_count"
+        召 suppresses_eos first_n_token_no_eos last output_len = "suppress"
+        小畜 "果" 0 1 log_count suppress
+    }
+}
+
+益 "checked_token_id" "token_id" {
+    乾 "果" 0
+    艮 token_id < -2147483648 { 乾 "果" 18 }
+    艮 token_id > 2147483647 { 乾 "果" 19 }
+}
+
+# 每个输入序列只交出连续区间和下一条的偏移；张量元素的复制由原生 ABI 执行。
+益 "plan_sequence" "frame" {
+    召 "is_prompt" 【巽为风卦】 项 frame 1
+    召 "nextn_token_cnt" 【巽为风卦】 项 frame 2
+    召 "yoco_compaction" 【巽为风卦】 项 frame 3
+    召 "yoco_prefill_keep_tokens" 【巽为风卦】 项 frame 4
+    召 "seqlen_q" 【巽为风卦】 项 frame 5
+    召 "seqlen_k" 【巽为风卦】 项 frame 6
+    召 "need_prompt_logprobs" 【巽为风卦】 项 frame 7
+    召 "last" 【巽为风卦】 项 frame 8
+    召 "first_n_token_no_eos" 【巽为风卦】 项 frame 9
+    召 "output_len" 【巽为风卦】 项 frame 10
+    召 "data_len" 【巽为风卦】 项 frame 11
+    召 "eos_id" 【巽为风卦】 项 frame 12
+    召 "ignore_eos" 【巽为风卦】 项 frame 13
+    召 "draft_size" 【巽为风卦】 项 frame 14
+    召 "read_slot" 【巽为风卦】 项 frame 15
+    召 "write_slot" 【巽为风卦】 项 frame 16
+    召 "sample_offset" 【巽为风卦】 项 frame 17
+    召 "prompt_token_offset" 【巽为风卦】 项 frame 18
+    召 "query_token_offset" 【巽为风卦】 项 frame 19
+    召 "model_output_offset" 【巽为风卦】 项 frame 20
+    召 "golden_size" 【巽为风卦】 项 frame 21
+    乾 "q_start" seqlen_k
+    震 "q_start" - seqlen_q
+    乾 "selected_start" model_output_offset
+    乾 "selected_count" seqlen_q
+    乾 "sample_position" q_start
+    震 "sample_position" + 1
+    乾 "out_len" seqlen_q
+    乾 "log_count" 0
+    乾 "log_start" model_output_offset
+    乾 "token_start" 0
+    乾 "suppress" 0
+    乾 "stop_id" -1
+    乾 "read_start" 0
+    乾 "read_count" 0
+    乾 "write" -1
+    乾 "row_count" nextn_token_cnt
+    震 "row_count" + 1
+    复 1 {
+        艮 is_prompt == 1 {
+            召 num_prompt_logprobs seqlen_q need_prompt_logprobs last = "log_count"
+            乾 "token_start" q_start
+            震 "token_start" + 1
+            艮 yoco_compaction == 1 {
+                乾 "clip_prefix" data_len
+                震 "clip_prefix" - yoco_prefill_keep_tokens
+                震 "clip_prefix" - q_start
+                艮 clip_prefix < 0 { 乾 "clip_prefix" 0 }
+                艮 clip_prefix >= seqlen_q {
+                    乾 "clip_prefix" seqlen_q
+                    震 "clip_prefix" - 1
+                }
+                震 "out_len" - clip_prefix
+                艮 need_prompt_logprobs == 1 {
+                    小畜 "果" 11
+                    破
+                }
+                艮 out_len < 1 {
+                    小畜 "果" 12
+                    破
+                }
+            }
+            召 suppresses_eos first_n_token_no_eos last output_len = "suppress"
+            艮 suppress == 1 {
+                召 checked_token_id eos_id = "error"
+                艮 error != 0 {
+                    小畜 "果" error
+                    破
+                }
+                乾 "stop_id" eos_id
+            }
+            乾 "selected_count" 1
+            震 "selected_start" + out_len
+            震 "selected_start" - 1
+            乾 "sample_position" seqlen_k
+        } 不然 {
+            艮 nextn_token_cnt == 0 {
+                艮 draft_size != 0 {
+                    小畜 "果" 13
+                    破
+                }
+            } 不然 {
+                艮 draft_size != nextn_token_cnt {
+                    小畜 "果" 14
+                    破
+                }
+                艮 seqlen_q > row_count {
+                    小畜 "果" 15
+                    破
+                }
+                艮 read_slot < 0 {
+                    小畜 "果" 16
+                    破
+                }
+                艮 write_slot < 0 {
+                    小畜 "果" 17
+                    破
+                }
+                艮 ignore_eos == 0 {
+                    召 checked_token_id eos_id = "error"
+                    艮 error != 0 {
+                        小畜 "果" error
+                        破
+                    }
+                    乾 "stop_id" eos_id
+                }
+                乾 "read_start" read_slot
+                震 "read_start" * nextn_token_cnt
+                乾 "read_count" seqlen_q
+                震 "read_count" - 1
+                乾 "write" write_slot
+            }
+        }
+        艮 row_count > seqlen_q { 乾 "row_count" seqlen_q }
+        乾 "has_golden" 0
+        艮 golden_size >= 0 { 乾 "has_golden" 1 }
+        乾 "copy_count" golden_size
+        艮 copy_count < 0 { 乾 "copy_count" 0 }
+        艮 copy_count > row_count { 乾 "copy_count" row_count }
+        震 "sample_offset" + selected_count
+        震 "prompt_token_offset" + log_count
+        震 "query_token_offset" + seqlen_q
+        震 "model_output_offset" + out_len
+        小畜 "果" 0 selected_start selected_count sample_position log_count log_start token_start suppress stop_id read_start read_count write copy_count sample_offset prompt_token_offset query_token_offset model_output_offset has_golden 0 -1
+    }
+}
+
+# 只检查真正会写入 golden_output 的前缀，首个越界值由宿主按原异常格式报告。
+益 "check_golden_tokens" "token_ids" {
+    乾 "index" 0
+    乾 "error" 0
+    巽 token_ids "token_id" {
+        召 checked_token_id token_id = "error"
+        艮 error != 0 { 破 }
+        震 "index" + 1
+    }
+    艮 error == 0 { 小畜 "果" 0 } 不然 { 小畜 "果" error index }
+}
+
+益 "prepare_so_rows" "statuses" {
+    小畜 "果" 0
+    乾 "row" 0
+    巽 statuses "status" {
+        艮 status > 0 { 小畜 "果" row }
+        震 "row" + 1
+    }
+}
+
+艮 篇终
