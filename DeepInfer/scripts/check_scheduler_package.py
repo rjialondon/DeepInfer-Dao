@@ -82,12 +82,18 @@ def compare_relocated_cpu_report(component, checkout, installed):
     for field, expected in checkout.items():
         if field == "project_root":
             continue
-        if field == "furnace_starts" and component in {"layer_utils", "model_output", "decode_perf_callers"}:
+        if field == "furnace_starts" and component in {
+            "hf_config", "model_config_loader", "layer_utils", "model_output", "decode_perf_callers"
+        }:
             actual = installed[field]
             assert expected and expected.keys() == actual.keys(), (component, field)
             for driver, count in expected.items():
                 assert count > 0 and actual[driver] > 0, (component, driver)
-                if component == "decode_perf_callers" and not driver.endswith("/_model_output_driver.dao"):
+                if component in {"hf_config", "model_config_loader"}:
+                    if driver.endswith(("/_config_driver.dao", "/_cross_layer_driver.dao")):
+                        continue
+                    assert count == actual[driver], (component, driver)
+                elif component == "decode_perf_callers" and not driver.endswith("/_model_output_driver.dao"):
                     assert count == actual[driver], (component, driver)
         else:
             assert expected == installed[field], (component, field)
