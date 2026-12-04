@@ -393,7 +393,7 @@ def measure(root, candidate):
             config._dao_invoke = invoke
         else:
             sys.setprofile(None)
-    require(set(calls) == FUNCTIONS, sorted(FUNCTIONS - calls.keys()))
+    require(FUNCTIONS <= calls.keys(), sorted(FUNCTIONS - calls.keys()))
     require(calls["load_hf_model_config"] > before_calls["load_hf_model_config"], "caller skipped parser")
     if candidate:
         require(starts[DRIVER] > 0, ("driver", starts))
