@@ -12,6 +12,7 @@ on:
       - 'DeepInfer/scripts/check_prepare_sample*.py'
       - 'DeepInfer/scripts/check_zos*.py'
       - 'DeepInfer/scripts/check_request_outputs*.py'
+      - 'DeepInfer/scripts/check_tensor_input_base*.py'
       - 'DeepInfer/tests/engine/test_flops_estimator.py'
       - 'DeepInfer/tests/engine/test_prefill_so.py'
       - 'DeepInfer/scripts/check_mtp*.py'
@@ -31,6 +32,7 @@ on:
       - 'DeepInfer/scripts/check_prepare_sample*.py'
       - 'DeepInfer/scripts/check_zos*.py'
       - 'DeepInfer/scripts/check_request_outputs*.py'
+      - 'DeepInfer/scripts/check_tensor_input_base*.py'
       - 'DeepInfer/tests/engine/test_flops_estimator.py'
       - 'DeepInfer/tests/engine/test_prefill_so.py'
       - 'DeepInfer/scripts/check_mtp*.py'
@@ -115,9 +117,9 @@ jobs:
           python -I -B DeepInfer/scripts/check_sampling_params_callers.py --project DeepInfer \
             --original "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/sampling-params.json"
 
-      - name: Compare FLOPs, native sampling, ZOS inputs and request outputs through their callers
+      - name: Compare FLOPs, sampling, ZOS, request outputs and tensor input metadata with their callers
         run: |
-          for suite in flops_estimator flops_callers prepare_sample zos request_outputs; do
+          for suite in flops_estimator flops_callers prepare_sample zos request_outputs tensor_input_base; do
             python -I -B "DeepInfer/scripts/check_${suite}.py" --project DeepInfer \
               --original "$RUNNER_TEMP/source/DeepInfer" --furnace "$DEEPINFER_DAO_FURNACE" \
               --report "$RUNNER_TEMP/${suite}.json"
@@ -128,7 +130,8 @@ jobs:
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer --native \
             --sampling-params-original "$RUNNER_TEMP/source/DeepInfer" --flops-original "$RUNNER_TEMP/source/DeepInfer" \
             --prepare-sample-original "$RUNNER_TEMP/source/DeepInfer" --zos-original "$RUNNER_TEMP/source/DeepInfer" \
-            --outputs-original "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/wheel.json"
+            --outputs-original "$RUNNER_TEMP/source/DeepInfer" \
+            --tensor-input-base-original "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/wheel.json"
 
       - name: Run the original scheduler, sequence and MTP estimator
         run: |
@@ -158,7 +161,10 @@ jobs:
           original = reports["source"]
           wheel = json.loads(Path("wheel.json").read_bytes())
           root = Path(os.environ["GITHUB_WORKSPACE"], "DeepInfer").resolve()
-          native_programs = {"prepare_sample": "prepare_sample", "zos": "zos", "request_outputs": "outputs"}
+          native_programs = {
+              "prepare_sample": "prepare_sample", "zos": "zos", "request_outputs": "outputs",
+              "tensor_input_base": "input_metadata/prepare_tensor_input_base",
+          }
           for suite in ("flops_estimator", "flops_callers", *native_programs):
               checkout = json.loads(Path(suite + ".json").read_bytes())
               installed = wheel["installed_" + suite]
@@ -167,18 +173,18 @@ jobs:
               assert checkout.keys() == installed.keys()
               variable = {"project_root", "native_source", "driver_path", "candidate_starts"}
               if suite in native_programs:
-                  program = native_programs[suite]
-                  driver = f"_{program}_driver.dao"
+                  program = Path(native_programs[suite])
+                  driver = program.with_name(f"_{program.name}_driver.dao")
                   assert Path(checkout["driver_path"]).resolve() == root / "csrc/engine" / driver
                   assert checkout["rows"] and checkout["callers"]
                   assert checkout["furnace_starts"].keys() == installed["furnace_starts"].keys()
                   for evidence in (checkout, installed):
                       assert not evidence["sealed_furnace_starts"]
-                      assert evidence["furnace_starts"][driver] > 0
+                      assert evidence["furnace_starts"][driver.name] > 0
                       if suite == "prepare_sample":
                           assert evidence["furnace_starts"]["_flops_estimator_driver.dao"] > 0
-                      for name in (f"{program}.dao", driver):
-                          assert evidence["product_sha256"][name] == wheel["wheel_resources"][name]
+                      for resource in (program.with_suffix(".dao"), driver):
+                          assert evidence["product_sha256"][resource.name] == wheel["wheel_resources"][resource.as_posix()]
                   variable.add("furnace_starts")
               for field in checkout.keys() - variable:
                   assert checkout[field] == installed[field], (suite, field)
@@ -258,6 +264,7 @@ jobs:
             ${{ runner.temp }}/prepare_sample.json
             ${{ runner.temp }}/zos.json
             ${{ runner.temp }}/request_outputs.json
+            ${{ runner.temp }}/tensor_input_base.json
             ${{ runner.temp }}/source.json
             ${{ runner.temp }}/previous.json
             ${{ runner.temp }}/dao.json

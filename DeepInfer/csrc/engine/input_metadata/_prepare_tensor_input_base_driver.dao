@@ -1,0 +1,86 @@
+震 卷首 展
+家人 "base" "prepare_tensor_input_base.dao"
+离 "total_q" base "total_q"
+离 "gate_force_random" base "gate_force_random"
+离 "prepare_common_base" base "prepare_common_base"
+离 "prepare_decode_base" base "prepare_decode_base"
+离 "fill_positions" base "fill_positions"
+离 "fill_decode_context_lens" base "fill_decode_context_lens"
+离 "valid_token_mask" base "valid_token_mask"
+离 "fill_decode_query_indices" base "fill_decode_query_indices"
+离 "fill_decode_block_tables" base "fill_decode_block_tables"
+离 "paged_params" base "paged_params"
+离 "make_paged_block_load_plan" base "make_paged_block_load_plan"
+离 "engram_span" base "engram_span"
+离 "fill_engram_row" base "fill_engram_row"
+离 "engram_cell" base "engram_cell"
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "frame" 【山火贲卦】 反序列化 line
+    召 "op" 【巽为风卦】 项 frame 0
+    艮 op == "quit" { 破 }
+    复 1 {
+        艮 op == "total" {
+            召 total_q frame = "reply"
+            破
+        }
+        艮 op == "gate" {
+            召 gate_force_random frame = "reply"
+            破
+        }
+        艮 op == "common" {
+            召 prepare_common_base frame = "reply"
+            破
+        }
+        艮 op == "decode" {
+            召 prepare_decode_base frame = "reply"
+            破
+        }
+        艮 op == "positions" {
+            召 fill_positions frame = "reply"
+            破
+        }
+        艮 op == "context" {
+            召 fill_decode_context_lens frame = "reply"
+            破
+        }
+        艮 op == "mask" {
+            召 valid_token_mask frame = "reply"
+            破
+        }
+        艮 op == "indices" {
+            召 fill_decode_query_indices frame = "reply"
+            破
+        }
+        艮 op == "tables" {
+            召 fill_decode_block_tables frame = "reply"
+            破
+        }
+        艮 op == "paged_params" {
+            召 paged_params frame = "reply"
+            破
+        }
+        艮 op == "paged" {
+            召 make_paged_block_load_plan frame = "reply"
+            破
+        }
+        艮 op == "engram_span" {
+            召 engram_span frame = "reply"
+            破
+        }
+        艮 op == "engram" {
+            召 fill_engram_row frame = "reply"
+            破
+        }
+        艮 op == "engram_cell" {
+            召 engram_cell frame = "reply"
+            破
+        }
+        召 "reply" 【山火贲卦】 反序列化 "[-1]"
+    }
+    召 "out" 【山火贲卦】 序列化 reply
+    召 【水风井卦】 倾诉 out "\n"
+}
+艮 卷终

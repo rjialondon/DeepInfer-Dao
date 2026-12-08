@@ -306,6 +306,7 @@ setuptools.setup(
             "prepare_sample.dao", "_prepare_sample_driver.dao",
             "zos.dao", "_zos_driver.dao",
             "outputs.dao", "_outputs_driver.dao",
+            "input_metadata/prepare_tensor_input_base.dao", "input_metadata/_prepare_tensor_input_base_driver.dao",
             "sequence.dao", "_sequence_driver.dao", "mtp_varlen.dao", "_mtp_driver.dao",
         ],
         "deepinfer": [

@@ -7,6 +7,7 @@ include csrc/engine/flops_estimator.dao csrc/engine/_flops_estimator_driver.dao
 include csrc/engine/prepare_sample.dao csrc/engine/_prepare_sample_driver.dao
 include csrc/engine/zos.dao csrc/engine/_zos_driver.dao
 include csrc/engine/outputs.dao csrc/engine/_outputs_driver.dao
+include csrc/engine/input_metadata/prepare_tensor_input_base.dao csrc/engine/input_metadata/_prepare_tensor_input_base_driver.dao
 include csrc/engine/sequence.dao csrc/engine/_sequence_driver.dao
 include csrc/engine/_mtp_host.py csrc/engine/_mtp_driver.dao csrc/engine/mtp_varlen.dao
 include deepinfer/model_executor/models/v4_modules/attn.dao deepinfer/model_executor/models/v4_modules/_attn_driver.dao

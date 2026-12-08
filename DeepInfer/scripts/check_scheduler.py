@@ -100,6 +100,14 @@ def build(project, work):
             sources[str(ENGINE/name)] = digest(project / ENGINE / name)
             shutil.copyfile(project / ENGINE / name, work / ENGINE / name)
 
+    # The candidate may be compiled in a temporary tree without importing
+    # deepinfer.__init__, so also preserve the driver's source-relative path.
+    for filename in ("prepare_tensor_input_base.dao", "_prepare_tensor_input_base_driver.dao"):
+        relative = ENGINE / "input_metadata" / filename
+        if (project / relative).is_file():
+            sources[str(relative)] = digest(project / relative)
+            shutil.copyfile(project / relative, work / relative)
+
     cpp = work / "bindings.cpp"
     cpp.write_text('#include <numeric>\n#include <unordered_map>\n'
                    + "".join(f'#include "csrc/engine/{name}"\n' for name in UNITS)

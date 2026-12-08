@@ -23,10 +23,13 @@ ENTRYPOINTS = {
     "DEEPINFER_DAO_PREPARE_SAMPLE_DRIVER": "_prepare_sample_driver.dao",
     "DEEPINFER_DAO_ZOS_DRIVER": "_zos_driver.dao",
     "DEEPINFER_DAO_OUTPUTS_DRIVER": "_outputs_driver.dao",
+    "DEEPINFER_DAO_PREPARE_TENSOR_INPUT_BASE_DRIVER": "input_metadata/_prepare_tensor_input_base_driver.dao",
     "DEEPINFER_DAO_SEQUENCE_DRIVER": "_sequence_driver.dao",
     "DEEPINFER_DAO_MTP_HOST": "_mtp_host.py",
 }
-PROGRAMS = (*ENTRYPOINTS.values(), "block_allocator.dao", "block_manager.dao", "flops_estimator.dao", "prepare_sample.dao", "zos.dao", "outputs.dao", "_scheduler_native.dao", "scheduler.dao", "sequence.dao", "_mtp_driver.dao", "mtp_varlen.dao")
+PROGRAMS = (*ENTRYPOINTS.values(), "block_allocator.dao", "block_manager.dao", "flops_estimator.dao",
+            "prepare_sample.dao", "zos.dao", "outputs.dao", "input_metadata/prepare_tensor_input_base.dao",
+            "_scheduler_native.dao", "scheduler.dao", "sequence.dao", "_mtp_driver.dao", "mtp_varlen.dao")
 ATTENTION_PACKAGE = "deepinfer.model_executor.models.v4_modules"
 ATTENTION_DIR = Path(*ATTENTION_PACKAGE.split("."))
 ATTENTION_FILES = ("attn.py", "_attn_runtime.py", "_attn_driver.dao", "attn.dao")
@@ -227,7 +230,8 @@ def check(root, tmp, native, attention_original, index_original, index_previous,
           decoder_layer_original=None, decoder_layer_checkout=None, eplb_original=None, eplb_checkout=None,
           hc_original=None, hc_checkout=None, cross_layer_original=None, cross_layer_previous=None, cross_layer_checkout=None,
           sampling_params_original=None, model_config_original=None, layer_utils_original=None, model_output_original=None,
-          decode_perf_original=None, flops_original=None, prepare_sample_original=None, zos_original=None, hf_config_original=None, outputs_original=None):
+          decode_perf_original=None, flops_original=None, prepare_sample_original=None, zos_original=None,
+          hf_config_original=None, outputs_original=None, tensor_input_base_original=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -243,7 +247,9 @@ def check(root, tmp, native, attention_original, index_original, index_previous,
     with tarfile.open(next(dist.glob("*.tar.gz"))) as archive:
         archive.extractall(extract, filter="data")
     unpacked, = extract.iterdir()
-    for name in (*PROGRAMS, *HEADERS, "block_allocator.cpp", "block_allocator.hpp", "prepare_sample.cpp", "prepare_sample.hpp", "zos.cpp", "zos.hpp", "outputs.hpp"):
+    for name in (*PROGRAMS, *HEADERS, "block_allocator.cpp", "block_allocator.hpp",
+                 "prepare_sample.cpp", "prepare_sample.hpp", "zos.cpp", "zos.hpp", "outputs.hpp",
+                 "input_metadata/prepare_tensor_input_base.cpp"):
         assert (unpacked / "csrc/engine" / name).read_bytes() == (root / "csrc/engine" / name).read_bytes()
     resource_hashes = {}
     for package_name, names in RESOURCE_PACKAGES.items():
@@ -610,12 +616,14 @@ int main() {
         "prepare_sample": ("prepare_sample", "prepare_sample.cpp"),
         "zos": ("zos", "zos.cpp"),
         "request_outputs": ("outputs", "outputs.hpp"),
+        "tensor_input_base": ("input_metadata/prepare_tensor_input_base", "input_metadata/prepare_tensor_input_base.cpp"),
     }
     for reference, suites in (
         (flops_original, ("flops_estimator", "flops_callers")),
         (prepare_sample_original, ("prepare_sample",)),
         (zos_original, ("zos",)),
         (outputs_original, ("request_outputs",)),
+        (tensor_input_base_original, ("tensor_input_base",)),
     ):
         if reference is None:
             continue
@@ -628,12 +636,13 @@ int main() {
             assert evidence["verification_ok"] and Path(evidence["project_root"]).resolve() == relocated
             if suite in native_products:
                 program, bridge_name = native_products[suite]
-                driver_name = f"_{program}_driver.dao"
+                program = Path(program)
+                driver_path = program.with_name(f"_{program.name}_driver.dao")
                 assert Path(evidence["native_source"]).resolve() == tmp / "retired-sdist"
-                assert Path(evidence["driver_path"]).resolve() == programs / driver_name
+                assert Path(evidence["driver_path"]).resolve() == programs / driver_path
                 products = evidence["product_sha256"]
-                for name in (f"{program}.dao", driver_name):
-                    assert products[name] == result["wheel_resources"][name], name
+                for resource in (program.with_suffix(".dao"), driver_path):
+                    assert products[resource.name] == result["wheel_resources"][resource.as_posix()], resource
                 bridge = root / "csrc/engine" / bridge_name
                 assert products[bridge.name] == hashlib.sha256(bridge.read_bytes()).hexdigest()
             result[f"installed_{suite}"] = evidence
@@ -693,6 +702,7 @@ if __name__ == "__main__":
         parser.add_argument("--flops-original", type=Path, help="compare original FLOP estimates and native sampler accounting with the relocated wheel")
         parser.add_argument("--zos-original", type=Path, help="compare native ZOS remapping, decode inputs and sampling updates from the relocated wheel")
         parser.add_argument("--outputs-original", type=Path, help="compare native request outputs and the engine caller from the relocated wheel")
+        parser.add_argument("--tensor-input-base-original", type=Path, help="compare native tensor input metadata and V4 callers from the relocated wheel")
         parser.add_argument("--prepare-sample-original", type=Path, help="exercise the native sampling inputs and their callers with relocated programs")
         parser.add_argument("--sampling-params-original", type=Path, help="compare request parameters through admission and CPU scheduling from the relocated wheel")
         parser.add_argument("--hf-config-original", type=Path, help="compare Hugging Face checkpoint parsing and its callers from the relocated wheel")
@@ -757,6 +767,7 @@ if __name__ == "__main__":
                            prepare_sample_original=args.prepare_sample_original.resolve() if args.prepare_sample_original else None,
                            zos_original=args.zos_original.resolve() if args.zos_original else None,
                            outputs_original=args.outputs_original.resolve() if args.outputs_original else None,
+                           tensor_input_base_original=args.tensor_input_base_original.resolve() if args.tensor_input_base_original else None,
                            hf_config_original=args.hf_config_original.resolve() if args.hf_config_original else None)
         if args.report:
             args.report.write_text(json.dumps(result, indent=2) + "\n")
