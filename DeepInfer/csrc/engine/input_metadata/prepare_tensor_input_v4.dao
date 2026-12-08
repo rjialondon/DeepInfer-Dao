@@ -1,0 +1,427 @@
+震 篇首 展
+
+# C++ signed integer division truncates toward zero.
+益 "v4d_divrem" "number" "divisor" {
+    乾 "sign" 1
+    艮 number < 0 {
+        震 "number" * -1
+        乾 "sign" -1
+    }
+    乾 "quotient_sign" sign
+    艮 divisor < 0 {
+        震 "divisor" * -1
+        震 "quotient_sign" * -1
+    }
+    number 除 divisor = "quotient" "remainder"
+    震 "quotient" * quotient_sign
+    震 "remainder" * sign
+    小畜 "果" quotient remainder
+}
+
+益 "v4d_divide" "number" "divisor" {
+    召 v4d_divrem number divisor = "parts"
+    召 "果" 【巽为风卦】 项 parts 0
+}
+
+益 "v4d_int32" "value" {
+    乾 "needs_wrap" 0
+    艮 value < -2147483648 { 乾 "needs_wrap" 1 }
+    艮 value > 2147483647 { 乾 "needs_wrap" 1 }
+    艮 needs_wrap == 1 {
+        召 v4d_divrem value 4294967296 = "parts"
+        召 "value" 【巽为风卦】 项 parts 1
+        艮 value < -2147483648 { 震 "value" + 4294967296 }
+        艮 value > 2147483647 { 震 "value" - 4294967296 }
+    }
+    乾 "果" value
+}
+
+益 "check_compress_ratios" "frame" {
+    召 "block_size" 【巽为风卦】 项 frame 1
+    召 "require_nonempty" 【巽为风卦】 项 frame 2
+    召 "length" 【巽为风卦】 项数 frame
+    乾 "status" 0
+    乾 "min_ratio" 1
+    乾 "index" 3
+    艮 length > 3 { 召 "min_ratio" 【巽为风卦】 项 frame 3 }
+    艮 length == 3 {
+        艮 require_nonempty != 0 { 乾 "status" 4 }
+    }
+    复 {
+        艮 index >= length { 破 }
+        召 "ratio" 【巽为风卦】 项 frame index
+        艮 ratio <= 0 {
+            乾 "status" 1
+            破
+        }
+        乾 "odd_part" ratio
+        复 {
+            艮 odd_part == 1 { 破 }
+            odd_part 除 2 = "half" "odd"
+            艮 odd == 1 {
+                乾 "status" 2
+                破
+            }
+            乾 "odd_part" half
+        }
+        艮 status != 0 { 破 }
+        召 v4d_divrem block_size ratio = "parts"
+        召 "remainder" 【巽为风卦】 项 parts 1
+        艮 remainder != 0 {
+            乾 "status" 3
+            破
+        }
+        震 "index" + 1
+    }
+    艮 status == 0 {
+        小畜 "果" 0 min_ratio
+    } 不然 {
+        震 "index" - 3
+        小畜 "果" status index
+    }
+}
+
+益 "total_q" "frame" {
+    召 "length" 【巽为风卦】 项数 frame
+    乾 "index" 1
+    乾 "total" 0
+    复 {
+        艮 index >= length { 破 }
+        召 "q" 【巽为风卦】 项 frame index
+        震 "total" + q
+        召 v4d_int32 total = "total"
+        震 "index" + 1
+    }
+    小畜 "果" 0 total
+}
+
+益 "common_layout_v4" "frame" {
+    召 "prompt" 【巽为风卦】 项 frame 1
+    召 "cp_size" 【巽为风卦】 项 frame 2
+    召 "n_seq" 【巽为风卦】 项 frame 3
+    召 "state_count" 【巽为风卦】 项 frame 4
+    乾 "defer" 0
+    艮 prompt != 0 {
+        乾 "state_count" n_seq
+        艮 cp_size > 1 { 乾 "defer" 1 }
+    }
+    小畜 "果" 0 defer state_count
+}
+
+益 "v4d_compressed_bounds" "k" "q" "ratio" {
+    乾 "q_start" k
+    震 "q_start" - q
+    召 v4d_int32 q_start = "q_start"
+    召 v4d_divide q_start ratio = "begin"
+    召 v4d_divide k ratio = "end"
+    小畜 "果" begin end
+}
+
+益 "common_compressed_count" "frame" {
+    召 "ratio" 【巽为风卦】 项 frame 1
+    召 "length" 【巽为风卦】 项数 frame
+    乾 "index" 2
+    乾 "total" 0
+    复 {
+        艮 index >= length { 破 }
+        召 "k" 【巽为风卦】 项 frame index
+        震 "index" + 1
+        召 "q" 【巽为风卦】 项 frame index
+        震 "index" + 1
+        召 v4d_compressed_bounds k q ratio = "bounds"
+        召 "count" 【巽为风卦】 项 bounds 1
+        召 "begin" 【巽为风卦】 项 bounds 0
+        震 "count" - begin
+        艮 count < 1 { 乾 "count" 1 }
+        震 "total" + count
+        召 v4d_int32 total = "total"
+    }
+    小畜 "果" 0 total
+}
+
+益 "v4d_positive_mod" "number" "divisor" {
+    召 v4d_divrem number divisor = "parts"
+    召 "果" 【巽为风卦】 项 parts 1
+    艮 果 < 0 { 震 "果" + divisor }
+}
+
+益 "common_compressed_span" "frame" {
+    召 "prompt" 【巽为风卦】 项 frame 1
+    召 "block_size" 【巽为风卦】 项 frame 2
+    召 "ratio" 【巽为风卦】 项 frame 3
+    召 "q" 【巽为风卦】 项 frame 4
+    召 "k" 【巽为风卦】 项 frame 5
+    乾 "has_data" 0
+    乾 "first" 0
+    乾 "last" 0
+    艮 prompt != 0 {
+        召 v4d_compressed_bounds k q ratio = "bounds"
+        召 "first" 【巽为风卦】 项 bounds 0
+        召 "last" 【巽为风卦】 项 bounds 1
+        艮 first < last {
+            乾 "has_data" 1
+            震 "last" - 1
+        }
+    } 不然 {
+        乾 "orig_first" k
+        震 "orig_first" - q
+        召 v4d_int32 orig_first = "orig_first"
+        乾 "next_pos" orig_first
+        震 "next_pos" + 1
+        召 v4d_positive_mod next_pos ratio = "remainder"
+        艮 remainder != 0 {
+            震 "orig_first" + ratio
+            震 "orig_first" - remainder
+        }
+        艮 q > 0 {
+            艮 orig_first < k {
+                召 v4d_divide orig_first ratio = "first"
+                召 v4d_positive_mod k ratio = "tail"
+                乾 "orig_last" k
+                震 "orig_last" - 1
+                震 "orig_last" - tail
+                召 v4d_divide orig_last ratio = "last"
+                乾 "has_data" 1
+            }
+        }
+    }
+    复 1 {
+        艮 has_data == 0 {
+            小畜 "果" 0 0 0
+            破
+        }
+        召 v4d_divide block_size ratio = "block"
+        艮 block == 0 {
+            小畜 "果" 1
+            破
+        }
+        召 v4d_divide first block = "first_page"
+        召 v4d_divide last block = "last_page"
+        艮 first_page > last_page {
+            乾 "swap" first_page
+            乾 "first_page" last_page
+            乾 "last_page" swap
+        }
+        乾 "count" last_page
+        震 "count" - first_page
+        震 "count" + 1
+        小畜 "果" 0 first_page count
+    }
+}
+
+益 "v4d_compressed_cell" "frame" "compressed_idx" "ratio" "block" "page_begin" "page_count" {
+    复 1 {
+        艮 block == 0 {
+            小畜 "果" 1
+            破
+        }
+        召 v4d_divrem compressed_idx block = "parts"
+        召 "slot_index" 【巽为风卦】 项 parts 0
+        召 "offset" 【巽为风卦】 项 parts 1
+        震 "slot_index" - page_begin
+        艮 slot_index < 0 {
+            小畜 "果" 1
+            破
+        }
+        艮 slot_index >= page_count {
+            小畜 "果" 1
+            破
+        }
+        震 "slot_index" + 8
+        召 "slot" 【巽为风卦】 项 frame slot_index
+        震 "slot" * block
+        震 "slot" + offset
+        召 v4d_int32 slot = "slot"
+        乾 "position" compressed_idx
+        震 "position" * ratio
+        召 v4d_int32 position = "position"
+        小畜 "果" 0 position slot
+    }
+}
+
+益 "common_compressed_rows" "frame" {
+    召 "prompt" 【巽为风卦】 项 frame 1
+    召 "block_size" 【巽为风卦】 项 frame 2
+    召 "ratio" 【巽为风卦】 项 frame 3
+    召 "q" 【巽为风卦】 项 frame 4
+    召 "k" 【巽为风卦】 项 frame 5
+    召 "page_begin" 【巽为风卦】 项 frame 6
+    召 "page_count" 【巽为风卦】 项 frame 7
+    召 v4d_divide block_size ratio = "block"
+    乾 "status" 0
+    小畜 "values" 0
+    艮 prompt != 0 {
+        召 v4d_compressed_bounds k q ratio = "bounds"
+        召 "current" 【巽为风卦】 项 bounds 0
+        召 "end" 【巽为风卦】 项 bounds 1
+        艮 current == end { 小畜 "values" 0 -1 }
+        复 {
+            艮 current >= end { 破 }
+            召 v4d_compressed_cell frame current ratio block page_begin page_count = "cell"
+            召 "status" 【巽为风卦】 项 cell 0
+            艮 status != 0 { 破 }
+            召 "position" 【巽为风卦】 项 cell 1
+            召 "slot" 【巽为风卦】 项 cell 2
+            小畜 "values" position slot
+            震 "current" + 1
+        }
+    } 不然 {
+        乾 "current" k
+        震 "current" - q
+        召 v4d_int32 current = "current"
+        乾 "j" 0
+        复 {
+            艮 j >= q { 破 }
+            乾 "next_pos" current
+            震 "next_pos" + 1
+            召 v4d_int32 next_pos = "next_pos"
+            召 v4d_divrem next_pos ratio = "parts"
+            召 "remainder" 【巽为风卦】 项 parts 1
+            艮 remainder == 0 {
+                召 v4d_divide current ratio = "compressed"
+                召 v4d_compressed_cell frame compressed ratio block page_begin page_count = "cell"
+                召 "status" 【巽为风卦】 项 cell 0
+                艮 status != 0 { 破 }
+                召 "position" 【巽为风卦】 项 cell 1
+                召 "slot" 【巽为风卦】 项 cell 2
+                小畜 "values" position slot
+            } 不然 {
+                小畜 "values" 0 -1
+            }
+            乾 "current" next_pos
+            震 "j" + 1
+        }
+    }
+    艮 status == 0 { 乾 "果" values } 不然 { 小畜 "果" status }
+}
+
+益 "common_swa_slots" "frame" {
+    召 "q" 【巽为风卦】 项 frame 1
+    召 "k" 【巽为风卦】 项 frame 2
+    召 "state_id" 【巽为风卦】 项 frame 3
+    召 "block" 【巽为风卦】 项 frame 4
+    乾 "current" k
+    震 "current" - q
+    召 v4d_int32 current = "current"
+    乾 "remaining" q
+    乾 "base" state_id
+    震 "base" * block
+    小畜 "果" 0
+    复 {
+        艮 remaining <= 0 { 破 }
+        乾 "slot" -1
+        艮 remaining <= block {
+            召 v4d_divrem current block = "parts"
+            召 "slot" 【巽为风卦】 项 parts 1
+            震 "slot" + base
+            召 v4d_int32 slot = "slot"
+        }
+        小畜 "果" slot
+        震 "remaining" - 1
+        震 "current" + 1
+    }
+}
+
+益 "common_state_ids" "frame" {
+    召 "prompt" 【巽为风卦】 项 frame 1
+    召 "state_id" 【巽为风卦】 项 frame 2
+    召 "q" 【巽为风卦】 项 frame 3
+    艮 prompt != 0 { 乾 "q" 1 }
+    艮 q < 0 { 乾 "q" 0 }
+    小畜 "果" 0 state_id q
+}
+
+益 "decode_sparse_lengths" "frame" {
+    召 "q" 【巽为风卦】 项 frame 1
+    召 "k" 【巽为风卦】 项 frame 2
+    召 "ratio" 【巽为风卦】 项 frame 3
+    乾 "position" k
+    震 "position" - q
+    召 v4d_int32 position = "position"
+    小畜 "果" 0
+    复 {
+        艮 position >= k { 破 }
+        震 "position" + 1
+        召 v4d_divide position ratio = "length"
+        小畜 "果" length
+    }
+}
+
+益 "decode_dense_stride" "frame" {
+    召 "total_q" 【巽为风卦】 项 frame 1
+    召 "max_num_blocks" 【巽为风卦】 项 frame 2
+    召 "block_size" 【巽为风卦】 项 frame 3
+    召 "ratio" 【巽为风卦】 项 frame 4
+    召 v4d_divide block_size ratio = "tokens_per_block"
+    乾 "stride" max_num_blocks
+    震 "stride" * tokens_per_block
+    乾 "limit" total_q
+    震 "limit" * stride
+    艮 limit > 2147483647 {
+        小畜 "果" 1
+    } 不然 {
+        小畜 "果" 0 stride
+    }
+}
+
+益 "decode_dense_indices" "frame" {
+    召 "q" 【巽为风卦】 项 frame 1
+    召 "k" 【巽为风卦】 项 frame 2
+    召 "ratio" 【巽为风卦】 项 frame 3
+    召 "first_row" 【巽为风卦】 项 frame 4
+    召 "stride" 【巽为风卦】 项 frame 5
+    乾 "offset" first_row
+    震 "offset" * stride
+    乾 "pos" k
+    震 "pos" - q
+    召 v4d_int32 pos = "pos"
+    乾 "j" 0
+    小畜 "果" 0
+    复 {
+        艮 j >= q { 破 }
+        震 "pos" + 1
+        召 v4d_int32 pos = "pos"
+        召 v4d_divide pos ratio = "length"
+        召 v4d_int32 offset = "value"
+        小畜 "果" value length
+        震 "offset" + stride
+        震 "j" + 1
+    }
+}
+
+益 "decode_swa_indices" "frame" {
+    召 "q" 【巽为风卦】 项 frame 1
+    召 "k" 【巽为风卦】 项 frame 2
+    召 "state_id" 【巽为风卦】 项 frame 3
+    召 "window" 【巽为风卦】 项 frame 4
+    召 "block" 【巽为风卦】 项 frame 5
+    乾 "pos" k
+    震 "pos" - q
+    召 v4d_int32 pos = "pos"
+    乾 "base" state_id
+    震 "base" * block
+    乾 "j" 0
+    小畜 "out" 0
+    复 {
+        艮 j >= q { 破 }
+        艮 block == 0 { 破 }
+        震 "pos" + 1
+        召 v4d_int32 pos = "pos"
+        乾 "length" pos
+        艮 length > window { 乾 "length" window }
+        乾 "offset" pos
+        震 "offset" - length
+        召 v4d_int32 offset = "offset"
+        召 v4d_divrem offset block = "parts"
+        召 "slot" 【巽为风卦】 项 parts 1
+        震 "slot" + base
+        召 v4d_int32 slot = "slot"
+        小畜 "out" slot length
+        震 "j" + 1
+    }
+    艮 j == q { 乾 "果" out } 不然 {
+        艮 q <= 0 { 乾 "果" out } 不然 { 小畜 "果" 1 }
+    }
+}
+
+艮 篇终

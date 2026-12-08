@@ -13,6 +13,7 @@ on:
       - 'DeepInfer/scripts/check_zos*.py'
       - 'DeepInfer/scripts/check_request_outputs*.py'
       - 'DeepInfer/scripts/check_tensor_input_base*.py'
+      - 'DeepInfer/scripts/check_tensor_input_v4*.py'
       - 'DeepInfer/tests/engine/test_flops_estimator.py'
       - 'DeepInfer/tests/engine/test_prefill_so.py'
       - 'DeepInfer/scripts/check_mtp*.py'
@@ -33,6 +34,7 @@ on:
       - 'DeepInfer/scripts/check_zos*.py'
       - 'DeepInfer/scripts/check_request_outputs*.py'
       - 'DeepInfer/scripts/check_tensor_input_base*.py'
+      - 'DeepInfer/scripts/check_tensor_input_v4*.py'
       - 'DeepInfer/tests/engine/test_flops_estimator.py'
       - 'DeepInfer/tests/engine/test_prefill_so.py'
       - 'DeepInfer/scripts/check_mtp*.py'
@@ -119,7 +121,7 @@ jobs:
 
       - name: Compare FLOPs, sampling, ZOS, request outputs and tensor input metadata with their callers
         run: |
-          for suite in flops_estimator flops_callers prepare_sample zos request_outputs tensor_input_base; do
+          for suite in flops_estimator flops_callers prepare_sample zos request_outputs tensor_input_base tensor_input_v4; do
             python -I -B "DeepInfer/scripts/check_${suite}.py" --project DeepInfer \
               --original "$RUNNER_TEMP/source/DeepInfer" --furnace "$DEEPINFER_DAO_FURNACE" \
               --report "$RUNNER_TEMP/${suite}.json"
@@ -131,7 +133,8 @@ jobs:
             --sampling-params-original "$RUNNER_TEMP/source/DeepInfer" --flops-original "$RUNNER_TEMP/source/DeepInfer" \
             --prepare-sample-original "$RUNNER_TEMP/source/DeepInfer" --zos-original "$RUNNER_TEMP/source/DeepInfer" \
             --outputs-original "$RUNNER_TEMP/source/DeepInfer" \
-            --tensor-input-base-original "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/wheel.json"
+            --tensor-input-base-original "$RUNNER_TEMP/source/DeepInfer" \
+            --tensor-input-v4-original "$RUNNER_TEMP/source/DeepInfer" --report "$RUNNER_TEMP/wheel.json"
 
       - name: Run the original scheduler, sequence and MTP estimator
         run: |
@@ -164,6 +167,7 @@ jobs:
           native_programs = {
               "prepare_sample": "prepare_sample", "zos": "zos", "request_outputs": "outputs",
               "tensor_input_base": "input_metadata/prepare_tensor_input_base",
+              "tensor_input_v4": "input_metadata/prepare_tensor_input_v4",
           }
           for suite in ("flops_estimator", "flops_callers", *native_programs):
               checkout = json.loads(Path(suite + ".json").read_bytes())
@@ -183,7 +187,10 @@ jobs:
                       assert evidence["furnace_starts"][driver.name] > 0
                       if suite == "prepare_sample":
                           assert evidence["furnace_starts"]["_flops_estimator_driver.dao"] > 0
-                      for resource in (program.with_suffix(".dao"), driver):
+                      resource_paths = [program.with_suffix(".dao"), driver]
+                      if suite == "tensor_input_v4":
+                          resource_paths.extend(program.with_name(f"_{program.name}_{leaf}.dao") for leaf in ("prompt", "yoco"))
+                      for resource in resource_paths:
                           assert evidence["product_sha256"][resource.name] == wheel["wheel_resources"][resource.as_posix()]
                   variable.add("furnace_starts")
               for field in checkout.keys() - variable:
@@ -265,6 +272,7 @@ jobs:
             ${{ runner.temp }}/zos.json
             ${{ runner.temp }}/request_outputs.json
             ${{ runner.temp }}/tensor_input_base.json
+            ${{ runner.temp }}/tensor_input_v4.json
             ${{ runner.temp }}/source.json
             ${{ runner.temp }}/previous.json
             ${{ runner.temp }}/dao.json

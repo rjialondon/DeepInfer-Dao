@@ -1,0 +1,448 @@
+震 篇首 展
+
+益 "prompt_i32" "value" {
+    艮 value > 2147483647 { 震 "value" - 4294967296 }
+    艮 value < -2147483648 { 震 "value" + 4294967296 }
+    乾 "果" value
+}
+
+益 "prompt_divide" "value" "positive_ratio" {
+    艮 value < 0 {
+        震 "value" * -1
+        value 除 positive_ratio = "果" "unused"
+        震 "果" * -1
+    } 不然 {
+        value 除 positive_ratio = "果" "unused"
+    }
+}
+
+益 "prompt_layout" "frame" {
+    召 "size" 【巽为风卦】 项数 frame
+    乾 "ratio" 1
+    艮 size > 1 {
+        震 "size" - 1
+        召 "ratio" 【巽为风卦】 项 frame size
+    }
+    乾 "status" 1
+    艮 ratio == 1 { 乾 "status" 0 }
+    艮 ratio == 2 { 乾 "status" 0 }
+    小畜 "果" status ratio
+}
+
+# CP uses groups on each paired mirror segment. DP keeps the single-rank count.
+益 "prompt_mirror" "frame" {
+    召 "cp" 【巽为风卦】 项 frame 1
+    召 "ratio" 【巽为风卦】 项 frame 2
+    召 "total_q" 【巽为风卦】 项 frame 3
+    召 "size" 【巽为风卦】 项数 frame
+    乾 "cursor" 4
+    乾 "mirror" 0
+    乾 "defer" 0
+    艮 cp > 1 { 乾 "defer" 1 }
+    乾 "segments" cp
+    震 "segments" * 2
+    乾 "status" 0
+    乾 "q" 0
+    乾 "k" 0
+    复 {
+        艮 cursor >= size { 破 }
+        召 "q" 【巽为风卦】 项 frame cursor
+        震 "cursor" + 1
+        召 "k" 【巽为风卦】 项 frame cursor
+        震 "cursor" + 1
+        乾 "length" q
+        艮 defer == 1 {
+            艮 q < 0 {
+                乾 "status" 1
+                破
+            }
+            艮 k < q {
+                乾 "status" 2
+                破
+            }
+            乾 "groups" 0
+            艮 q != 0 {
+                乾 "start" k
+                震 "start" - q
+                start 除 ratio = "ignored" "group_offset"
+                乾 "groups" q
+                震 "groups" + group_offset
+                震 "groups" + ratio
+                震 "groups" - 1
+                groups 除 ratio = "groups" "unused"
+            }
+            乾 "length" groups
+            震 "length" + segments
+            震 "length" - 1
+            length 除 segments = "length" "unused"
+            震 "length" * ratio
+        } 不然 {
+            震 "length" + 1
+            召 prompt_i32 length = "length"
+            召 prompt_divide length 2 = "length"
+        }
+        震 "length" * 2
+        震 "mirror" + length
+    }
+    艮 status == 0 {
+        艮 defer == 1 {
+            艮 total_q <= 0 { 乾 "status" 3 }
+        }
+    }
+    小畜 "果" status defer mirror q k
+}
+
+# One record per request describes the padded and retained parts of ring history.
+益 "make_swa_block_load_plan" "frame" {
+    召 "window" 【巽为风卦】 项 frame 1
+    召 "block" 【巽为风卦】 项 frame 2
+    召 "size" 【巽为风卦】 项数 frame
+    复 1 {
+        艮 window < 0 {
+            小畜 "果" 1
+            破
+        }
+        艮 window == 0 {
+            小畜 "果" 0 0
+            破
+        }
+        艮 block < window {
+            小畜 "果" 2
+            破
+        }
+        乾 "index" 3
+        乾 "status" 0
+        乾 "error_seq" 0
+        乾 "length" 0
+        小畜 "spans"
+        复 {
+            艮 index >= size { 破 }
+            召 "present" 【巽为风卦】 项 frame index
+            震 "index" + 1
+            召 "q" 【巽为风卦】 项 frame index
+            震 "index" + 1
+            召 "k" 【巽为风卦】 项 frame index
+            震 "index" + 1
+            召 "valid" 【巽为风卦】 项 frame index
+            震 "index" + 1
+            艮 present == 0 {
+                乾 "status" 3
+                破
+            }
+            艮 q < 0 {
+                乾 "status" 4
+                破
+            }
+            艮 k < q {
+                乾 "status" 5
+                破
+            }
+            艮 valid < 0 {
+                乾 "status" 6
+                破
+            }
+            乾 "history_end" k
+            震 "history_end" - q
+            乾 "history_begin" history_end
+            震 "history_begin" - window
+            乾 "padding" valid
+            震 "padding" - history_begin
+            召 prompt_i32 padding = "padding"
+            艮 padding < 0 { 乾 "padding" 0 }
+            艮 padding > window { 乾 "padding" window }
+            乾 "history_first" history_begin
+            震 "history_first" + padding
+            小畜 "spans" padding history_first history_end
+            震 "length" + window
+            震 "error_seq" + 1
+        }
+        艮 status != 0 {
+            小畜 "果" status error_seq
+            破
+        }
+        小畜 "果" 0 length
+        召 "fields" 【巽为风卦】 项数 spans
+        乾 "i" 0
+        复 {
+            艮 i >= fields { 破 }
+            召 "value" 【巽为风卦】 项 spans i
+            小畜 "果" value
+            震 "i" + 1
+        }
+    }
+}
+
+# Replies contain [valid_start, cached_blocks, packed_offset, first, end] per row.
+益 "fill_cp_prefill_descriptors" "frame" {
+    召 "block" 【巽为风卦】 项 frame 1
+    召 "size" 【巽为风卦】 项数 frame
+    乾 "cursor" 2
+    乾 "count" 0
+    乾 "status" 0
+    乾 "sequence" 0
+    乾 "q_start" 0
+    小畜 "descriptor"
+    复 {
+        艮 cursor >= size { 破 }
+        召 "q" 【巽为风卦】 项 frame cursor
+        震 "cursor" + 1
+        召 "k" 【巽为风卦】 项 frame cursor
+        震 "cursor" + 1
+        召 "valid" 【巽为风卦】 项 frame cursor
+        震 "cursor" + 1
+        乾 "q_start" k
+        震 "q_start" - q
+        艮 valid < 0 {
+            乾 "status" 1
+            破
+        }
+        艮 valid > q_start {
+            乾 "status" 2
+            破
+        }
+        召 prompt_divide q_start block = "first"
+        乾 "end" k
+        震 "end" + block
+        震 "end" - 1
+        召 prompt_i32 end = "end"
+        召 prompt_divide end block = "end"
+        小畜 "descriptor" valid 0 count first end
+        震 "count" + end
+        震 "count" - first
+        召 prompt_i32 count = "count"
+        震 "sequence" + 1
+    }
+    艮 status != 0 {
+        小畜 "果" status sequence q_start
+    } 不然 {
+        小畜 "果" 0 count
+        召 "fields" 【巽为风卦】 项数 descriptor
+        乾 "i" 0
+        复 {
+            艮 i >= fields { 破 }
+            召 "value" 【巽为风卦】 项 descriptor i
+            小畜 "果" value
+            震 "i" + 1
+        }
+    }
+}
+
+益 "prefill_ngram_size" "frame" {
+    召 "n_seq" 【巽为风卦】 项 frame 1
+    召 "total_q" 【巽为风卦】 项 frame 2
+    召 "width" 【巽为风卦】 项 frame 3
+    乾 "enabled" 0
+    乾 "history" 0
+    艮 width > 0 {
+        乾 "enabled" 1
+        乾 "history" width
+        震 "history" - 1
+    }
+    乾 "count" n_seq
+    震 "count" * history
+    震 "count" + total_q
+    小畜 "果" 0 enabled history count
+}
+
+益 "fill_prefill_ngram_tokens" "frame" {
+    召 "k" 【巽为风卦】 项 frame 1
+    召 "q" 【巽为风卦】 项 frame 2
+    召 "history" 【巽为风卦】 项 frame 3
+    召 "compressed" 【巽为风卦】 项 frame 4
+    召 "available_draft" 【巽为风卦】 项 frame 5
+    乾 "start" k
+    震 "start" - q
+    震 "start" - history
+    召 prompt_i32 start = "start"
+    乾 "leading_pad" 0
+    乾 "begin" start
+    艮 start < 0 {
+        乾 "leading_pad" start
+        震 "leading_pad" * -1
+        乾 "begin" 0
+    }
+    乾 "end" k
+    艮 end > compressed { 乾 "end" compressed }
+    乾 "compressed_count" end
+    震 "compressed_count" - begin
+    艮 compressed_count < 0 { 乾 "compressed_count" 0 }
+    乾 "first_draft" begin
+    艮 end > first_draft { 乾 "first_draft" end }
+    乾 "draft_count" k
+    震 "draft_count" - first_draft
+    艮 draft_count < 0 { 乾 "draft_count" 0 }
+    震 "first_draft" - compressed
+    乾 "status" 0
+    艮 draft_count > 0 {
+        乾 "draft_after" first_draft
+        震 "draft_after" + draft_count
+        艮 first_draft < 0 { 乾 "status" 1 }
+        艮 draft_after > available_draft { 乾 "status" 1 }
+    }
+    小畜 "果" status leading_pad begin compressed_count first_draft draft_count
+}
+
+# Ratio zero returns two sequence prefixes interleaved, positive ratios return one.
+益 "prompt_prefixes" "frame" {
+    召 "ratio" 【巽为风卦】 项 frame 1
+    召 "size" 【巽为风卦】 项数 frame
+    小畜 "果" 0 0
+    艮 ratio == 0 { 小畜 "果" 0 }
+    乾 "index" 2
+    乾 "total_q" 0
+    乾 "total_k" 0
+    复 {
+        艮 index >= size { 破 }
+        召 "q" 【巽为风卦】 项 frame index
+        震 "index" + 1
+        召 "k" 【巽为风卦】 项 frame index
+        震 "index" + 1
+        艮 ratio == 0 {
+            震 "total_q" + q
+            召 prompt_i32 total_q = "total_q"
+            震 "total_k" + k
+            召 prompt_i32 total_k = "total_k"
+            小畜 "果" total_q total_k
+        } 不然 {
+            乾 "start" k
+            震 "start" - q
+            召 prompt_i32 start = "start"
+            召 prompt_divide start ratio = "first"
+            召 prompt_divide k ratio = "count"
+            震 "count" - first
+            艮 count < 1 { 乾 "count" 1 }
+            震 "total_q" + count
+            召 prompt_i32 total_q = "total_q"
+            小畜 "果" total_q
+        }
+    }
+}
+
+# The sparse form advances the end relative to its base. Dense keeps a length.
+益 "prompt_ranges" "frame" {
+    召 "ratio" 【巽为风卦】 项 frame 1
+    召 "sparse" 【巽为风卦】 项 frame 2
+    召 "size" 【巽为风卦】 项数 frame
+    小畜 "果" 0
+    乾 "cursor" 3
+    乾 "base" 0
+    复 {
+        艮 cursor >= size { 破 }
+        召 "q" 【巽为风卦】 项 frame cursor
+        震 "cursor" + 1
+        召 "k" 【巽为风卦】 项 frame cursor
+        震 "cursor" + 1
+        乾 "pos" k
+        震 "pos" - q
+        召 prompt_i32 pos = "pos"
+        复 {
+            艮 pos >= k { 破 }
+            乾 "count" pos
+            震 "count" + 1
+            召 prompt_divide count ratio = "count"
+            艮 sparse == 1 {
+                震 "count" + base
+                召 prompt_i32 count = "count"
+            }
+            小畜 "果" base count
+            震 "pos" + 1
+        }
+        召 prompt_divide k ratio = "n"
+        艮 n < 1 { 乾 "n" 1 }
+        震 "base" + n
+        召 prompt_i32 base = "base"
+    }
+}
+
+益 "prompt_swa_pivots" "frame" {
+    召 "window" 【巽为风卦】 项 frame 1
+    召 "n_seq" 【巽为风卦】 项 frame 2
+    召 "size" 【巽为风卦】 项数 frame
+    乾 "cursor" 3
+    乾 "sec1" 0
+    乾 "sec2" n_seq
+    震 "sec2" * window
+    乾 "status" 0
+    乾 "a" 0
+    乾 "b" 0
+    小畜 "rows"
+    复 {
+        艮 cursor >= size { 破 }
+        召 "q" 【巽为风卦】 项 frame cursor
+        震 "cursor" + 1
+        召 "k" 【巽为风卦】 项 frame cursor
+        震 "cursor" + 1
+        召 "valid" 【巽为风卦】 项 frame cursor
+        震 "cursor" + 1
+        乾 "q_start" k
+        震 "q_start" - q
+        艮 valid > q_start {
+            乾 "a" valid
+            乾 "b" q_start
+            乾 "status" 1
+            破
+        }
+        乾 "j" 0
+        复 {
+            艮 j >= q { 破 }
+            乾 "abs_lo" q_start
+            震 "abs_lo" + j
+            震 "abs_lo" - window
+            震 "abs_lo" + 1
+            艮 abs_lo < valid { 乾 "abs_lo" valid }
+            艮 abs_lo < 0 { 乾 "abs_lo" 0 }
+            乾 "start_slot" abs_lo
+            艮 start_slot > q_start { 乾 "start_slot" q_start }
+            震 "start_slot" - q_start
+            震 "start_slot" + window
+            艮 start_slot < 0 {
+                乾 "a" start_slot
+                乾 "status" 2
+                破
+            }
+            艮 start_slot > window {
+                乾 "a" start_slot
+                乾 "status" 3
+                破
+            }
+            乾 "k_lo" abs_lo
+            震 "k_lo" - q_start
+            艮 k_lo < 0 { 乾 "k_lo" 0 }
+            艮 k_lo > j {
+                乾 "a" k_lo
+                乾 "b" j
+                乾 "status" 4
+                破
+            }
+            乾 "a" sec1
+            震 "a" + start_slot
+            乾 "b" window
+            震 "b" - start_slot
+            乾 "c" sec2
+            震 "c" + k_lo
+            乾 "d" j
+            震 "d" - k_lo
+            震 "d" + 1
+            小畜 "rows" a b c d
+            震 "j" + 1
+        }
+        艮 status != 0 { 破 }
+        震 "sec1" + window
+        震 "sec2" + q
+    }
+    艮 status == 0 {
+        小畜 "果" 0
+        召 "fields" 【巽为风卦】 项数 rows
+        乾 "i" 0
+        复 {
+            艮 i >= fields { 破 }
+            召 "value" 【巽为风卦】 项 rows i
+            小畜 "果" value
+            震 "i" + 1
+        }
+    } 不然 {
+        小畜 "果" status a b
+    }
+}
+
+艮 篇终

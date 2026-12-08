@@ -1,0 +1,348 @@
+震 篇首 展
+
+# Preserve native signed division and remainder for positions left of zero.
+益 "_v4y_div_rem" "value" "divisor" {
+    乾 "sign" 1
+    艮 value < 0 {
+        震 "value" * -1
+        乾 "sign" -1
+    }
+    value 除 divisor = "quotient" "remainder"
+    震 "quotient" * sign
+    震 "remainder" * sign
+    小畜 "果" quotient remainder
+}
+
+益 "update_yoco_prompt_v4" "frame" {
+    召 "mode" 【巽为风卦】 项 frame 1
+    召 "keep_tokens" 【巽为风卦】 项 frame 2
+    召 "window_size" 【巽为风卦】 项 frame 3
+    召 "backtracking" 【巽为风卦】 项 frame 4
+    复 1 {
+        艮 mode == 0 {
+            小畜 "果" 0 0 0
+            破
+        }
+        艮 keep_tokens <= 0 {
+            小畜 "果" 1
+            破
+        }
+        乾 "required" window_size
+        震 "required" + backtracking
+        艮 keep_tokens < required {
+            小畜 "果" 2
+            破
+        }
+        乾 "compact" 0
+        艮 mode == 2 { 乾 "compact" 1 }
+        小畜 "果" 0 1 compact
+    }
+}
+
+# Each request contributes its clip prefix, full base and compact base.
+益 "fill_yoco_truncation_metadata" "frame" {
+    召 "length" 【巽为风卦】 项数 frame
+    召 "compact" 【巽为风卦】 项 frame 1
+    召 "keep_tokens" 【巽为风卦】 项 frame 2
+    乾 "i" 3
+    乾 "full_base" 0
+    乾 "compact_base" 0
+    小畜 "plan" 0
+    复 {
+        艮 i >= length { 破 }
+        召 "q" 【巽为风卦】 项 frame i
+        震 "i" + 1
+        召 "k" 【巽为风卦】 项 frame i
+        震 "i" + 1
+        召 "data_len" 【巽为风卦】 项 frame i
+        震 "i" + 1
+        乾 "clip" 0
+        艮 compact == 1 {
+            乾 "clip" data_len
+            震 "clip" - keep_tokens
+            震 "clip" - k
+            震 "clip" + q
+            艮 clip < 0 { 乾 "clip" 0 }
+            乾 "last" q
+            震 "last" - 1
+            艮 clip > last { 乾 "clip" last }
+        }
+        小畜 "plan" clip full_base compact_base
+        震 "full_base" + q
+        震 "compact_base" + q
+        震 "compact_base" - clip
+    }
+    小畜 "果" 0 compact_base
+    乾 "i" 1
+    召 "length" 【巽为风卦】 项数 plan
+    复 {
+        艮 i >= length { 破 }
+        召 "value" 【巽为风卦】 项 plan i
+        小畜 "果" value
+        震 "i" + 1
+    }
+}
+
+益 "yoco_swa_visibility" "pos" "q_start" "j" "window_size" "rect_lo" "valid_start" {
+    乾 "abs_lo" pos
+    震 "abs_lo" - window_size
+    震 "abs_lo" + 1
+    艮 rect_lo > abs_lo { 乾 "abs_lo" rect_lo }
+    艮 valid_start > abs_lo { 乾 "abs_lo" valid_start }
+    艮 abs_lo < 0 { 乾 "abs_lo" 0 }
+    乾 "abs_hi" pos
+    震 "abs_hi" + 1
+    艮 abs_lo > abs_hi { 乾 "abs_lo" abs_hi }
+
+    乾 "start_slot" abs_lo
+    艮 start_slot > q_start { 乾 "start_slot" q_start }
+    震 "start_slot" - q_start
+    震 "start_slot" + window_size
+    复 1 {
+        艮 start_slot < 0 {
+            小畜 "果" 2 start_slot
+            破
+        }
+        艮 start_slot > window_size {
+            小畜 "果" 3 start_slot
+            破
+        }
+        乾 "sec1_len" window_size
+        震 "sec1_len" - start_slot
+        乾 "k_lo" abs_lo
+        震 "k_lo" - q_start
+        艮 k_lo < 0 { 乾 "k_lo" 0 }
+        乾 "new_len" j
+        震 "new_len" - k_lo
+        震 "new_len" + 1
+        艮 new_len < 0 {
+            小畜 "果" 4 new_len
+            破
+        }
+        小畜 "果" 0 start_slot sec1_len k_lo new_len
+    }
+}
+
+# One request's pivot rows share visibility limits and compact offsets.
+益 "fill_yoco_swa_rows" "frame" {
+    召 "compact" 【巽为风卦】 项 frame 1
+    召 "window_size" 【巽为风卦】 项 frame 2
+    召 "swa_block_size" 【巽为风卦】 项 frame 3
+    召 "keep_tokens" 【巽为风卦】 项 frame 4
+    召 "n_seq" 【巽为风卦】 项 frame 5
+    召 "i_seq" 【巽为风卦】 项 frame 6
+    召 "q" 【巽为风卦】 项 frame 7
+    召 "k" 【巽为风卦】 项 frame 8
+    召 "data_len" 【巽为风卦】 项 frame 9
+    召 "valid_start" 【巽为风卦】 项 frame 10
+    召 "state_id" 【巽为风卦】 项 frame 11
+    召 "clip" 【巽为风卦】 项 frame 12
+    召 "full_base" 【巽为风卦】 项 frame 13
+    召 "compact_base" 【巽为风卦】 项 frame 14
+
+    乾 "q_start" k
+    震 "q_start" - q
+    复 1 {
+        艮 valid_start > q_start {
+            小畜 "果" 1 valid_start q_start
+            破
+        }
+        乾 "rect_lo" data_len
+        震 "rect_lo" - keep_tokens
+        乾 "sec1_start" i_seq
+        震 "sec1_start" * window_size
+        乾 "sec2_start" n_seq
+        震 "sec2_start" * window_size
+        震 "sec2_start" + compact_base
+        乾 "ring_start" state_id
+        震 "ring_start" * swa_block_size
+        乾 "j" clip
+        小畜 "rows" 0
+        乾 "failed" 0
+        复 {
+            艮 j >= q { 破 }
+            乾 "pos" q_start
+            震 "pos" + j
+            艮 compact == 1 {
+                乾 "query_index" full_base
+                震 "query_index" + j
+                乾 "slot" -1
+                乾 "remaining" q
+                震 "remaining" - j
+                艮 pos >= rect_lo {
+                    艮 remaining <= swa_block_size {
+                        艮 swa_block_size != 0 {
+                            召 _v4y_div_rem pos swa_block_size = "ring_div_rem"
+                            召 "slot" 【巽为风卦】 项 ring_div_rem 1
+                            震 "slot" + ring_start
+                        }
+                    }
+                }
+                小畜 "rows" query_index pos slot
+            }
+            召 yoco_swa_visibility pos q_start j window_size rect_lo valid_start = "visibility"
+            召 "code" 【巽为风卦】 项 visibility 0
+            艮 code != 0 {
+                乾 "果" visibility
+                乾 "failed" 1
+                破
+            }
+            召 "primary" 【巽为风卦】 项 visibility 1
+            召 "sec1_len" 【巽为风卦】 项 visibility 2
+            召 "secondary" 【巽为风卦】 项 visibility 3
+            召 "new_len" 【巽为风卦】 项 visibility 4
+            艮 new_len > 0 {
+                艮 secondary < clip {
+                    小畜 "果" 5 secondary
+                    乾 "failed" 1
+                    破
+                }
+            }
+            震 "primary" + sec1_start
+            震 "secondary" - clip
+            震 "secondary" + sec2_start
+            小畜 "rows" primary sec1_len secondary new_len
+            震 "j" + 1
+        }
+        艮 failed == 0 { 乾 "果" rows }
+    }
+}
+
+益 "fill_yoco_kept_ranges" "frame" {
+    召 "length" 【巽为风卦】 项数 frame
+    召 "ratio" 【巽为风卦】 项 frame 1
+    乾 "i" 2
+    乾 "base" 0
+    小畜 "果" 0
+    复 {
+        艮 i >= length { 破 }
+        召 "q" 【巽为风卦】 项 frame i
+        震 "i" + 1
+        召 "k" 【巽为风卦】 项 frame i
+        震 "i" + 1
+        召 "clip" 【巽为风卦】 项 frame i
+        震 "i" + 1
+        乾 "q_start" k
+        震 "q_start" - q
+        乾 "j" clip
+        复 {
+            艮 j >= q { 破 }
+            乾 "context" q_start
+            震 "context" + j
+            震 "context" + 1
+            召 _v4y_div_rem context ratio = "div_rem"
+            召 "klen" 【巽为风卦】 项 div_rem 0
+            乾 "end" base
+            震 "end" + klen
+            小畜 "果" base klen end
+            震 "j" + 1
+        }
+        召 _v4y_div_rem k ratio = "div_rem"
+        召 "span" 【巽为风卦】 项 div_rem 0
+        艮 span < 1 { 乾 "span" 1 }
+        震 "base" + span
+    }
+}
+
+# Boundaries of the two mirror segments owned by one CP rank are aligned
+# to the largest compression group, including a partial first group.
+益 "_v4y_group_boundary" "block" "groups" "group_offset" "ratio" "ps" "pieces" {
+    乾 "position" block
+    艮 ratio == 1 {
+        震 "position" * ps
+    } 不然 {
+        震 "position" * groups
+        震 "position" + pieces
+        震 "position" - 1
+        position 除 pieces = "position" "unused"
+        震 "position" * ratio
+        震 "position" - group_offset
+    }
+    乾 "果" position
+}
+
+益 "fill_yoco_consumer_cp_scalars" "frame" {
+    召 "length" 【巽为风卦】 项数 frame
+    召 "cp" 【巽为风卦】 项 frame 1
+    召 "ratio" 【巽为风卦】 项 frame 2
+    乾 "pieces" cp
+    震 "pieces" * 2
+    乾 "mirror" 0
+    乾 "i" 3
+    复 {
+        艮 i >= length { 破 }
+        召 "q" 【巽为风卦】 项 frame i
+        震 "i" + 2
+        召 "clip" 【巽为风卦】 项 frame i
+        震 "i" + 1
+        乾 "adjusted" q
+        震 "adjusted" - clip
+        震 "adjusted" + pieces
+        震 "adjusted" - 1
+        adjusted 除 pieces = "rank_width" "unused"
+        震 "rank_width" * 2
+        震 "mirror" + rank_width
+    }
+
+    乾 "rank" 0
+    乾 "pad_len" 0
+    乾 "owners" 0
+    乾 "owner_rank" -1
+    复 {
+        艮 rank >= cp { 破 }
+        乾 "kept" 0
+        乾 "i" 3
+        复 {
+            艮 i >= length { 破 }
+            召 "q" 【巽为风卦】 项 frame i
+            震 "i" + 1
+            召 "k" 【巽为风卦】 项 frame i
+            震 "i" + 1
+            召 "clip" 【巽为风卦】 项 frame i
+            震 "i" + 1
+            乾 "q_start" k
+            震 "q_start" - q
+            召 _v4y_div_rem q_start ratio = "div_rem"
+            召 "group_offset" 【巽为风卦】 项 div_rem 1
+            乾 "groups" 0
+            艮 q != 0 {
+                乾 "groups" q
+                震 "groups" + group_offset
+                震 "groups" + ratio
+                震 "groups" - 1
+                groups 除 ratio = "groups" "unused"
+            }
+            乾 "ps" q
+            震 "ps" + pieces
+            震 "ps" - 1
+            ps 除 pieces = "ps" "unused"
+            乾 "block" rank
+            复 2 {
+                乾 "right_block" block
+                震 "right_block" + 1
+                召 _v4y_group_boundary block groups group_offset ratio ps pieces = "begin"
+                召 _v4y_group_boundary right_block groups group_offset ratio ps pieces = "end"
+                艮 begin < clip { 乾 "begin" clip }
+                艮 begin < 0 { 乾 "begin" 0 }
+                艮 end > q { 乾 "end" q }
+                艮 end > begin {
+                    震 "end" - begin
+                    震 "kept" + end
+                }
+                乾 "block" pieces
+                震 "block" - 1
+                震 "block" - rank
+            }
+        }
+        艮 kept > pad_len { 乾 "pad_len" kept }
+        艮 kept > 0 {
+            震 "owners" + 1
+            乾 "owner_rank" rank
+        }
+        震 "rank" + 1
+    }
+    艮 owners != 1 { 乾 "owner_rank" -1 }
+    小畜 "果" 0 mirror pad_len owner_rank
+}
+
+艮 篇终

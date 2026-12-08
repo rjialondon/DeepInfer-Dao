@@ -38,7 +38,7 @@ FILES = sorted(set(V4_FILES) | set(worker_native.SAMPLER_FILES) | set(worker_nat
 # The mixed model/worker matrix has a fixed native sampling and scheduling stack.
 BASELINE_ABI = {"csrc/engine/scheduler.hpp", "csrc/engine/sequence.hpp",
                 "csrc/engine/flops_estimator.hpp", "csrc/engine/prepare_sample.cpp", "csrc/engine/zos.cpp",
-                PREFIX + "prepare_tensor_input_base.cpp"}
+                PREFIX + "prepare_tensor_input_base.cpp", PREFIX + "prepare_tensor_input_v4.cpp"}
 DELIVERED_FILES = sorted(set(FILES) - BASELINE_ABI)
 load_binary = worker_native.load_binary
 

@@ -1,0 +1,148 @@
+震 卷首 展
+家人 "decode" "prepare_tensor_input_v4.dao"
+离 "v4d_ratios" decode "check_compress_ratios"
+离 "v4d_total" decode "total_q"
+离 "v4d_layout" decode "common_layout_v4"
+离 "v4d_ca_count" decode "common_compressed_count"
+离 "v4d_ca_slice" decode "common_compressed_span"
+离 "v4d_ca_rows" decode "common_compressed_rows"
+离 "v4d_store_swa" decode "common_swa_slots"
+离 "v4d_state" decode "common_state_ids"
+离 "v4d_sparse" decode "decode_sparse_lengths"
+离 "v4d_dense_stride" decode "decode_dense_stride"
+离 "v4d_dense" decode "decode_dense_indices"
+离 "v4d_swa" decode "decode_swa_indices"
+家人 "prompt" "_prepare_tensor_input_v4_prompt.dao"
+离 "v4p_layout" prompt "prompt_layout"
+离 "v4p_mirror" prompt "prompt_mirror"
+离 "v4p_swa_plan" prompt "make_swa_block_load_plan"
+离 "v4p_cp_descriptors" prompt "fill_cp_prefill_descriptors"
+离 "v4p_ngram_size" prompt "prefill_ngram_size"
+离 "v4p_ngram_span" prompt "fill_prefill_ngram_tokens"
+离 "v4p_prefix" prompt "prompt_prefixes"
+离 "v4p_ranges" prompt "prompt_ranges"
+离 "v4p_pivots" prompt "prompt_swa_pivots"
+家人 "yoco" "_prepare_tensor_input_v4_yoco.dao"
+离 "v4y_validate" yoco "update_yoco_prompt_v4"
+离 "v4y_layout" yoco "fill_yoco_truncation_metadata"
+离 "v4y_rows" yoco "fill_yoco_swa_rows"
+离 "v4y_kept" yoco "fill_yoco_kept_ranges"
+离 "v4y_cp" yoco "fill_yoco_consumer_cp_scalars"
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "frame" 【山火贲卦】 反序列化 line
+    召 "op" 【巽为风卦】 项 frame 0
+    艮 op == "quit" { 破 }
+    复 1 {
+        艮 op == "v4d_ratios" {
+            召 v4d_ratios frame = "reply"
+            破
+        }
+        艮 op == "v4d_total" {
+            召 v4d_total frame = "reply"
+            破
+        }
+        艮 op == "v4d_layout" {
+            召 v4d_layout frame = "reply"
+            破
+        }
+        艮 op == "v4d_ca_count" {
+            召 v4d_ca_count frame = "reply"
+            破
+        }
+        艮 op == "v4d_ca_slice" {
+            召 v4d_ca_slice frame = "reply"
+            破
+        }
+        艮 op == "v4d_ca_rows" {
+            召 v4d_ca_rows frame = "reply"
+            破
+        }
+        艮 op == "v4d_store_swa" {
+            召 v4d_store_swa frame = "reply"
+            破
+        }
+        艮 op == "v4d_state" {
+            召 v4d_state frame = "reply"
+            破
+        }
+        艮 op == "v4d_sparse" {
+            召 v4d_sparse frame = "reply"
+            破
+        }
+        艮 op == "v4d_dense_stride" {
+            召 v4d_dense_stride frame = "reply"
+            破
+        }
+        艮 op == "v4d_dense" {
+            召 v4d_dense frame = "reply"
+            破
+        }
+        艮 op == "v4d_swa" {
+            召 v4d_swa frame = "reply"
+            破
+        }
+        艮 op == "v4p_layout" {
+            召 v4p_layout frame = "reply"
+            破
+        }
+        艮 op == "v4p_mirror" {
+            召 v4p_mirror frame = "reply"
+            破
+        }
+        艮 op == "v4p_swa_plan" {
+            召 v4p_swa_plan frame = "reply"
+            破
+        }
+        艮 op == "v4p_cp_descriptors" {
+            召 v4p_cp_descriptors frame = "reply"
+            破
+        }
+        艮 op == "v4p_ngram_size" {
+            召 v4p_ngram_size frame = "reply"
+            破
+        }
+        艮 op == "v4p_ngram_span" {
+            召 v4p_ngram_span frame = "reply"
+            破
+        }
+        艮 op == "v4p_prefix" {
+            召 v4p_prefix frame = "reply"
+            破
+        }
+        艮 op == "v4p_ranges" {
+            召 v4p_ranges frame = "reply"
+            破
+        }
+        艮 op == "v4p_pivots" {
+            召 v4p_pivots frame = "reply"
+            破
+        }
+        艮 op == "v4y_validate" {
+            召 v4y_validate frame = "reply"
+            破
+        }
+        艮 op == "v4y_layout" {
+            召 v4y_layout frame = "reply"
+            破
+        }
+        艮 op == "v4y_rows" {
+            召 v4y_rows frame = "reply"
+            破
+        }
+        艮 op == "v4y_kept" {
+            召 v4y_kept frame = "reply"
+            破
+        }
+        艮 op == "v4y_cp" {
+            召 v4y_cp frame = "reply"
+            破
+        }
+        召 "reply" 【山火贲卦】 反序列化 "[-1]"
+    }
+    召 "out" 【山火贲卦】 序列化 reply
+    召 【水风井卦】 倾诉 out "\n"
+}
+艮 卷终

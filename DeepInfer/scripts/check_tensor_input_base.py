@@ -88,19 +88,22 @@ def sources():
     return sorted(set(native_sources()) | set(caller_sources()))
 
 
-def build(original, native_source, work, candidate):
+def build(original, native_source, work, candidate, *, v4_source=None, extra_bindings=""):
     from model_runner_checks.native import extend_v4
     from worker_checks import native
 
     build_dir = work / "build"
     fragment = extend_v4(original, build_dir, native.CPP)
+    if v4_source is not None:
+        shutil.copyfile(v4_source, build_dir / BASE / "prepare_tensor_input_v4.cpp")
+    if candidate or v4_source is not None:
+        shutil.copyfile(native_source / TRANSPORT, build_dir / TRANSPORT)
     if candidate:
         current = native_source / SOURCE
         require(digest(current) != SOURCE_SHA, "candidate is the untouched tensor-input base")
         code = current.read_text()
         require(code.count(".pinned_memory(true)") == 1, "CPU allocator fixture anchor moved")
         (build_dir / SOURCE).write_text(code.replace(".pinned_memory(true)", ".pinned_memory(false)"))
-        shutil.copyfile(native_source / TRANSPORT, build_dir / TRANSPORT)
     binding = (original / ENGINE / "pybind_sequence.cpp").read_text()
     sequence_data = native.between(binding, 'py::class_<SequenceData>(engine, "SequenceData")', "    auto sequence =")
     sequence_data = sequence_data.replace('"SequenceData")', '"SequenceData", py::module_local())', 1)
@@ -114,7 +117,7 @@ def build(original, native_source, work, candidate):
     """
     fragment = fragment.replace('    py::class_<Sequence,SequencePtr>', sequence_data + '    py::class_<Sequence,SequencePtr>')
     fragment = fragment.replace("        META_PROPERTIES", metadata + ctor + "        META_PROPERTIES")
-    fragment = fragment.replace('    engine.def("make_sequence",', CPP_BINDINGS + '    engine.def("make_sequence",')
+    fragment = fragment.replace('    engine.def("make_sequence",', CPP_BINDINGS + extra_bindings + '    engine.def("make_sequence",')
     return native.load_binary(native.build(original, build_dir, fragment=fragment))
 
 
