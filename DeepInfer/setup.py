@@ -305,6 +305,7 @@ setuptools.setup(
             "flops_estimator.dao", "_flops_estimator_driver.dao",
             "prepare_sample.dao", "_prepare_sample_driver.dao",
             "zos.dao", "_zos_driver.dao",
+            "outputs.dao", "_outputs_driver.dao",
             "sequence.dao", "_sequence_driver.dao", "mtp_varlen.dao", "_mtp_driver.dao",
         ],
         "deepinfer": [

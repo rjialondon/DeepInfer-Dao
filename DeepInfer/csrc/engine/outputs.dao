@@ -1,0 +1,131 @@
+震 篇首 展
+
+# torch::Tensor 的 float32 位样由宿主原样交入。std::max(v, -9999)
+# 保留 NaN（比较为假）和负零，只有低于下界的有序负值才替换。
+益 "clamp_logprobs" "frame" {
+    召 "size" 【巽为风卦】 项数 frame
+    小畜 "果" 0
+    乾 "index" 1
+    复 {
+        艮 index >= size { 破 }
+        召 "bits" 【巽为风卦】 项 frame index
+        艮 bits > 3323739136 {
+            艮 bits <= 4286578688 { 乾 "bits" 3323739136 }
+        }
+        小畜 "果" bits
+        震 "index" + 1
+    }
+}
+
+益 "missing_probabilities" {
+    # float32 的 1.0 与 -1.0 分别是无效的草稿概率与累计概率。
+    小畜 "果" 0 1065353216 3212836864
+}
+
+益 "visible_top_count" "requested" "present" {
+    乾 "果" 0
+    艮 present == 1 {
+        艮 requested > 0 { 乾 "果" requested }
+    }
+}
+
+# 一条请求的最后已发 token 才可携带该次 stop 原因、草稿统计
+# 和置信度。宿主按顺序兑现本表，先兑现已发前缀，再处理断言码。
+益 "next_pool_slot" "available_slots" {
+    乾 "果" -1
+    艮 available_slots > 0 {
+        乾 "果" available_slots
+        震 "果" - 1
+    }
+}
+
+益 "build_request_outputs" "frame" {
+    召 "pushed_tokens" 【巽为风卦】 项 frame 1
+    召 "output_len" 【巽为风卦】 项 frame 2
+    召 "top_logprobs" 【巽为风卦】 项 frame 3
+    召 "target_top_present" 【巽为风卦】 项 frame 4
+    召 "draft_top_present" 【巽为风卦】 项 frame 5
+    召 "draft_sum_present" 【巽为风卦】 项 frame 6
+    召 "draft_last_present" 【巽为风卦】 项 frame 7
+    召 "target_sum_present" 【巽为风卦】 项 frame 8
+    召 "has_accepted_tokens" 【巽为风卦】 项 frame 9
+    召 "ftp_i" 【巽为风卦】 项 frame 10
+    召 "ftp_next" 【巽为风卦】 项 frame 11
+    召 "available_slots" 【巽为风卦】 项 frame 12
+
+    乾 "num_draft_i" 0
+    乾 "num_accepted" 0
+    艮 has_accepted_tokens == 1 {
+        乾 "num_draft_i" ftp_next
+        震 "num_draft_i" - ftp_i
+        震 "num_draft_i" - 1
+        乾 "token_index" 13
+        复 {
+            艮 num_accepted >= num_draft_i { 破 }
+            召 "token_id" 【巽为风卦】 项 frame token_index
+            艮 token_id == -1 { 破 }
+            震 "num_accepted" + 1
+            震 "token_index" + 1
+        }
+    }
+
+    乾 "draft_tok" 1
+    乾 "accept_tok" 1
+    艮 num_draft_i > 0 {
+        震 "draft_tok" + num_draft_i
+        震 "accept_tok" + num_accepted
+    }
+    乾 "draft_emissions" num_accepted
+    艮 draft_emissions > pushed_tokens { 乾 "draft_emissions" pushed_tokens }
+    艮 draft_emissions < 0 { 乾 "draft_emissions" 0 }
+    乾 "append_target" 0
+    乾 "target_checks_error" 0
+    艮 draft_emissions < pushed_tokens {
+        乾 "next_token" draft_emissions
+        震 "next_token" + 1
+        艮 next_token == pushed_tokens {
+            乾 "append_target" 1
+        } 不然 {
+            乾 "target_checks_error" 1
+        }
+    }
+
+    小畜 "果" 0 draft_tok accept_tok target_checks_error
+    召 visible_top_count top_logprobs draft_top_present = "draft_top_count"
+    乾 "appended_tokens" 0
+    乾 "flat_idx" ftp_i
+    乾 "num_output_tokens" output_len
+    震 "num_output_tokens" - pushed_tokens
+    复 {
+        艮 appended_tokens >= draft_emissions { 破 }
+        震 "appended_tokens" + 1
+        震 "num_output_tokens" + 1
+        乾 "final" 0
+        艮 appended_tokens == pushed_tokens { 乾 "final" 1 }
+        召 next_pool_slot available_slots = "slot"
+        小畜 "果" flat_idx num_output_tokens final draft_top_count draft_sum_present draft_last_present 0 slot
+        乾 "available_slots" slot
+        震 "flat_idx" + 1
+    }
+    艮 append_target == 1 {
+        召 visible_top_count top_logprobs target_top_present = "target_top_count"
+        召 next_pool_slot available_slots = "slot"
+        小畜 "果" -1 output_len 1 target_top_count target_sum_present 0 1 slot
+    }
+}
+
+益 "ignored_request_output" "frame" {
+    召 "num_output_tokens" 【巽为风卦】 项 frame 1
+    震 "num_output_tokens" + 1
+    召 "available_slots" 【巽为风卦】 项 frame 2
+    召 next_pool_slot available_slots = "slot"
+    小畜 "果" 0 num_output_tokens slot
+}
+
+益 "pool_allocate" "frame" {
+    召 "available_slots" 【巽为风卦】 项 frame 1
+    召 next_pool_slot available_slots = "slot"
+    小畜 "果" 0 slot
+}
+
+艮 篇终

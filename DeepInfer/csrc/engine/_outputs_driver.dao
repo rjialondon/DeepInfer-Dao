@@ -1,0 +1,43 @@
+震 卷首 展
+
+家人 "outputs" "outputs.dao"
+离 "build_request_outputs" outputs "build_request_outputs"
+离 "clamp_logprobs" outputs "clamp_logprobs"
+离 "ignored_request_output" outputs "ignored_request_output"
+离 "missing_probabilities" outputs "missing_probabilities"
+离 "pool_allocate" outputs "pool_allocate"
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "frame" 【山火贲卦】 反序列化 line
+    召 "op" 【巽为风卦】 项 frame 0
+    艮 op == "quit" { 破 }
+    复 1 {
+        艮 op == "row" {
+            召 build_request_outputs frame = "reply"
+            破
+        }
+        艮 op == "clamp" {
+            召 clamp_logprobs frame = "reply"
+            破
+        }
+        艮 op == "ignored" {
+            召 ignored_request_output frame = "reply"
+            破
+        }
+        艮 op == "policy" {
+            召 missing_probabilities = "reply"
+            破
+        }
+        艮 op == "pool_allocate" {
+            召 pool_allocate frame = "reply"
+            破
+        }
+        召 "reply" 【山火贲卦】 反序列化 "[-1]"
+    }
+    召 "out" 【山火贲卦】 序列化 reply
+    召 【水风井卦】 倾诉 out "\n"
+}
+
+艮 卷终
