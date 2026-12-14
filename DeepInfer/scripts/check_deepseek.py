@@ -29,7 +29,7 @@ from worker_checks import loader as worker_loader
 
 PREDECESSOR = "223b25914f67dc536ccfa48fe98a7d9c20d208cc"
 BASELINE_MANIFEST = "64553715daa465eb544a60dac1fefaa870d1ff1f55f2c7acb210267068a7b396"
-RETAINED_MANIFEST = "003473f88124f1b43ce5f5c0242fe828e22ec99350486f9560d6d2f701c8cf9e"
+RETAINED_MANIFEST = "e0b4759634c7f845418a40c998ab72288284271e02b56b201c1ca3b6a10e5a16"
 MODEL = loader.REL / "deepseek.py"
 V4 = loader.REL / "v4_modules"
 LOWER = {"attn": V4 / "attn.py", "index": V4 / "index_attn.py", "mlp": V4 / "mlp.py"}
@@ -73,7 +73,7 @@ def check_inputs(project, original, native_source):
     runtime = {name: sha(project / name) for name in products()}
     retained = {k: v for k, v in runtime.items() if Path(k).parent != loader.REL}
     if digest(retained) != RETAINED_MANIFEST:
-        raise ValueError(f"A previously delivered runtime differs from {PREDECESSOR}")
+        raise ValueError(f"A previously delivered runtime differs from {PREDECESSOR} with transport f88ffc8")
     return sources, runtime
 
 

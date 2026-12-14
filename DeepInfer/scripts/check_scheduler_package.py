@@ -410,7 +410,8 @@ int main() {
         result["installed_attention"] = evidence
     if index_original:
         for name in ATTENTION_FILES:
-            assert (index_previous / ATTENTION_DIR / name).read_bytes() == (attention_dir / name).read_bytes()
+            expected_root = root if name == "_attn_runtime.py" else index_previous
+            assert (expected_root / ATTENTION_DIR / name).read_bytes() == (attention_dir / name).read_bytes()
         report = tmp / "installed-index-attention.json"
         run(*python, root / "scripts/check_index_attention.py", "--project", relocated, "--original", index_original,
             "--previous", index_previous, "--report", report, cwd=tmp, env=env)
@@ -432,7 +433,8 @@ int main() {
         result["installed_index_attention"] = evidence
     if mlp_original:
         for name in (*ATTENTION_FILES, *INDEX_FILES):
-            assert (mlp_previous / ATTENTION_DIR / name).read_bytes() == (attention_dir / name).read_bytes()
+            expected_root = root if name == "_attn_runtime.py" else mlp_previous
+            assert (expected_root / ATTENTION_DIR / name).read_bytes() == (attention_dir / name).read_bytes()
         report = tmp / "installed-mlp.json"
         run(*python, root / "scripts/check_mlp.py", "--project", relocated, "--original", mlp_original,
             "--previous", mlp_previous, "--report", report, cwd=tmp, env=env)

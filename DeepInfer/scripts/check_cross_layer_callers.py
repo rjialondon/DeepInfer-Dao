@@ -36,6 +36,7 @@ SOURCE_SHA = {
 }
 
 
+# YOCO and its original dependencies, with the shared host from f88ffc8.
 PREVIOUS_YOCO_SHA = {
     "deepinfer/model_executor/models/v4_modules/yoco.py": "0c839d26641d48e1d74dac651cfc4f86186a1c8325757819821505d6939ce69b",
     "deepinfer/model_executor/models/v4_modules/yoco.dao": "a162d3a6a1385037185d87b5d2a6480d71a030e3fa46a625f23256a13040abdc",
@@ -46,7 +47,7 @@ PREVIOUS_YOCO_SHA = {
     "deepinfer/worker/_model_runner_runtime.py": "5c2cf13af0851d4bcee2693db46464176e180d582ee9b284fe8e4c99577bb457",
     "deepinfer/worker/_worker_runtime.py": "10abea02cc2a9193ecc73609af37f086b97ab015ffbd48baed3f470564a6b377",
     "deepinfer/model_executor/models/mtp/_dflash_runtime.py": "f106ef543698804709a0e56267d8a82a09bffd55e82327d8018ed486e19804da",
-    "deepinfer/model_executor/models/v4_modules/_attn_runtime.py": "5fcafcf1f4fd2ad1e8cee22271a2409bf3b47128835520ba269a1f090282c677",
+    "deepinfer/model_executor/models/v4_modules/_attn_runtime.py": "01e5dc748535071481754c2c9c34941e9124278a07f3c5b0a81947dbfc3c808c",
 }
 
 
@@ -172,8 +173,8 @@ def callers(root, topology, published_yoco, torch, support_root):
                            gather=lambda x, rows: x.index_select(0, rows))
             fixture_module("deepinfer.model_executor.parallel_utils.userbuffer", userbuffer=SimpleNamespace(cp=None))
             if published_yoco:
-                # A sparse previous checkout contains the frozen YOCO facade only. Reuse its
-                # byte-identical published host and driver, including in a relocated installation.
+                # A sparse previous checkout contains the frozen YOCO facade only. Reuse the
+                # published driver and pinned shared transport, including in a relocated installation.
                 for rel, expected in PREVIOUS_YOCO_SHA.items():
                     assert sha(published_yoco / rel) == expected, rel
                 load(PKG + "._yoco_runtime", published_yoco / V4 / "_yoco_runtime.py")

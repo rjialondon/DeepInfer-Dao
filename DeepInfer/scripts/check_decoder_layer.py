@@ -27,7 +27,7 @@ from model_runner_checks import native
 
 PREDECESSOR = "e8a2f8239fcaece9626b9f6d95526460dec454ab"
 BASELINE_MANIFEST = "4268ad0f3d3f178fad49f4298f60a3a0c795f2680df877677f49429ce7936439"
-RETAINED_MANIFEST = "aaf491737a4a3f527f772a10c7fde10f6f4bf0c27accad3038233b9b2d0bd0bb"
+RETAINED_MANIFEST = "26b1063bc243b760b68edc25e3ac35adfafbd70e0ed52e9307cfd63c461aadd2"
 DECODER = loader.REL / "decoder_layer.py"
 MODULES = {**previous.MODULES, "decoder": DECODER}
 SOURCE_LAMBDA = "DeepseekDecoderLayer.forward.<lambda>"
@@ -65,7 +65,7 @@ def check_inputs(project, original, native_source):
             raise ValueError(f"Installed dependency differs from the baseline: {name}")
     retained = {name: sha(project / name) for name in previous.products()}
     if digest(retained) != RETAINED_MANIFEST:
-        raise ValueError(f"Retained model, layer, runner or sampling component differs from {PREDECESSOR}")
+        raise ValueError(f"Retained model, layer, runner or sampling component differs from {PREDECESSOR} with transport f88ffc8")
     runtime = {**retained, **{str(loader.REL / name): sha(project / loader.REL / name) for name in loader.PRODUCT}}
     return sources, dict(sorted(runtime.items()))
 

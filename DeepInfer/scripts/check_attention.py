@@ -33,6 +33,21 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+# The index and expert comparisons use the original host on their predecessor
+# side and the deadline-aware host (f88ffc8) on the delivered side.
+ORIGINAL_HOST_SHA = "5fcafcf1f4fd2ad1e8cee22271a2409bf3b47128835520ba269a1f090282c677"
+SHARED_HOST_SHA = "01e5dc748535071481754c2c9c34941e9124278a07f3c5b0a81947dbfc3c808c"
+
+
+def check_retained_product(previous, name, actual):
+    prior = sha(previous / name)
+    if name == "_attn_runtime.py":
+        if (prior, actual) != (ORIGINAL_HOST_SHA, SHARED_HOST_SHA):
+            raise ValueError("Unexpected previous or delivered attention host")
+    elif prior != actual:
+        raise ValueError(f"Previous public delivery changed: {name}")
+
+
 def digest(observations):
     encoded = json.dumps(observations, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":"))
     return hashlib.sha256(encoded.encode()).hexdigest()

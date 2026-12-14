@@ -13,7 +13,7 @@ from unittest.mock import patch
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_attention import digest, launcher, sha, signatures
+from check_attention import SHARED_HOST_SHA, digest, launcher, sha, signatures
 from target_sampling_checks import buffers, loader, native, numerics, prefill, rounds
 
 GROUPS = {"buffers": buffers, "numerics": numerics, "prefill": prefill, "rounds": rounds}
@@ -25,7 +25,6 @@ CALLBACKS = {"TargetSampling._prefill._prefill_post_func", "TargetSampling._deco
 
 # Hash the path -> SHA-256 map to identify the 34 reference files from e52cbdd.
 ORIGINAL_MANIFEST = "d11ae382767521d535cd36de109be2f5fb04346420088f1eb467dddb7800b2ad"
-SHARED_HOST_SHA = "5fcafcf1f4fd2ad1e8cee22271a2409bf3b47128835520ba269a1f090282c677"
 
 
 def check_inputs(original, project, cpp_root):

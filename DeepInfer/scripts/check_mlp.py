@@ -13,7 +13,7 @@ from unittest.mock import patch
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_attention import PRODUCTS as ATTENTION_PRODUCTS, digest, launcher, sha, signatures
+from check_attention import PRODUCTS as ATTENTION_PRODUCTS, check_retained_product, digest, launcher, sha, signatures
 from check_index_attention import INDEX_PRODUCTS, ORIGINAL_ATTENTION, ORIGINAL_INDEX
 from attention_checks import loader as attention_loader
 from index_attention_checks import fp4, loader as index_loader, numerics as index_numerics
@@ -55,8 +55,7 @@ def check_inputs(original, previous, project):
     retained = (*ATTENTION_PRODUCTS, *INDEX_PRODUCTS)
     runtime = {name: sha(project / REL / name) for name in (*retained, *loader.PRODUCT)}
     for name in retained:
-        if sha(previous / REL / name) != runtime[name]:
-            raise ValueError(f"Previous public delivery changed: {name}")
+        check_retained_product(previous / REL, name, runtime[name])
     return source, runtime
 
 
