@@ -6,15 +6,22 @@ import json
 import operator
 import os
 from pathlib import Path
+import select
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import weakref
 
 
 _DRIVER = Path(__file__).resolve().with_name("_attn_driver.dao")
+# Adapters load their own copy of this module and replace _DRIVER before borrowing.
+_TIMEOUT_SETTINGS = {
+    "_attn_driver.dao": "DEEPINFER_DAO_ATTN_TIMEOUT_MS",
+    "_hc_driver.dao": "DEEPINFER_DAO_HC_TIMEOUT_MS",
+}
 _BINARY = {"Add": operator.add, "IAdd": operator.iadd, "Mult": operator.mul,
            "Sub": operator.sub, "FloorDiv": operator.floordiv, "Pow": operator.pow,
            "Mod": operator.mod}
@@ -192,7 +199,18 @@ class _Session:
         self.diagnostics = None
         self.proc = None
         self.buffer = bytearray()
+        self._timeout_ns = None
         try:
+            setting = _TIMEOUT_SETTINGS.get(_DRIVER.name)
+            if setting:
+                value = os.environ.get(setting, "120000")
+                try:
+                    milliseconds = int(value)
+                except ValueError as error:
+                    raise ValueError(f"{setting} must be an integer") from error
+                if not 1 <= milliseconds <= 2**31 - 1:
+                    raise ValueError(f"{setting} must be in [1, 2147483647]")
+                self._timeout_ns = milliseconds * 1_000_000
             path = shutil.which(executable)
             if path is None:
                 raise FileNotFoundError(f"cannot execute DEEPINFER_DAO_FURNACE: {executable}")
@@ -202,20 +220,53 @@ class _Session:
                 [str(Path(path).resolve()), str(_DRIVER)], cwd=self.directory, bufsize=0,
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.diagnostics,
             )
+            if self._timeout_ns is not None:
+                os.set_blocking(self.proc.stdin.fileno(), False)
+                os.set_blocking(self.proc.stdout.fileno(), False)
         except BaseException:
             self.close()
             raise
 
+    def _io_deadline(self):
+        if self._timeout_ns is not None:
+            return time.monotonic_ns() + self._timeout_ns
+        return None
+
+    def _wait_io(self, fd, event, deadline):
+        remaining = deadline - time.monotonic_ns()
+        if remaining > 0:
+            poller = select.poll()
+            poller.register(fd, event)
+            if poller.poll((remaining + 999_999) // 1_000_000):
+                return
+        operation = "read" if event == select.POLLIN else "write"
+        raise self._timeout_error(operation)
+
+    def _timeout_error(self, operation):
+        return TimeoutError(f"{_DRIVER.name} transport timed out during {operation} after {self._timeout_ns // 1_000_000} ms")
+
     def send(self, message):
         raw = json.dumps(message, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("ascii")
         pending = memoryview(raw + b"\n")
+        fd = self.proc.stdin.fileno()
+        deadline = self._io_deadline()
         while pending:
-            count = os.write(self.proc.stdin.fileno(), pending)
+            if deadline is not None and time.monotonic_ns() >= deadline:
+                raise self._timeout_error("write")
+            try:
+                count = os.write(fd, pending)
+            except BlockingIOError:
+                if deadline is None:
+                    raise
+                self._wait_io(fd, select.POLLOUT, deadline)
+                continue
             pending = pending[count:]
 
     def receive(self):
         # Unbuffered OS pipes keep post-fork cleanup independent of IO locks held by another thread.
         start = 0
+        fd = self.proc.stdout.fileno()
+        deadline = self._io_deadline()
         while True:
             end = self.buffer.find(b"\n", start)
             if end != -1:
@@ -223,7 +274,15 @@ class _Session:
                 del self.buffer[:end+1]
                 return json.loads(line)
             start = len(self.buffer)
-            chunk = os.read(self.proc.stdout.fileno(), 65536)
+            if deadline is not None and time.monotonic_ns() >= deadline:
+                raise self._timeout_error("read")
+            try:
+                chunk = os.read(fd, 65536)
+            except BlockingIOError:
+                if deadline is None:
+                    raise
+                self._wait_io(fd, select.POLLIN, deadline)
+                continue
             if not chunk:
                 self.diagnostics.seek(0)
                 raise RuntimeError("attention Dao exited: " + self.diagnostics.read().decode("utf-8", "replace"))

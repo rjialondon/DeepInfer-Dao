@@ -2,6 +2,12 @@
 
 The original Python entry points in `deepinfer.model_executor.models.v4_modules.attn` now send attention control flow to `attn.dao`. This includes main-model prefill and decode, as well as DFlash main-cache updates and draft attention. PyTorch holds the tensors, weights and cache storage. Device kernels and collectives still use the configured backend. Set `DEEPINFER_DAO_FURNACE` to the absolute path of the published Xianglu executable before starting the workers. The Python package installs the Dao driver and module next to their host. [Runtime download and checksums](scheduler-dao.md#get-the-runtime)
 
+## Pipe deadlines for attention and manifold-constrained hyper-connections (mHC)
+
+Set `DEEPINFER_DAO_ATTN_TIMEOUT_MS` or `DEEPINFER_DAO_HC_TIMEOUT_MS` before opening a session. Each defaults to 120000 milliseconds and accepts integers from 1 to 2147483647. A frame write and a frame read each get a fresh deadline. The first read includes driver startup. Partial frames share the same deadline. Time spent inside a Python callback is separate.
+
+On timeout the caller receives `TimeoutError` and the host discards that session. The next call opens a new session. Completed callbacks may have changed caller-owned state, so the host never replays them automatically.
+
 ## Reproduce the CPU comparison
 
 From the repository root, use a Python environment with CPU PyTorch, NumPy and Gloo. The comparison runs the preceding public release and the delivered implementation with the same inputs. The original decoder and attention backend use the FlashMLA PyTorch reference for the two sparse attention kernels. The report includes per-case comparisons, invoked methods, furnace and driver fingerprints, cache contents and two-rank Gloo observations.
