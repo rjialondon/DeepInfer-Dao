@@ -51,6 +51,13 @@ public:
             check(errno, "Sequence Dao: close-on-exec");
         }
     }
+    // Set the parent endpoint itself nonblocking. A large write must not
+    // sleep inside send() when the peer stops draining its socket.
+    void nonblocking() const {
+        int flags = ::fcntl(value, F_GETFL);
+        if (flags < 0 || ::fcntl(value, F_SETFL, flags | O_NONBLOCK) < 0)
+            check(errno, "Dao furnace: nonblocking socket");
+    }
     int value;
 };
 
@@ -117,6 +124,70 @@ std::string request(std::string_view operation, const Arguments &args) {
     return frame;
 }
 
+inline int frame_timeout_ms(const char *variable) {
+    const char *setting = std::getenv(variable);
+    if (!setting || !*setting) return 120000;
+    std::string_view text(setting);
+    int value;
+    auto parsed = std::from_chars(text.begin(), text.end(), value);
+    if (parsed.ec != std::errc{} || parsed.ptr != text.end() || value < 1)
+        throw std::invalid_argument(std::string(variable) + ": expected a positive timeout in milliseconds");
+    return value;
+}
+
+// One budget covers the entire outgoing frame and its reply. Partial progress
+// and interrupted system calls never reset it. Host callbacks run between frames.
+inline std::vector<int64_t> exchange_frame(int fd, const std::string &frame, int timeout_ms, const char *role) {
+    using namespace std::chrono;
+    const auto deadline = steady_clock::now() + milliseconds(timeout_ms);
+    auto wait_ready = [&](short events, const char *phase) {
+        pollfd socket{fd, events, 0};
+        for (;;) {
+            auto ms = ceil<milliseconds>(deadline - steady_clock::now()).count();
+            int ready = ms > 0 ? ::poll(&socket, 1, static_cast<int>(ms)) : 0;
+            if (ready > 0 && steady_clock::now() < deadline) return;
+            if (ready < 0 && errno == EINTR) continue;
+            int error = ready < 0 ? errno : ETIMEDOUT;
+            throw std::system_error(error, std::generic_category(), std::string(role) + phase);
+        }
+    };
+#ifdef MSG_NOSIGNAL
+    constexpr int flags = MSG_NOSIGNAL;
+#else
+    constexpr int flags = 0;
+#endif
+    size_t sent = 0;
+    while (sent < frame.size()) {
+        wait_ready(POLLOUT, ": send");
+        auto n = ::send(fd, frame.data() + sent, frame.size() - sent, flags);
+        if (n < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
+        if (n <= 0) {
+            int error = n < 0 ? errno : EPIPE;
+            throw std::system_error(error, std::generic_category(), std::string(role) + ": send");
+        }
+        sent += static_cast<size_t>(n);
+    }
+    std::string reply;
+    char buffer[8192];
+    for (;;) {
+        wait_ready(POLLIN, ": receive");
+        auto n = ::recv(fd, buffer, sizeof(buffer), 0);
+        if (n < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
+        if (n < 0) {
+            int error = errno;
+            throw std::system_error(error, std::generic_category(), std::string(role) + ": receive");
+        }
+        if (!n) throw std::runtime_error(std::string(role) + ": furnace closed before replying");
+        const char *end = buffer + n;
+        const char *newline = std::find(static_cast<const char *>(buffer), end, '\n');
+        reply.append(buffer, static_cast<size_t>(newline - buffer));
+        if (newline != end) {
+            if (newline + 1 != end) throw std::runtime_error(std::string(role) + ": extra reply after frame");
+            return integers(reply);
+        }
+    }
+}
+
 // A Session owns one subprocess and stream. Sequence calls reuse a thread-local
 // session; block allocators bind one session to the lifetime of each native pool.
 class Session {
@@ -133,58 +204,19 @@ public:
     std::vector<int64_t> exchange(const std::string &frame) {
         if (owner_ != ::getpid()) close();
         try {
+            const int timeout = timeout_ms_ ? timeout_ms_ : frame_timeout_ms("DEEPINFER_DAO_SEQUENCE_TIMEOUT_MS");
             if (fd_ < 0) start();
-            using namespace std::chrono;
-            const auto deadline = steady_clock::now() + milliseconds(timeout_ms_);
-            auto wait_ready = [&](short events) {
-                if (!timeout_ms_) return;
-                pollfd socket{fd_, events, 0};
-                for (;;) {
-                    auto remaining = ceil<milliseconds>(deadline - steady_clock::now()).count();
-                    if (remaining <= 0) check(ETIMEDOUT, "Dao furnace: exchange");
-                    int ready = ::poll(&socket, 1, static_cast<int>(remaining));
-                    if (ready > 0) return;
-                    if (ready < 0 && errno == EINTR) continue;
-                    check(ready < 0 ? errno : ETIMEDOUT, "Dao furnace: exchange");
-                }
-            };
-            const int nonblocking = timeout_ms_ ? MSG_DONTWAIT : 0;
-            size_t sent = 0;
-            while (sent < frame.size()) {
-#ifdef MSG_NOSIGNAL
-                constexpr int flags = MSG_NOSIGNAL;
-#else
-                constexpr int flags = 0;
-#endif
-                wait_ready(POLLOUT);
-                auto n = ::send(fd_, frame.data() + sent, frame.size() - sent, flags | nonblocking);
-                if (n < 0 && (errno == EINTR || (timeout_ms_ && (errno == EAGAIN || errno == EWOULDBLOCK)))) continue;
-                if (n <= 0) check(n < 0 ? errno : EPIPE, "Sequence Dao: send");
-                sent += static_cast<size_t>(n);
-            }
-            std::string reply;
-            char buffer[8192];
-            for (;;) {
-                wait_ready(POLLIN);
-                auto n = ::recv(fd_, buffer, sizeof(buffer), nonblocking);
-                if (n < 0 && (errno == EINTR || (timeout_ms_ && (errno == EAGAIN || errno == EWOULDBLOCK)))) continue;
-                if (n < 0) check(errno, "Sequence Dao: receive");
-                if (!n) throw std::runtime_error("Sequence Dao: furnace closed before replying");
-                const char *end = buffer + n;
-                const char *newline = std::find(static_cast<const char *>(buffer), end, '\n');
-                reply.append(buffer, static_cast<size_t>(newline - buffer));
-                if (newline != end) {
-                    if (newline + 1 != end) throw std::runtime_error("Sequence Dao: extra reply after frame");
-                    return integers(reply);
-                }
-            }
+            return exchange_frame(fd_, frame, timeout, "Sequence Dao");
+        } catch (const std::system_error &error) {
+            close(error.code().value() == ETIMEDOUT);
+            throw;
         } catch (...) {
             close();
             throw;
         }
     }
 
-    void close() noexcept {
+    void close(bool timed_out = false) noexcept {
         const bool mine = owner_ == ::getpid();
         if (fd_ >= 0) {
             // fork duplicates the descriptor. Only the owning process may shut
@@ -198,7 +230,7 @@ public:
                 auto result = ::waitpid(child_, nullptr, WNOHANG);
                 if (result == child_ || (result < 0 && errno != EINTR)) break;
                 if (result < 0) continue;
-                if (++attempt == 25) {
+                if (timed_out || ++attempt == 25) {
                     ::kill(child_, SIGKILL);
                     while (::waitpid(child_, nullptr, 0) < 0 && errno == EINTR) {}
                     break;
@@ -235,6 +267,7 @@ private:
         if (::socketpair(AF_UNIX, type, 0, sockets) < 0) check(errno, "Sequence Dao: socketpair");
         Descriptor parent(sockets[0]), peer(sockets[1]);
         parent.isolate();
+        parent.nonblocking();
         peer.isolate();
 #ifdef SO_NOSIGPIPE
         int one = 1;

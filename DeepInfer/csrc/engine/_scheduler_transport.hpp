@@ -19,34 +19,9 @@ public:
     std::vector<int64_t> exchange(const std::string &frame) {
         if (owner_ != ::getpid()) close();
         try {
+            const int timeout = frame_timeout_ms("DEEPINFER_DAO_SCHEDULER_TIMEOUT_MS");
             if (fd_ < 0) start();
-            size_t sent = 0;
-            while (sent < frame.size()) {
-#ifdef MSG_NOSIGNAL
-                constexpr int flags = MSG_NOSIGNAL;
-#else
-                constexpr int flags = 0;
-#endif
-                auto n = ::send(fd_, frame.data() + sent, frame.size() - sent, flags);
-                if (n < 0 && errno == EINTR) continue;
-                if (n <= 0) check(n < 0 ? errno : EPIPE, "Scheduler Dao: send");
-                sent += static_cast<size_t>(n);
-            }
-            std::string reply;
-            char buffer[8192];
-            for (;;) {
-                auto n = ::recv(fd_, buffer, sizeof(buffer), 0);
-                if (n < 0 && errno == EINTR) continue;
-                if (n < 0) check(errno, "Scheduler Dao: receive");
-                if (!n) throw std::runtime_error("Scheduler Dao: furnace closed before replying");
-                const char *end = buffer + n;
-                const char *newline = std::find(static_cast<const char *>(buffer), end, '\n');
-                reply.append(buffer, static_cast<size_t>(newline - buffer));
-                if (newline != end) {
-                    if (newline + 1 != end) throw std::runtime_error("Scheduler Dao: extra reply after frame");
-                    return integers(reply);
-                }
-            }
+            return exchange_frame(fd_, frame, timeout, "Scheduler Dao");
         } catch (...) {
             abort();
             throw;
@@ -115,6 +90,7 @@ private:
         if (::socketpair(AF_UNIX, type, 0, sockets) < 0) check(errno, "Scheduler Dao: socketpair");
         Descriptor parent(sockets[0]), peer(sockets[1]);
         parent.isolate();
+        parent.nonblocking();
         peer.isolate();
 #ifdef SO_NOSIGPIPE
         int one = 1;

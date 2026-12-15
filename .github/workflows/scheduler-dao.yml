@@ -7,6 +7,7 @@ on:
       - 'DeepInfer/csrc/**'
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/scripts/check_scheduler*.py'
+      - 'DeepInfer/scripts/check_scheduler_deadlines.cpp'
       - 'DeepInfer/scripts/check_sampling_params_callers.py'
       - 'DeepInfer/scripts/check_flops*.py'
       - 'DeepInfer/scripts/check_prepare_sample*.py'
@@ -28,6 +29,7 @@ on:
       - 'DeepInfer/csrc/**'
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/scripts/check_scheduler*.py'
+      - 'DeepInfer/scripts/check_scheduler_deadlines.cpp'
       - 'DeepInfer/scripts/check_sampling_params_callers.py'
       - 'DeepInfer/scripts/check_flops*.py'
       - 'DeepInfer/scripts/check_prepare_sample*.py'
@@ -108,11 +110,31 @@ jobs:
           cmp "$RUNNER_TEMP/source/DeepInfer/csrc/engine/block_manager.hpp" "$RUNNER_TEMP/previous/DeepInfer/csrc/engine/block_manager.hpp"
           (
             cd "$RUNNER_TEMP/previous/DeepInfer/csrc/engine"
-            sha256sum scheduler.hpp scheduler.dao _scheduler_native.dao _scheduler_driver.dao _scheduler_transport.hpp \
+            sha256sum scheduler.hpp scheduler.dao _scheduler_native.dao _scheduler_driver.dao \
                       sequence.hpp sequence.dao _sequence_driver.dao pybind_scheduler.cpp pybind_sequence.cpp \
-                      mtp_varlen.hpp mtp_varlen.dao _mtp_driver.dao _mtp_host.py block_allocator.hpp block_allocator.cpp block_allocator.dao _block_allocator_driver.dao _sequence_transport.hpp
+                      mtp_varlen.hpp mtp_varlen.dao _mtp_driver.dao _mtp_host.py block_allocator.hpp block_allocator.cpp block_allocator.dao _block_allocator_driver.dao
           ) > "$RUNNER_TEMP/previous-scheduler-sequence.sha256"
           (cd DeepInfer/csrc/engine && sha256sum --check "$RUNNER_TEMP/previous-scheduler-sequence.sha256")
+
+          # Only the two transport headers differ in this group. Pin both revisions.
+          (cd "$RUNNER_TEMP/previous/DeepInfer/csrc/engine" && sha256sum --check <<'SHA'
+          54c8b9aae13f9f2e1d334baf043616fb5d7d0380c983787c894bfd55a33ee6b0  _scheduler_transport.hpp
+          3fe5bac6c9d6e5dbc43a862edaae7d5392b2b43756dc39b5bfc56563252e89bc  _sequence_transport.hpp
+          SHA
+          )
+          (cd "DeepInfer/csrc/engine" && sha256sum --check <<'SHA'
+          d84e01a5871d5cabcf37339f7a472c3ded0481784799c4df2d65c113cc755a69  _scheduler_transport.hpp
+          c6569090945744d6d51fc2a21d7bd2387628be6f07c8ed7cc5cbf9049f61ca67  _sequence_transport.hpp
+          SHA
+          )
+
+      - name: Check native furnace deadlines and recovery
+        run: |
+          "$CXX" -std=c++20 -O2 -pthread -I "$PWD/DeepInfer/csrc/engine" \
+            DeepInfer/scripts/check_scheduler_deadlines.cpp -o "$RUNNER_TEMP/deadlines"
+          cd "$RUNNER_TEMP"
+          timeout -k 5s 180s ./deadlines > deadlines.log
+          cat deadlines.log
 
       - name: Compare request parameters through request admission and scheduling
         run: |
@@ -264,6 +286,7 @@ jobs:
         with:
           name: scheduler-cpu-reports
           path: |
+            ${{ runner.temp }}/deadlines.log
             ${{ runner.temp }}/wheel.json
             ${{ runner.temp }}/sampling-params.json
             ${{ runner.temp }}/flops_estimator.json
