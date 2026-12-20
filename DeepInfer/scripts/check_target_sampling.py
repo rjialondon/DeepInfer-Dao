@@ -14,6 +14,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_attention import SHARED_HOST_SHA, digest, launcher, sha, signatures
+from check_process_output import verify_delivery
 from target_sampling_checks import buffers, loader, native, numerics, prefill, rounds
 
 GROUPS = {"buffers": buffers, "numerics": numerics, "prefill": prefill, "rounds": rounds}
@@ -34,8 +35,9 @@ def check_inputs(original, project, cpp_root):
     source = {key: sha(original / key) for key in sorted(dependencies)}
     if digest(source) != ORIGINAL_MANIFEST:
         raise ValueError("The reference files do not match the e52cbdd baseline")
+    verify_delivery(cpp_root)
     for name, expected in source.items():
-        if name in {loader.UTILS, loader.SAMPLER, str(SAMPLING), str(ENGINE / "sequence.hpp"), *native.SEALED_INPUTS, rounds.DFLASH, rounds.POST}:
+        if name in {prefill.OUTPUT, loader.UTILS, loader.SAMPLER, str(SAMPLING), str(ENGINE / "sequence.hpp"), *native.SEALED_INPUTS, rounds.DFLASH, rounds.POST}:
             continue
         path = (cpp_root if name.startswith("csrc/") else project) / name
         if sha(path) != expected:

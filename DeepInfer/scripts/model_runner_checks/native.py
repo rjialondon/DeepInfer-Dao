@@ -2,6 +2,7 @@
 from pathlib import Path
 import shutil
 
+from check_process_output import verify_delivery
 from worker_checks import native as worker_native
 
 
@@ -36,7 +37,7 @@ def extend_v4(source, folder, fragment):
 
 FILES = sorted(set(V4_FILES) | set(worker_native.SAMPLER_FILES) | set(worker_native.EXTRA_FILES))
 # The mixed model/worker matrix has a fixed native sampling and scheduling stack.
-BASELINE_ABI = {"csrc/engine/scheduler.hpp", "csrc/engine/sequence.hpp",
+BASELINE_ABI = {"csrc/engine/process_output.hpp", "csrc/engine/scheduler.hpp", "csrc/engine/sequence.hpp",
                 "csrc/engine/flops_estimator.hpp", "csrc/engine/prepare_sample.cpp", "csrc/engine/zos.cpp",
                 PREFIX + "prepare_tensor_input_base.cpp", PREFIX + "prepare_tensor_input_v4.cpp"}
 DELIVERED_FILES = sorted(set(FILES) - BASELINE_ABI)
@@ -46,6 +47,8 @@ load_binary = worker_native.load_binary
 def build(original, workdir, native_source=None):
     original, workdir = Path(original).resolve(), Path(workdir).resolve()
     native_source = Path(native_source or original).resolve()
+    if native_source != original:
+        verify_delivery(native_source)
     headers = workdir / "reference"
     for name in FILES:
         reference = original / name

@@ -5,6 +5,18 @@ import struct
 from types import SimpleNamespace
 
 
+def verify_delivery(native_source):
+    # The isolated sampler and model matrices compile the original scheduling ABI.
+    # Pin the replacement separately. The scheduler suite actually executes both.
+    for name, expected in {
+        "process_output.hpp": "dac9bbbe04008db91aded1b8760efef55027a66377f4d33a0c9421c95275119a",
+        "process_output.dao": "9ccf6efd63789cf2dd8df77f77e2402a9e6deb03863b9d7f8849023ad77ffaeb",
+    }.items():
+        path = native_source / "csrc/engine" / name
+        if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+            raise ValueError(f"Unexpected prompt history implementation: {path}")
+
+
 def metadata(engine, length=4, k=4, prompt=True):
     data = engine.SequenceData(list(range(length)))
     params = SimpleNamespace(temperature=0., top_p=1., top_k=-1, seq_seed=0, top_logprobs=0,
