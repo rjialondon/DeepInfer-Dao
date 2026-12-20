@@ -1,0 +1,570 @@
+震 卷首 展
+益 "_kmp_failure" "seq" {
+    小畜 "failure"
+    召 "n" 【巽为风卦】 项数 seq
+    艮 n > 0 { 小畜 "failure" 0 }
+    乾 "i" 1
+    乾 "k" 0
+    复 {
+        艮 i >= n { 破 }
+        召 "token" 【巽为风卦】 项 seq i
+        复 {
+            艮 k == 0 { 破 }
+            召 "expected" 【巽为风卦】 项 seq k
+            艮 expected == token { 破 }
+            乾 "prev" k
+            震 "prev" - 1
+            召 "k" 【巽为风卦】 项 failure prev
+        }
+        召 "expected" 【巽为风卦】 项 seq k
+        艮 expected == token { 震 "k" + 1 }
+        小畜 "failure" k
+        震 "i" + 1
+    }
+    乾 "果" failure
+}
+# 调用线程持有真实对象。回调逐次提交，保留出错前的状态。
+益 "ask" "request" {
+    召 "text" 【山火贲卦】 序列化 request
+    召 【水风井卦】 倾诉 text "\n"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "answer" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 answer 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "a" {
+    小畜 "request" op a
+    召 ask request = "果"
+}
+
+益 "two" "op" "a" "b" {
+    小畜 "request" op a b
+    召 ask request = "果"
+}
+
+益 "emit" "response" {
+    召 "text" 【山火贲卦】 序列化 response
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "fail" "kind" "message" {
+    小畜 "out" "fail" kind message
+    召 emit out = "ok"
+    # 宿主关闭出错会话，下一次调用另起。
+    艮 止
+}
+
+益 "boolean" "value" {
+    乾 "果" "false"
+    艮 value == 1 { 乾 "果" "true" }
+}
+
+益 "validate_trigger_bound" {
+    召 act "list_type" = "valid"
+    乾 "n" 0
+    艮 valid == 1 {
+        召 act "kinds" = "kinds"
+        召 "n" 【巽为风卦】 项数 kinds
+        乾 "i" 0
+        复 {
+            艮 i >= n { 破 }
+            召 "kind" 【巽为风卦】 项 kinds i
+            艮 kind != 1 {
+                乾 "valid" 0
+                破
+            }
+            震 "i" + 1
+        }
+    }
+    艮 valid == 0 {
+        召 fail "value" "trigger_token_ids must be a list of non-negative integers"
+    }
+    召 one "given" "bound_token_id" = "bound"
+    艮 bound == 1 {
+        召 act "bound_kind" = "kind"
+        艮 kind != 1 {
+            召 fail "value" "bound_token_id must be a non-negative integer"
+        }
+        艮 n == 0 {
+            召 fail "value" "bound_token_id requires non-empty trigger_token_ids"
+        }
+    }
+    乾 "果" "null"
+}
+
+益 "allocate_vocab_mask" {
+    召 act "allocate" = "ok"
+    召 act "full" = "full"
+    艮 full == 1 { 召 act "fill" = "ok" }
+    乾 "果" "mask"
+}
+
+
+益 "XGrammarMatcher__init__" {
+    召 two "assign" "ctx" "ctx" = "ok"
+    召 two "assign" "eos_token_id" "eos_token_id" = "ok"
+    召 two "assign" "mask_after_eos" "mask_after_eos" = "ok"
+    召 two "assign" "trigger_tokens" "trigger_tokens" = "ok"
+    召 act "validate" = "ok"
+    召 two "assign" "bound_token_id" "bound_token_id" = "ok"
+    召 two "set" "trigger_progress" 0 = "ok"
+    召 act "failure" = "ok"
+    召 one "empty" "_progress_history" = "ok"
+    召 two "set" "tokens_after_bound" -1 = "ok"
+    召 two "set" "tokens_in_matcher" 0 = "ok"
+    召 two "set" "tokens_after_eos" -1 = "ok"
+    召 two "assign" "inner_matcher" "null" = "ok"
+    召 one "given" "ctx" = "compiled"
+    艮 compiled == 1 { 召 act "inner" = "ok" }
+    召 two "assign" "aborted_msg" "null" = "ok"
+    乾 "果" "null"
+}
+
+益 "aborted_matcher" "debug" {
+    召 act "blank" = "ok"
+    艮 debug == 1 {
+        召 one "given" "msg" = "valid"
+        艮 valid == 0 { 召 fail "assert" "aborted_matcher msg must not be None" }
+    }
+    召 act "message" = "ok"
+    乾 "果" "ret"
+}
+
+益 "from_compiled" {
+    召 act "compiled" = "valid"
+    艮 valid == 0 { 召 fail "type" "from_compiled requires a locally compiled grammar" }
+    召 act "eos_mask" = "ok"
+    召 act "construct" = "ok"
+    乾 "果" "ret"
+}
+
+益 "is_aborted" {
+    召 one "present" "aborted_msg" = "aborted"
+    召 boolean aborted = "果"
+}
+
+益 "set_aborted" "debug" {
+    艮 debug == 1 {
+        召 one "given" "msg" = "valid"
+        艮 valid == 0 { 召 fail "assert" "set_aborted msg must not be None" }
+    }
+    召 two "assign" "aborted_msg" "msg" = "ok"
+    乾 "果" "null"
+}
+
+益 "_trigger_pending" {
+    召 one "read" "trigger_progress" = "progress"
+    召 one "count" "trigger_tokens" = "n"
+    乾 "果" "false"
+    艮 progress < n { 乾 "果" "true" }
+}
+
+益 "_bound_fired" {
+    召 one "read" "tokens_after_bound" = "count"
+    乾 "果" "false"
+    艮 count >= 0 { 乾 "果" "true" }
+}
+
+益 "constrained" {
+    召 one "predicate" "_bound_fired" = "fired"
+    乾 "果" "true"
+    艮 fired == 0 {
+        召 one "predicate" "_trigger_pending" = "pending"
+        艮 pending == 1 { 乾 "果" "false" }
+    }
+}
+
+益 "finished" {
+    召 one "read" "tokens_after_eos" = "count"
+    乾 "果" "false"
+    艮 count >= 0 { 乾 "果" "true" }
+}
+
+益 "_record_progress" "cap" {
+    召 one "truth" "trigger_tokens" = "tracked"
+    艮 tracked == 1 {
+        召 act "append" = "ok"
+        召 one "count" "_progress_history" = "n"
+        艮 n > cap { 召 act "shift" = "ok" }
+    }
+    乾 "果" "null"
+}
+
+益 "increment" "field" {
+    召 one "read" field = "value"
+    震 "value" + 1
+    召 two "set" field value = "果"
+}
+
+益 "advance_trigger" "progress" {
+    复 {
+        艮 progress <= 0 { 破 }
+        召 one "different" progress = "different"
+        艮 different == 0 { 破 }
+        乾 "previous" progress
+        震 "previous" - 1
+        召 one "fallback" previous = "progress"
+    }
+    召 one "equal" progress = "same"
+    艮 same == 1 { 震 "progress" + 1 }
+    召 two "set" "trigger_progress" progress = "果"
+}
+
+益 "accept_trigger" {
+    召 one "predicate" "_bound_fired" = "fired"
+    乾 "accepted" 1
+    艮 fired == 1 {
+        召 one "read" "trigger_progress" = "progress"
+        召 one "different" progress = "different"
+        艮 different == 1 {
+            乾 "accepted" 0
+        } 不然 {
+            召 act "record" = "ok"
+            召 increment "trigger_progress" = "ok"
+        }
+    } 不然 {
+        召 act "record" = "ok"
+        召 one "read" "trigger_progress" = "progress"
+        召 advance_trigger progress = "ok"
+    }
+    艮 accepted == 1 {
+        召 one "predicate" "_bound_fired" = "fired"
+        艮 fired == 1 {
+            召 increment "tokens_after_bound" = "ok"
+        } 不然 {
+            召 one "present" "bound_token_id" = "bound"
+            艮 bound == 1 {
+                召 one "matches" "bound_token_id" = "same"
+                艮 same == 1 { 召 two "set" "tokens_after_bound" 0 = "ok" }
+            }
+        }
+    }
+    召 boolean accepted = "果"
+}
+
+# 仅拦截原件指定的两类 RuntimeError，未知异常带原对象抛回。
+益 "grammar_error" "status" "pattern" "message" {
+    乾 "known" 0
+    艮 status == -2 { 召 one "contains" pattern = "known" }
+    艮 known == 1 {
+        召 act "debug" = "verbose"
+        艮 verbose == 1 { 召 one "log" message = "ok" }
+    } 不然 {
+        召 one "log" "xgrammar unknown error: {error}" = "ok"
+        召 act "rethrow" = "ok"
+    }
+    乾 "果" "false"
+}
+
+益 "accept_grammar" "debug" {
+    召 one "try" "accept" = "res"
+    乾 "果" "answer"
+    艮 res < 0 {
+        召 grammar_error res "regarded as a special token" "xgrammar: token={token} is regarded as special token, reject it!" = "果"
+    }
+    艮 res == 1 {
+        召 increment "tokens_in_matcher" = "ok"
+        召 act "record" = "ok"
+        召 one "predicate" "_bound_fired" = "fired"
+        艮 fired == 1 { 召 increment "tokens_after_bound" = "ok" }
+        召 one "matches" "eos_token_id" = "eos"
+        艮 eos == 1 {
+            艮 debug == 1 {
+                召 one "read" "tokens_after_eos" = "old"
+                艮 old != -1 {
+                    小畜 "error" "fail" "assert" "expected tokens_after_eos == -1 before accepting EOS, got {}" old
+                    召 emit error = "ok"
+                    艮 止
+                }
+            }
+            召 two "set" "tokens_after_eos" 0 = "ok"
+        }
+    }
+}
+
+益 "accept_token" "debug" {
+    召 one "predicate" "_trigger_pending" = "pending"
+    艮 pending == 1 {
+        召 accept_trigger = "果"
+    } 不然 {
+        召 one "predicate" "finished" = "finished_now"
+        艮 finished_now == 1 {
+            召 increment "tokens_after_eos" = "ok"
+            乾 "果" "true"
+        } 不然 {
+            召 accept_grammar debug = "果"
+        }
+    }
+}
+
+益 "bound_mask" {
+    召 one "try" "expected" = "status"
+    艮 status == 0 { 召 one "try" "zero" = "status" }
+    艮 status == 0 {
+        召 one "try" "bit" = "bit"
+        艮 bit < 0 {
+            乾 "status" bit
+        } 不然 {
+            乾 "value" 1
+            艮 bit == 31 {
+                乾 "value" -2147483648
+            } 不然 {
+                复 {
+                    艮 bit <= 0 { 破 }
+                    震 "value" * 2
+                    震 "bit" - 1
+                }
+            }
+            召 two "try" "enable" value = "status"
+        }
+    }
+    乾 "果" status
+}
+
+益 "fill_vocab_mask" {
+    召 one "predicate" "_bound_fired" = "forced"
+    艮 forced == 1 { 召 one "predicate" "_trigger_pending" = "forced" }
+    艮 forced == 1 {
+        召 bound_mask = "status"
+    } 不然 {
+        召 one "predicate" "finished" = "ended"
+        艮 ended == 1 {
+            召 one "try" "copy_mask" = "status"
+        } 不然 {
+            召 one "try" "grammar_mask" = "status"
+        }
+    }
+    乾 "果" "true"
+    艮 status < 0 {
+        召 grammar_error status "!IsStopTokenAccepted()" "XGrammarMatcher.fill_vocab_mask: matcher has terminated after accept the stop token!" = "果"
+    }
+}
+
+益 "rollback" "cap" {
+    召 act "steps" = "steps"
+    召 one "predicate" "finished" = "ended"
+    艮 ended == 1 {
+        召 one "read" "tokens_after_eos" = "after"
+        乾 "drop" steps
+        艮 after < steps { 乾 "drop" after }
+        震 "after" - drop
+        震 "steps" - drop
+        召 two "set" "tokens_after_eos" after = "ok"
+    }
+    艮 steps != 0 {
+        召 one "read" "tokens_after_eos" = "after"
+        艮 after >= 0 { 召 two "set" "tokens_after_eos" -1 = "ok" }
+        召 one "read" "tokens_in_matcher" = "count"
+        乾 "inside" steps
+        艮 count < steps { 乾 "inside" count }
+        艮 inside > 0 {
+            召 one "rollback" inside = "ok"
+            召 one "read" "tokens_in_matcher" = "count"
+            震 "count" - inside
+            召 two "set" "tokens_in_matcher" count = "ok"
+        }
+        # 历史容量检查在内层回退之后，超限也要保留先前的变动。
+        召 one "truth" "trigger_tokens" = "tracked"
+        艮 tracked == 1 {
+            召 one "count" "_progress_history" = "n"
+            艮 steps > n {
+                小畜 "error" "fail" "runtime" "rollback {} steps exceeds retained trigger progress history ({}, cap {})" steps n cap
+                召 emit error = "ok"
+                艮 止
+            }
+            乾 "index" 0
+            震 "index" - steps
+            召 one "restore" index = "ok"
+        }
+        召 one "read" "tokens_after_bound" = "bound"
+        艮 bound >= 0 {
+            震 "bound" - steps
+            艮 bound < -1 { 乾 "bound" -1 }
+            召 two "set" "tokens_after_bound" bound = "ok"
+        }
+    }
+    乾 "果" "null"
+}
+
+益 "copy_without_status" {
+    召 act "copy" = "ok"
+    召 act "copy_message" = "ok"
+    乾 "果" "ret"
+}
+
+益 "XGrammarMatcher__release" {
+    召 two "assign" "inner_matcher" "null" = "ok"
+    召 two "assign" "ctx" "null" = "ok"
+    召 two "assign" "mask_after_eos" "null" = "ok"
+    召 one "empty" "trigger_tokens" = "ok"
+    召 two "set" "trigger_progress" 0 = "ok"
+    召 one "empty" "_progress_history" = "ok"
+    召 two "assign" "bound_token_id" "null" = "ok"
+    召 two "set" "tokens_after_bound" -1 = "ok"
+    召 two "set" "tokens_in_matcher" 0 = "ok"
+    乾 "果" "null"
+}
+
+益 "XGrammarMatcherFuture__init__" {
+    召 two "assign" "task" "task" = "ok"
+    召 two "assign" "timeout" "timeout" = "ok"
+    召 act "started" = "ok"
+    召 two "assign" "res" "null" = "ok"
+    召 two "assign" "has_printed_error" "false" = "ok"
+    乾 "果" "null"
+}
+
+益 "XGrammarMatcherFuture__release" {
+    召 act "save" = "ok"
+    召 one "saved" "res" = "cached"
+    召 one "saved" "task" = "exists"
+    艮 cached == 0 {
+        艮 exists == 1 {
+            召 act "ready" = "ready"
+            艮 ready == 1 { 召 one "try" "collect" = "ignored" }
+        }
+    }
+    召 act "owns_matcher" = "owns"
+    艮 owns == 1 { 召 act "dispose" = "ok" }
+    艮 exists == 1 {
+        召 act "ready" = "ready"
+        艮 ready == 0 { 召 act "cancel" = "ok" }
+    }
+    召 two "assign" "task" "null" = "ok"
+    召 two "assign" "res" "null" = "ok"
+    乾 "果" "null"
+}
+
+益 "_log_abort" {
+    召 one "truth" "has_printed_error" = "printed"
+    艮 printed == 0 {
+        召 one "present" "res" = "cached"
+        艮 cached == 1 {
+            召 act "aborted" = "aborted"
+            艮 aborted == 1 {
+                召 two "assign" "has_printed_error" "true" = "ok"
+                召 one "debug_abort" "XGrammar aborted request: {msg}" = "ok"
+            }
+        }
+    }
+    乾 "果" "null"
+}
+
+益 "_resolve" "debug" {
+    召 act "wait" = "ok"
+    艮 debug == 1 {
+        召 act "valid_result" = "valid"
+        艮 valid == 0 { 召 fail "assert" "expected XGrammarMatcher, got {result_type}" }
+    }
+    乾 "果" "null"
+}
+
+益 "result" {
+    召 one "present" "res" = "cached"
+    艮 cached == 0 {
+        召 one "present" "task" = "exists"
+        艮 exists == 0 {
+            召 one "abort" "xgrammar matcher future has been released" = "ok"
+        } 不然 {
+            # 原 Python 单调钟与浮点差值留在宿主，等待下限为 1/100000 秒。
+            召 act "remaining" = "ok"
+            召 one "floor" 100000 = "ok"
+            召 two "try" "resolve" "remaining" = "status"
+            艮 status == -1 { 召 one "abort" "xgrammar timeout when waiting for result" = "ok" }
+            艮 status == -2 { 召 one "abort" "xgrammar runtime error when waiting for result" = "ok" }
+            艮 status == -3 { 召 one "abort" "xgrammar unknown Error: {error}" = "ok" }
+            召 act "log_abort" = "ok"
+        }
+    }
+    召 act "cached" = "ok"
+    乾 "果" "res"
+}
+
+益 "try_result" {
+    召 one "present" "res" = "cached"
+    艮 cached == 0 {
+        召 one "present" "task" = "exists"
+        艮 exists == 0 {
+            召 one "abort" "xgrammar matcher future has been released" = "ok"
+        } 不然 {
+            召 act "done" = "done"
+            艮 done == 1 {
+                召 act "poll_timeout" = "ok"
+                召 two "try" "resolve" "poll" = "status"
+                艮 status == -2 {
+                    召 one "abort" "xgrammar timeout when try_result, {error}" = "ok"
+                } 不然 {
+                    艮 status < 0 { 召 one "abort" "xgrammar unknown Error: {error}" = "ok" }
+                }
+            } 不然 {
+                召 act "expired" = "expired"
+                艮 expired == 1 {
+                    召 one "abort_elapsed" "xgrammar runtime error when try_result, timeout({elapsed:.2f}s)" = "ok"
+                }
+            }
+        }
+        召 act "log_abort" = "ok"
+    }
+    召 act "cached" = "ok"
+    乾 "果" "res"
+}
+
+益 "dispatch" "name" "debug" "cap" {
+    乾 "answer" "unknown"
+    艮 name == "_kmp_failure" {
+        召 act "symbols" = "seq"
+        召 _kmp_failure seq = "failure"
+        小畜 "response" "list" failure
+    } 不然 {
+        艮 name == "allocate_vocab_mask" { 召 allocate_vocab_mask = "answer" }
+        艮 name == "validate_trigger_bound" { 召 validate_trigger_bound = "answer" }
+        艮 name == "XGrammarMatcher.__init__" { 召 XGrammarMatcher__init__ = "answer" }
+        艮 name == "XGrammarMatcher.aborted_matcher" { 召 aborted_matcher debug = "answer" }
+        艮 name == "XGrammarMatcher.from_compiled" { 召 from_compiled = "answer" }
+        艮 name == "XGrammarMatcher.is_aborted" { 召 is_aborted = "answer" }
+        艮 name == "XGrammarMatcher.set_aborted" { 召 set_aborted debug = "answer" }
+        艮 name == "XGrammarMatcher._trigger_pending" { 召 _trigger_pending = "answer" }
+        艮 name == "XGrammarMatcher._bound_fired" { 召 _bound_fired = "answer" }
+        艮 name == "XGrammarMatcher.constrained" { 召 constrained = "answer" }
+        艮 name == "XGrammarMatcher.finished" { 召 finished = "answer" }
+        艮 name == "XGrammarMatcher._record_progress" { 召 _record_progress cap = "answer" }
+        艮 name == "XGrammarMatcher.accept_token" { 召 accept_token debug = "answer" }
+        艮 name == "XGrammarMatcher.fill_vocab_mask" { 召 fill_vocab_mask = "answer" }
+        艮 name == "XGrammarMatcher.rollback" { 召 rollback cap = "answer" }
+        艮 name == "XGrammarMatcher.copy_without_status" { 召 copy_without_status = "answer" }
+        艮 name == "XGrammarMatcher.release" { 召 XGrammarMatcher__release = "answer" }
+        艮 name == "XGrammarMatcher.__del__" {
+            召 act "release" = "ok"
+            乾 "answer" "null"
+        }
+        艮 name == "XGrammarMatcherFuture.__init__" { 召 XGrammarMatcherFuture__init__ = "answer" }
+        艮 name == "XGrammarMatcherFuture.release" { 召 XGrammarMatcherFuture__release = "answer" }
+        艮 name == "XGrammarMatcherFuture._log_abort" { 召 _log_abort = "answer" }
+        艮 name == "XGrammarMatcherFuture._resolve" { 召 _resolve debug = "answer" }
+        艮 name == "XGrammarMatcherFuture.result" { 召 result = "answer" }
+        艮 name == "XGrammarMatcherFuture.try_result" { 召 try_result = "answer" }
+        讼 answer != "unknown"
+        小畜 "response" "return" answer
+    }
+    召 emit response = "果"
+}
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 request 0
+    召 "debug" 【巽为风卦】 项 request 1
+    召 "cap" 【巽为风卦】 项 request 2
+    召 dispatch name debug cap = "ok"
+}
+艮 卷终

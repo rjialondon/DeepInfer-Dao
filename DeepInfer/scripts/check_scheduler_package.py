@@ -69,7 +69,9 @@ MODEL_METADATA_FILES = ("model_metadata_utils.py", "_model_metadata_utils_runtim
 LAYER_UTILS_FILES = ("layer_utils.py", "_layer_utils_runtime.py", "_layer_utils_driver.dao", "layer_utils.dao")
 MODEL_OUTPUT_FILES = ("model_output.py", "_model_output_runtime.py", "_model_output_driver.dao", "model_output.dao")
 DECODE_PERF_FILES = ("decode_perf_cache.py", "_decode_perf_cache_runtime.py", "_decode_perf_cache_driver.dao", "decode_perf_cache.dao")
+MATCHER_FILES = ("matcher.py", "_matcher_runtime.py", "matcher.dao")
 RESOURCE_PACKAGES = {
+    "deepinfer.structure_output": MATCHER_FILES,
     "deepinfer": (*SAMPLING_PARAMS_FILES, *MODEL_CONFIG_FILES),
     "deepinfer.model_executor": (*LAYER_UTILS_FILES, *MODEL_METADATA_FILES, *MODEL_OUTPUT_FILES),
     EPLB_PACKAGE: EPLB_FILES,
@@ -93,7 +95,7 @@ def compare_relocated_cpu_report(component, checkout, installed):
         if field == "project_root":
             continue
         if field == "furnace_starts" and component in {
-            "hf_config", "model_config_loader", "model_metadata", "layer_utils", "model_output", "decode_perf_callers"
+            "hf_config", "model_config_loader", "model_metadata", "matcher", "layer_utils", "model_output", "decode_perf_callers"
         }:
             actual = installed[field]
             assert expected and expected.keys() == actual.keys(), (component, field)
@@ -237,7 +239,8 @@ def check(root, tmp, native, attention_original, index_original, index_previous,
           hc_original=None, hc_checkout=None, cross_layer_original=None, cross_layer_previous=None, cross_layer_checkout=None,
           sampling_params_original=None, model_config_original=None, layer_utils_original=None, model_output_original=None,
           decode_perf_original=None, flops_original=None, prepare_sample_original=None, zos_original=None,
-          hf_config_original=None, outputs_original=None, tensor_input_base_original=None, tensor_input_v4_original=None):
+          hf_config_original=None, outputs_original=None, tensor_input_base_original=None, tensor_input_v4_original=None,
+          matcher_original=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -669,6 +672,7 @@ int main() {
         assert params["verification_ok"]
         result["installed_sampling_params"] = params
     component_checks = (
+        ("matcher", "check_matcher.py", matcher_original, Path("deepinfer/structure_output"), MATCHER_FILES),
         ("hf_config", "check_hf_config.py", hf_config_original, Path("deepinfer/hugging_face"), HF_CONFIG_FILES),
         ("model_config", "check_model_config_loader.py", model_config_original, Path("deepinfer"), MODEL_CONFIG_FILES),
         ("model_metadata", "check_model_metadata.py", layer_utils_original, Path("deepinfer/model_executor"), MODEL_METADATA_FILES),
@@ -719,6 +723,7 @@ if __name__ == "__main__":
         parser.add_argument("--zos-original", type=Path, help="compare native ZOS remapping, decode inputs and sampling updates from the relocated wheel")
         parser.add_argument("--outputs-original", type=Path, help="compare native request outputs and the engine caller from the relocated wheel")
         parser.add_argument("--tensor-input-base-original", type=Path, help="compare native tensor input metadata and V4 callers from the relocated wheel")
+        parser.add_argument("--matcher-original", type=Path, help="compare structured output matchers in the relocated wheel")
         parser.add_argument("--tensor-input-v4-original", type=Path, help="compare native V4 input metadata from the relocated wheel")
         parser.add_argument("--prepare-sample-original", type=Path, help="exercise the native sampling inputs and their callers with relocated programs")
         parser.add_argument("--sampling-params-original", type=Path, help="compare request parameters through admission and CPU scheduling from the relocated wheel")
@@ -785,6 +790,7 @@ if __name__ == "__main__":
                            zos_original=args.zos_original.resolve() if args.zos_original else None,
                            outputs_original=args.outputs_original.resolve() if args.outputs_original else None,
                            tensor_input_base_original=args.tensor_input_base_original.resolve() if args.tensor_input_base_original else None,
+                           matcher_original=args.matcher_original.resolve() if args.matcher_original else None,
                            tensor_input_v4_original=args.tensor_input_v4_original.resolve() if args.tensor_input_v4_original else None,
                            hf_config_original=args.hf_config_original.resolve() if args.hf_config_original else None)
         if args.report:

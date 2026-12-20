@@ -8,7 +8,9 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-主仓登记的 298 个业务源文件中有 **38 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+主仓登记的 298 个业务源文件中有 **39 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+
+结构化输出匹配器已接入道码。匹配正则 `ab` 时，先试走两个草稿 token，依次生成只允许 `a`、`b` 和结束符的三行掩码，再回退到试走前的状态。CPU 对拍沿原构建器和掩码缓冲区检查 25 个入口，语法编译和逐 token 语法判定继续使用 xgrammar。[道码](DeepInfer/deepinfer/structure_output/matcher.dao) · [调用方对拍](DeepInfer/scripts/check_matcher.py)
 
 模型元数据管理已接入道码。给同样的层配置，主 KV 在 FP4 模式下每 16 个值共用一个缩放因子，滑窗 KV 仍为 32 个。构造器按原顺序校验压缩率、共享层和 Engram 配置，为预填、解码与重叠调度选择入口。CPU 对拍比较 9 个可调用入口、准备参数、异常和出错前已写入的字段。设备操作仍由原有后端执行。[道码](DeepInfer/deepinfer/model_executor/model_metadata_utils.dao) · [独立对拍](DeepInfer/scripts/check_model_metadata.py) · [V4 调用验证](DeepInfer/scripts/check_tensor_input_v4_callers.py)
 

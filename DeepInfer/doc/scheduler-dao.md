@@ -106,3 +106,18 @@ observers for device operations. The base and V4 input suites also run the
 selected metadata through ModelRunner and the native CPU bindings. The isolated
 model and sampling matrices retain their fixed reference inputs and separately
 verify the three delivered metadata files.
+
+### Structured output matcher
+
+`deepinfer/structure_output/matcher.dao` manages trigger validation, KMP prefix matching, forced tokens,
+EOS accounting, rollback, aborts and future resolution. The original Python API holds tensors, object
+references, clocks and futures. xgrammar still compiles grammars and supplies the inner matches and masks.
+A worker can reuse its Dao sessions for 1500 ms of inactivity. Set `DEEPINFER_DAO_MATCHER_IDLE_MS=0`
+to release them after each outer call. `DEEPINFER_DAO_MATCHER_TIMEOUT_MS` defaults to 120000 ms per
+pipe operation. It does not limit Python callbacks or replace the grammar compilation deadline.
+
+Run `python -I -B scripts/check_matcher.py --project . --original /path/to/baseline/DeepInfer --report /tmp/matcher.json`
+with the furnace path in `DEEPINFER_DAO_FURNACE`, CPU PyTorch, xgrammar 0.2.9 and transformers 4.50.0.
+Repeat with `-O` to check assertion behavior. The test uses a local 96-token vocabulary, the original
+builder, and the original C++ row selection function compiled against a small metadata fixture.
+It uses ordinary CPU buffers and skips page locking, CUDA events and device-side mask application.
