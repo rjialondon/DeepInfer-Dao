@@ -10,7 +10,7 @@ def verify_delivery(native_source):
     # Pin the replacement separately. The scheduler suite actually executes both.
     for name, expected in {
         "process_output.hpp": "dac9bbbe04008db91aded1b8760efef55027a66377f4d33a0c9421c95275119a",
-        "process_output.dao": "9ccf6efd63789cf2dd8df77f77e2402a9e6deb03863b9d7f8849023ad77ffaeb",
+        "process_output.dao": "dc60bf9342f32fa5a8483f4e8e7fc5a93ffbb63603758cb6c7a0b882dae2669b",
     }.items():
         path = native_source / "csrc/engine" / name
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:

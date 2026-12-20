@@ -590,6 +590,12 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, m
         if any(path not in allowed for path in paths):
             raise RuntimeError(f"{role} driver came from outside the selected build: {paths}")
         actual_paths[role] = list(map(str, paths))
+    # Simulate the host closing its reply channel while determining the last chunk.
+    for path in actual_paths["process_output"]:
+        eof = subprocess.run([furnace, path], cwd=work, text=True, capture_output=True, timeout=30,
+                             input='["update_prompt_logprobs",1,1,1]\n[0]\n[1]\n')
+        if eof.returncode or eof.stderr or [json.loads(line) for line in eof.stdout.splitlines()] != [[1, 0], [2, 0], [4, 0]]:
+            raise RuntimeError(f"prompt callback EOF: {eof!r}")
     params_starts = starts[params_driver]
     if bool(params_starts) != hasattr(params, "_dao_invoke"):
         raise RuntimeError(f"Unexpected SamplingParams launches for {params_path}: {params_starts}")
