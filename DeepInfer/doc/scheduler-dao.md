@@ -19,6 +19,27 @@ Set `DEEPINFER_DAO_BLOCK_ALLOCATOR_DRIVER` to override the path to `_block_alloc
 
 Dao also manages block references and checks whether a request can acquire both its data blocks and its optional state slot. The native binding keeps the pool storage, mutexes and system clock. Dao converts the clock reading to binary64 milliseconds. Each calling thread reuses a stateless manager session. To override its program, set `DEEPINFER_DAO_BLOCK_MANAGER_DRIVER` to the absolute path of `_block_manager_driver.dao`, alongside `block_manager.dao` and `mtp_varlen.dao`. The manager retries a lost exchange once. `DEEPINFER_DAO_BLOCK_MANAGER_TIMEOUT_MS` sets the deadline for each attempt in positive integer milliseconds (default 120000).
 
+## Prompt log probabilities
+
+`ModelRunner.post_process` calls the existing `update_prompt_logprobs` binding
+on the driver during prefill. The [Dao program](../csrc/engine/process_output.dao)
+walks rows in order. A missing row (`None`) leaves history untouched. An empty
+list participates in accumulation and can return a completed prompt. Only
+the last chunk returns a snapshot. The native binding keeps the original
+double vectors and sends only flags and indices across the channel.
+
+Set `DEEPINFER_DAO_PROCESS_OUTPUT_DRIVER` to override the program path and
+`DEEPINFER_DAO_PROCESS_OUTPUT_TIMEOUT_MS` to change the per-exchange deadline
+(default 120000 ms, positive integer). Set both before the first call on a
+thread. If a decode row is passed with probabilities, the native check fails
+after the update. Earlier writes survive errors. Inspect the request before
+retrying to avoid appending a chunk twice.
+
+The [scheduler regression](../scripts/check_scheduler.py) runs the
+[prompt checks](../scripts/check_process_output.py) through the native binding
+and the original caller method. It compares history, repeated rows, partial
+writes, binary64 bit patterns and randomized batches across builds.
+
 ## Get the runtime
 
 Daoguan (道观) publishes Xianglu. To reproduce this port’s results, download the archive for your platform from the WangTian (望天) repository using the links below and verify its SHA-256. All three archives contain the older Xianglu runtime built from DaoCode commit `dddface150ad`. Results with a different runtime revision require a fresh comparison against the same upstream inputs.

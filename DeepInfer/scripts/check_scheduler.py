@@ -28,6 +28,7 @@ SEQUENCE_TEST = "tests/engine/test_sequence.py"
 SAMPLER = "deepinfer/model_executor/layers/tilelang_ops/sampler.py"
 ENGINE = Path("csrc/engine")
 PROGRAMS = {
+    "process_output": ("process_output.dao",),
     "scheduler": ("_scheduler_driver.dao", "_scheduler_native.dao", "scheduler.dao"),
     "block_allocator": ("_block_allocator_driver.dao", "block_allocator.dao"),
     "block_manager": ("_block_manager_driver.dao", "block_manager.dao", "mtp_varlen.dao"),
@@ -114,6 +115,8 @@ def build(project, work):
                    + 'PYBIND11_MODULE(_C, m) { auto engine = m.def_submodule("engine");\n'
                      'deepinfer::engine::pybind_engine_sequence(engine);\n'
                      'deepinfer::engine::pybind_engine_scheduler(engine);\n'
+                     'engine.def("_test_history", [](const SequenceMetadata &m){return m.prompt_logprobs;});\n'
+                     'engine.def("_test_advance", [](SequenceMetadata &m, int k){m.seqlen_k = k;});\n'
                      'engine.def("_test_block_table", [](const Sequence &s){return s.cache.block_table;});\n'
                      'engine.def("_test_golden_window", [](const SequenceMetadata &m){return m.golden_token;}); }\n')
     pkg = Path(torch.__file__).resolve().parent
@@ -452,7 +455,8 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, m
         manager_mode = "dao" if (native_source / ENGINE / PROGRAMS["block_manager"][0]).is_file() else "source"
     modes = {"scheduler": mode, "sequence": sequence_mode, "mtp": mtp_mode,
              "block_allocator": allocator_mode, "block_manager": manager_mode}
-    overrides = {"scheduler": driver, "sequence": sequence_driver, "block_allocator": allocator_driver, "block_manager": manager_driver}
+    modes["process_output"] = "dao" if (native_source / ENGINE / "process_output.dao").is_file() else "source"
+    overrides = {"process_output": None, "scheduler": driver, "sequence": sequence_driver, "block_allocator": allocator_driver, "block_manager": manager_driver}
     for role, path in overrides.items():
         env = f"DEEPINFER_DAO_{role.upper()}_DRIVER"
         if path is None:
@@ -532,6 +536,9 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, m
             counts[strategy] = len(launches(role)) - before[role]
             if bool(counts[strategy]) != (modes[role] == "dao"):
                 raise RuntimeError(f"{strategy}: unexpected {role} starts {counts[strategy]}")
+    prompt_checks = runpy.run_path(str(Path(__file__).with_name("check_process_output.py")))
+    prompt = prompt_checks["observe"](engine)
+    prompt["caller"] = prompt_checks["post_process"](engine, python_root)
     draft_results = sequence_trajectory(engine, project)
     mtp_results = mtp_trajectory(engine)
     distributed_check = Path(__file__).with_name("check_mtp_distributed.py")
@@ -573,7 +580,7 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, m
         if digest(work / header) != sources[str(header)]:
             raise RuntimeError(f"compiled {header} differs from its source")
     actual_paths = {}
-    for role in strategy_starts:
+    for role in (*strategy_starts, "process_output"):
         paths = sorted(set(launches(role)))
         relative = ENGINE / PROGRAMS[role][0]
         allowed = ({overrides[role].resolve()} if overrides[role] is not None
@@ -586,11 +593,17 @@ def run(project, mode, work, driver, sequence_mode, sequence_driver, mtp_mode, m
     params_starts = starts[params_driver]
     if bool(params_starts) != hasattr(params, "_dao_invoke"):
         raise RuntimeError(f"Unexpected SamplingParams launches for {params_path}: {params_starts}")
-    if sum(starts.values()) != sum(observed.values()) + params_starts:
+    runner_driver = python_root / "deepinfer/worker/_model_runner_driver.dao"
+    runner_starts = starts[runner_driver.resolve()]
+    if bool(runner_starts) != runner_driver.is_file():
+        raise RuntimeError(f"Unexpected ModelRunner launches for {runner_driver}: {runner_starts}")
+    if sum(starts.values()) != sum(observed.values()) + params_starts + runner_starts:
         raise RuntimeError(f"unexpected furnace entry point among {list(starts)}")
     if len(host_paths) != observed["mtp"]:
         raise RuntimeError(f"MTP hosts and furnace launches disagree: {len(host_paths)} and {observed['mtp']}")
-    return {"sampling_params": {"module_sha256": digest(params_path), "driver_starts": params_starts,
+    return {"runner_driver_starts": runner_starts,
+            "prompt_trajectory": prompt, "process_output_driver_paths": actual_paths["process_output"],
+            "sampling_params": {"module_sha256": digest(params_path), "driver_starts": params_starts,
                                 "driver_sha256": digest(params_driver) if params_starts else None},
             "mtp_distributed": distributed, "mtp_mode": mtp_mode, "mtp_trajectory": mtp_results, "mtp_host_starts": len(host_paths),
             "mtp_host_sha256": host_hash, "mode":mode, "sequence_mode":sequence_mode, "torch":torch.__version__, "cases":cases,

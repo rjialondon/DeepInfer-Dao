@@ -16,6 +16,7 @@ from unittest.mock import patch
 import zipfile
 
 ENTRYPOINTS = {
+    "DEEPINFER_DAO_PROCESS_OUTPUT_DRIVER": "process_output.dao",
     "DEEPINFER_DAO_SCHEDULER_DRIVER": "_scheduler_driver.dao",
     "DEEPINFER_DAO_BLOCK_ALLOCATOR_DRIVER": "_block_allocator_driver.dao",
     "DEEPINFER_DAO_BLOCK_MANAGER_DRIVER": "_block_manager_driver.dao",
@@ -80,7 +81,7 @@ RESOURCE_PACKAGES = {
     ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES, *HC_FILES, *CROSS_LAYER_FILES), LAYER_PACKAGE: (*SAMPLING_FILES, *SAMPLER_UTILS_FILES, *SAMPLER_FILES),
     DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES, *DECODE_PERF_FILES),
 }
-HEADERS = ("scheduler.hpp", "block_manager.hpp", "flops_estimator.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
+HEADERS = ("process_output.hpp", "scheduler.hpp", "block_manager.hpp", "flops_estimator.hpp", "sequence.hpp", "mtp_varlen.hpp", "_scheduler_transport.hpp", "_sequence_transport.hpp")
 
 
 
@@ -348,6 +349,7 @@ int main() {
         sequence_cases = sorted(evidence["sequence_cases"])
         assert len(native_cases) == 6 and len(sequence_cases) == 24
         assert all(evidence["driver_starts"][component] > 0 for component in ("scheduler", "sequence", "mtp", "block_allocator", "block_manager"))
+        assert evidence["process_output_driver_paths"] == [str(programs / "process_output.dao")]
         assert evidence["allocator_driver_paths"] == [str(allocator_driver)]
         assert evidence["manager_driver_paths"] == [str(manager_driver)]
         assert all(evidence["manager_starts_by_strategy"][strategy] > 0 for strategy in ("freelist", "buddy"))
@@ -355,6 +357,7 @@ int main() {
         assert evidence["mtp_host_starts"] > 0
         assert evidence["mtp_host_sha256"] == hashlib.sha256(mtp_host.read_bytes()).hexdigest()
         assert evidence["driver_sha256"] == {
+            "process_output": hashlib.sha256((programs / "process_output.dao").read_bytes()).hexdigest(),
             "block_allocator": hashlib.sha256(allocator_driver.read_bytes()).hexdigest(),
             "block_manager": hashlib.sha256(manager_driver.read_bytes()).hexdigest(),
             "scheduler": hashlib.sha256(driver.read_bytes()).hexdigest(),
@@ -366,7 +369,7 @@ int main() {
         assert params_trace["module_sha256"] == resource_hashes[Path("deepinfer/sampling_params.py")]
         assert params_trace["driver_sha256"] == resource_hashes[Path("deepinfer/_sampling_params_driver.dao")]
         installed_runtime = {key: evidence[key] for key in (
-            "sampling_params",
+            "sampling_params", "prompt_trajectory", "process_output_driver_paths",
             "driver_starts", "driver_sha256", "mtp_host_starts", "mtp_host_sha256", "allocator_trajectory",
             "allocator_driver_paths", "allocator_starts_by_strategy",
             "manager_trajectory", "manager_driver_paths", "manager_starts_by_strategy",

@@ -44,6 +44,7 @@ for _driver_env, _driver_name in (
     ("DEEPINFER_DAO_FLOPS_ESTIMATOR_DRIVER", "_flops_estimator_driver.dao"),
     ("DEEPINFER_DAO_PREPARE_SAMPLE_DRIVER", "_prepare_sample_driver.dao"),
     ("DEEPINFER_DAO_ZOS_DRIVER", "_zos_driver.dao"),
+    ("DEEPINFER_DAO_PROCESS_OUTPUT_DRIVER", "process_output.dao"),
     ("DEEPINFER_DAO_OUTPUTS_DRIVER", "_outputs_driver.dao"),
     ("DEEPINFER_DAO_PREPARE_TENSOR_INPUT_BASE_DRIVER", "input_metadata/_prepare_tensor_input_base_driver.dao"),
     ("DEEPINFER_DAO_PREPARE_TENSOR_INPUT_V4_DRIVER", "input_metadata/_prepare_tensor_input_v4_driver.dao"),

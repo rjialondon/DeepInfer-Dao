@@ -305,7 +305,7 @@ setuptools.setup(
             "flops_estimator.dao", "_flops_estimator_driver.dao",
             "prepare_sample.dao", "_prepare_sample_driver.dao",
             "zos.dao", "_zos_driver.dao",
-            "outputs.dao", "_outputs_driver.dao",
+            "outputs.dao", "_outputs_driver.dao", "process_output.dao",
             "input_metadata/prepare_tensor_input_base.dao", "input_metadata/_prepare_tensor_input_base_driver.dao",
             "input_metadata/prepare_tensor_input_v4.dao",
             "input_metadata/_prepare_tensor_input_v4_driver.dao",

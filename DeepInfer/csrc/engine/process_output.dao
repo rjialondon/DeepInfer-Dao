@@ -1,0 +1,66 @@
+震 卷首 展
+
+# 一次读写只传行号、动作和真假值。概率留在原请求的 double 向量中。
+# 1 读历史，2 初始化，3 追加，4 是否末块，5 保存当前快照。
+益 "row_event" "action" "i" {
+    小畜 "event" action i
+    召 "text" 【山火贲卦】 序列化 event
+    召 【水风井卦】 倾诉 text "\n"
+    召 "reply" 【水风井卦】 汲水
+    召 "answer" 【山火贲卦】 反序列化 reply
+    召 "果" 【巽为风卦】 项 answer 0
+}
+
+益 "update_prompt_logprobs" "frame" {
+    召 "n" 【巽为风卦】 项 frame 1
+    召 "m" 【巽为风卦】 项 frame 2
+    艮 n != m {
+        小畜 "果" -1
+    } 不然 {
+        乾 "i" 0
+        乾 "pos" 3
+        乾 "valid" 1
+        复 {
+            艮 i >= n { 破 }
+            # None 完全跳过。空列表仍然初始化或追加，并参与末块判断。
+            召 "present" 【巽为风卦】 项 frame pos
+            艮 present == 1 {
+                # 逐行查看当前历史，同一请求可在一批中多次出现。
+                召 row_event 1 i = "history"
+                乾 "write" 2
+                艮 history == 1 { 乾 "write" 3 }
+                召 row_event write i = "has_prompt_tokens"
+                # 原入口先写入再断言。保留本行及此前已经写入的历史。
+                艮 has_prompt_tokens == 0 {
+                    乾 "valid" 0
+                    破
+                }
+                召 row_event 4 i = "last"
+                艮 last == 1 { 召 row_event 5 i = "saved" }
+            }
+            震 "pos" + 1
+            震 "i" + 1
+        }
+        艮 valid == 0 {
+            小畜 "果" -2 i
+        } 不然 {
+            小畜 "果" 0
+        }
+    }
+}
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "frame" 【山火贲卦】 反序列化 line
+    召 "op" 【巽为风卦】 项 frame 0
+    艮 op == "quit" { 破 }
+    艮 op == "update_prompt_logprobs" {
+        召 update_prompt_logprobs frame = "result"
+    } 不然 {
+        小畜 "result" -3
+    }
+    召 "out" 【山火贲卦】 序列化 result
+    召 【水风井卦】 倾诉 out "\n"
+}
+艮 卷终

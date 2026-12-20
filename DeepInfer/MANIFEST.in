@@ -6,6 +6,7 @@ include csrc/engine/block_manager.dao csrc/engine/_block_manager_driver.dao
 include csrc/engine/flops_estimator.dao csrc/engine/_flops_estimator_driver.dao
 include csrc/engine/prepare_sample.dao csrc/engine/_prepare_sample_driver.dao
 include csrc/engine/zos.dao csrc/engine/_zos_driver.dao
+include csrc/engine/process_output.dao
 include csrc/engine/outputs.dao csrc/engine/_outputs_driver.dao
 include csrc/engine/input_metadata/prepare_tensor_input_base.dao csrc/engine/input_metadata/_prepare_tensor_input_base_driver.dao
 include csrc/engine/input_metadata/prepare_tensor_input_v4.dao csrc/engine/input_metadata/_prepare_tensor_input_v4_driver.dao csrc/engine/input_metadata/_prepare_tensor_input_v4_prompt.dao csrc/engine/input_metadata/_prepare_tensor_input_v4_yoco.dao

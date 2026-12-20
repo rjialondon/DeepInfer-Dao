@@ -7,6 +7,7 @@ on:
       - 'DeepInfer/csrc/**'
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/scripts/check_scheduler*.py'
+      - 'DeepInfer/scripts/check_process_output.py'
       - 'DeepInfer/scripts/check_scheduler_deadlines.cpp'
       - 'DeepInfer/scripts/check_sampling_params_callers.py'
       - 'DeepInfer/scripts/check_flops*.py'
@@ -29,6 +30,7 @@ on:
       - 'DeepInfer/csrc/**'
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/scripts/check_scheduler*.py'
+      - 'DeepInfer/scripts/check_process_output.py'
       - 'DeepInfer/scripts/check_scheduler_deadlines.cpp'
       - 'DeepInfer/scripts/check_sampling_params_callers.py'
       - 'DeepInfer/scripts/check_flops*.py'
@@ -227,9 +229,9 @@ jobs:
           for field in ("allocator_trajectory", "manager_trajectory"):
               if wheel["installed_runtime"][field] != original[field]:
                   raise SystemExit(f"Installed wheel diverged from the original in {field}.")
-          for field in ("driver_sha256", "allocator_starts_by_strategy", "manager_starts_by_strategy"):
+          for field in ("driver_sha256", "allocator_starts_by_strategy", "manager_starts_by_strategy", "prompt_trajectory"):
               if wheel["installed_runtime"][field] != reports["dao"][field]:
-                  raise SystemExit(f"Installed block allocator differs from the checkout in {field}.")
+                  raise SystemExit(f"Installed runtime differs from the checkout in {field}.")
           if len(original["cases"]) != 6 or len(original["sequence_cases"]) != 24:
               raise SystemExit("The public scheduler or sequence test count changed.")
           for field in ("cases", "sequence_cases"):
@@ -241,7 +243,7 @@ jobs:
           if gloo["backend"] != "gloo" or gloo["world_size"] != 2 or set(gloo["seqlens_by_rank"]) != {"disable", "simple", "complex"}:
               raise SystemExit(f"Incomplete two-rank MTP comparison: {gloo!r}")
           engine = Path(os.environ["GITHUB_WORKSPACE"]) / "DeepInfer/csrc/engine"
-          expected_drivers = {"source": set(), "previous": {"scheduler", "sequence", "mtp", "block_allocator"}, "dao": {"scheduler", "sequence", "mtp", "block_allocator", "block_manager"}}
+          expected_drivers = {"source": set(), "previous": {"scheduler", "sequence", "mtp", "block_allocator"}, "dao": {"scheduler", "sequence", "mtp", "block_allocator", "block_manager", "process_output"}}
           params_root = Path(os.environ["GITHUB_WORKSPACE"]) / "DeepInfer/deepinfer"
           dao_params = reports["dao"]["sampling_params"]
           assert dao_params["driver_starts"] > 0
@@ -255,14 +257,15 @@ jobs:
               older = reports[label]["sampling_params"]
               assert older["driver_sha256"] is None and older["driver_starts"] == 0
           for label, report in reports.items():
-              for field in ("cases", "sequence_cases", "trajectory", "sequence_trajectory", "mtp_trajectory", "mtp_distributed", "allocator_trajectory", "manager_trajectory"):
+              for field in ("cases", "sequence_cases", "trajectory", "prompt_trajectory", "sequence_trajectory", "mtp_trajectory", "mtp_distributed", "allocator_trajectory", "manager_trajectory"):
                   if report[field] != original[field]:
                       raise SystemExit(f"{label} diverged in {field}: {report[field]!r}")
               expected = expected_drivers[label]
               if {key for key, count in report["driver_starts"].items() if count > 0} != expected:
                   raise SystemExit(f"{label}: unexpected driver starts {report['driver_starts']}")
-              for key in ("scheduler", "sequence", "mtp", "block_allocator", "block_manager"):
-                  driver_sha = hashlib.sha256((engine / f"_{key}_driver.dao").read_bytes()).hexdigest()
+              for key in ("scheduler", "sequence", "mtp", "block_allocator", "block_manager", "process_output"):
+                  filename = "process_output.dao" if key == "process_output" else f"_{key}_driver.dao"
+                  driver_sha = hashlib.sha256((engine / filename).read_bytes()).hexdigest()
                   if report["driver_sha256"][key] != (driver_sha if key in expected else None):
                       raise SystemExit(f"{label}: unexpected {key} driver fingerprint")
               host_sha = hashlib.sha256((engine / "_mtp_host.py").read_bytes()).hexdigest() if "mtp" in expected else None
@@ -275,7 +278,7 @@ jobs:
 
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               print("All three trees passed six scheduler and 24 sequence tests. "
-                    "Both allocator strategies matched through exhaustion, shared blocks, state-pool contention and recovery. Runtime feedback and two-rank Gloo results matched.", file=summary)
+                    "Prompt probability history, partial writes and ModelRunner calls matched. Both allocator strategies matched through exhaustion, shared blocks, state-pool contention and recovery. Runtime feedback and two-rank Gloo results matched.", file=summary)
               for stage in ("cold", "high_sampler_cost", "high_forward_cost", "swapped_confidence"):
                   lengths = original["mtp_trajectory"]["steps"][stage]["q_by_request"]
                   print(f"- {stage}: request 1 = {lengths['1']}, request 2 = {lengths['2']}", file=summary)
