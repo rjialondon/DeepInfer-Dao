@@ -69,7 +69,8 @@ MODEL_METADATA_FILES = ("model_metadata_utils.py", "_model_metadata_utils_runtim
 LAYER_UTILS_FILES = ("layer_utils.py", "_layer_utils_runtime.py", "_layer_utils_driver.dao", "layer_utils.dao")
 MODEL_OUTPUT_FILES = ("model_output.py", "_model_output_runtime.py", "_model_output_driver.dao", "model_output.dao")
 DECODE_PERF_FILES = ("decode_perf_cache.py", "_decode_perf_cache_runtime.py", "_decode_perf_cache_driver.dao", "decode_perf_cache.dao")
-MATCHER_FILES = ("matcher.py", "_matcher_runtime.py", "matcher.dao")
+MATCHER_FILES = ("matcher.py", "_matcher_runtime.py", "matcher.dao",
+                 "so_matcher_builder.py", "_so_matcher_builder_runtime.py", "so_matcher_builder.dao")
 RESOURCE_PACKAGES = {
     "deepinfer.structure_output": MATCHER_FILES,
     "deepinfer": (*SAMPLING_PARAMS_FILES, *MODEL_CONFIG_FILES),

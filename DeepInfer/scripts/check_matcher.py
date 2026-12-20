@@ -15,6 +15,8 @@ from types import ModuleType, SimpleNamespace as NS
 from unittest.mock import patch
 
 DIR = Path("deepinfer/structure_output")
+BUILDER_SOURCE = "ddfeebfa66c885b7f6cdfbb123e7ebe941f4d9fc9eaae518b125335a85adde39"
+ENGINE_SOURCE = "3ce932c13858116eca7169bf4f4ef4dae573d3a82997f3e8c83d3591fc3c881c"
 SOURCE = "83b69010567a4306d6d435c88d019a302e7ee2d89af01eb037a59e40c0e67ce1"
 
 
@@ -258,7 +260,7 @@ def worker(root, original, furnace):
     if not hasattr(os, "sched_getaffinity"):
         os.sched_getaffinity = lambda pid: {0}
     sys.path[:0] = [str(root), str(Path(__file__).resolve().parent)]
-    starts, calls = [], set()
+    starts, calls, builder_calls = [], set(), set()
 
     def audit(event, args):
         if event == "subprocess.Popen" and Path(args[0]).resolve() == furnace:
@@ -266,6 +268,9 @@ def worker(root, original, furnace):
     sys.addaudithook(audit)
     import xgrammar as x
     import deepinfer.structure_output.matcher as m
+    import deepinfer.structure_output.so_matcher_builder as b
+    from target_sampling_checks.builder import check as check_builder
+    require(Path(b.__file__).resolve() == root/DIR/"so_matcher_builder.py", b.__file__)
     require(Path(m.__file__).resolve() == root/DIR/"matcher.py", m.__file__)
     if root != original:
         invoke = m._dao_invoke
@@ -274,18 +279,31 @@ def worker(root, original, furnace):
             calls.add(name)
             return invoke(namespace, name, arguments)
         m._dao_invoke = traced
+        from deepinfer.structure_output import _so_matcher_builder_runtime as runtime
+        builder_invoke = runtime.invoke
+
+        def traced_builder(namespace, name, arguments):
+            builder_calls.add(name)
+            return builder_invoke(namespace, name, arguments)
+        runtime.invoke = b._dao_invoke = traced_builder
     tokens = x.TokenizerInfo([chr(i+32) for i in range(95)]+["<eos>"], stop_token_ids=[95])
     grammar = x.GrammarCompiler(tokens, max_threads=1).compile_regex("ab")
-    groups = dict(primitives=primitives(m), streams=streams(m, grammar), errors=errors(m),
+    groups = dict(builder=check_builder(original), primitives=primitives(m),
+                  streams=streams(m, grammar), errors=errors(m),
                   futures=futures(m), caller=caller(m, original, grammar))
-    expected = set() if root == original else {root/DIR/"matcher.dao"}
+    expected = set() if root == original else {root/DIR/"matcher.dao", root/DIR/"so_matcher_builder.dao"}
     require(set(starts) == expected, starts)
-    return dict(groups=groups, starts=len(starts), calls=sorted(calls))
+    return dict(groups=groups, starts={p.name: starts.count(p) for p in expected},
+                calls=sorted(calls), builder_calls=sorted(builder_calls))
 
 
 def compare(root, original, furnace):
     path = original/DIR/"matcher.py"
     require(digest(path) == SOURCE, path)
+    builder = original/DIR/"so_matcher_builder.py"
+    require(digest(builder) == BUILDER_SOURCE, builder)
+    require(digest(original/"deepinfer/engine/llm_engine.py") == ENGINE_SOURCE, "engine source changed")
+    builder_names = {n.name for n in ast.walk(ast.parse(builder.read_bytes())) if isinstance(n, ast.FunctionDef)}
     names = set()
     for node in ast.parse(path.read_bytes()).body:
         if isinstance(node, ast.FunctionDef):
@@ -304,6 +322,8 @@ def compare(root, original, furnace):
             results.append(json.loads(output.read_bytes()))
     source, candidate = results
     require(set(candidate["calls"]) == names and len(names) == 25, names.symmetric_difference(candidate["calls"]))
+    require(set(candidate["builder_calls"]) == builder_names and len(builder_names) == 9,
+            builder_names.symmetric_difference(candidate["builder_calls"]))
     hashes = {}
     for name, data in source["groups"].items():
         other = candidate["groups"][name]
@@ -313,9 +333,12 @@ def compare(root, original, furnace):
             at = next((i for i, pair in enumerate(zip(expected, actual)) if pair[0] != pair[1]), min(len(expected), len(actual)))
             raise AssertionError((name, at, expected[max(0, at-80):at+150], actual[max(0, at-80):at+150]))
         hashes[name] = sha256(expected.encode()).hexdigest()
-    files = [DIR/name for name in ("matcher.py", "matcher.dao", "_matcher_runtime.py")]
+    files = [DIR/name for name in ("matcher.py", "matcher.dao", "_matcher_runtime.py",
+                                   "so_matcher_builder.py", "so_matcher_builder.dao", "_so_matcher_builder_runtime.py")]
     return dict(verification_ok=True, direct_project_import=True, project_root=str(root), optimized=not __debug__,
-                source_sha256=SOURCE, furnace_sha256=digest(furnace), furnace_starts={"matcher.dao": candidate["starts"]},
+                source_sha256=SOURCE, furnace_sha256=digest(furnace), furnace_starts=candidate["starts"],
+                builder_source_sha256=BUILDER_SOURCE, engine_source_sha256=ENGINE_SOURCE,
+                builder_calls=sorted(builder_names), builder=source["groups"]["builder"],
                 product_sha256={str(p): digest(root/p) for p in files}, calls=sorted(names), groups=hashes,
                 patterns=len(source["groups"]["primitives"]["tables"]), draft=source["groups"]["caller"]["draft"])
 

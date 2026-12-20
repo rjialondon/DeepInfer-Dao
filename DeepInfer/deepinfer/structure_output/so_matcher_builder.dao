@@ -1,0 +1,172 @@
+震 卷首 展
+# 每次调用的对象由原线程持有。工作线程另起调用，主线程独占待办队列。
+益 "send" "message" {
+    召 "text" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "ask" "request" {
+    召 send request = "ok"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "arg" {
+    小畜 "request" op arg
+    召 ask request = "果"
+}
+
+益 "__init__" {
+    召 act "tokenizer_info" = "ok"
+    召 one "save" "vocab_size" = "ok"
+    召 one "save" "eos_id" = "ok"
+    召 act "bind_cpus" = "bind"
+    艮 bind == 1 { 召 act "initializer" = "ok" }
+    召 act "pool" = "ok"
+    召 one "compiler" 2 = "ok"
+    召 act "replace_pending" = "ok"
+    召 one "created" "SOMatcherBuilder created: max_workers=%d, bind_cpus=%s" = "ok"
+}
+
+益 "_bind_cpu_affinity" {
+    召 act "affinity" = "ok"
+    召 act "nodes" = "ok"
+    召 act "numa" = "failed"
+    艮 failed == 1 {
+        召 one "warning" "SOMatcherBuilder memory binding failed; continuing with default memory policy, cpus=%s" = "ok"
+    } 不然 {
+        召 one "bound" "SOMatcherBuilder worker bound to cpus=%s memory_nodes=%s" = "ok"
+    }
+}
+
+益 "build" {
+    召 act "has_replay" = "present"
+    艮 present == 0 { 召 one "empty" "replay_tokens" = "ok" }
+    召 one "contains" "serialized" = "legacy"
+    艮 legacy == 1 {
+        召 one "invalid" "Offline structured output does not accept serialized grammars; provide schema_type and schema" = "ok"
+    }
+    召 one "contains" "bound_token_ids" = "legacy"
+    艮 legacy == 1 {
+        召 one "invalid" "bound_token_ids is no longer supported; use bound_token_id with a single non-negative integer" = "ok"
+    }
+    召 act "schema" = "ok"
+    召 one "option" "trigger_token_ids" = "present"
+    艮 present == 0 { 召 one "empty" "trigger_token_ids" = "ok" }
+    召 one "option" "bound_token_id" = "ok"
+    召 act "validate" = "valid"
+    艮 valid == 0 {
+        召 act "failed_task" = "ok"
+        召 act "abort" = "ok"
+    } 不然 {
+        召 act "submit_worker" = "ok"
+    }
+    召 act "wrap" = "ok"
+}
+
+益 "_build" {
+    召 act "compile" = "ok"
+    召 act "from_compiled" = "ok"
+    召 act "replay_iter" = "ok"
+    乾 "i" 0
+    复 {
+        召 act "next_token" = "more"
+        艮 more == 0 { 破 }
+        召 act "accept" = "accepted"
+        艮 accepted == 0 {
+            小畜 "error" "rejected" i "SO replay failed: token {token} (idx {index}/{length}) rejected during matcher state restore"
+            召 ask error = "ok"
+        }
+        震 "i" + 1
+    }
+}
+
+益 "submit" {
+    召 act "build" = "ok"
+    召 act "enqueue" = "ok"
+}
+
+益 "pump" {
+    召 act "has_pending" = "pending"
+    艮 pending == 1 {
+        # 沿正在使用的列表遍历，回调可能追加请求。只在正常走完后换队列。
+        召 act "pending_iter" = "ok"
+        复 {
+            召 act "next_request" = "more"
+            艮 more == 0 { 破 }
+            召 act "try_result" = "ready"
+            艮 ready == 0 {
+                召 act "retain" = "ok"
+            } 不然 {
+                召 act "attach" = "ok"
+                召 act "on_ready" = "ok"
+            }
+        }
+        召 act "replace_pending" = "ok"
+    }
+}
+
+益 "shutdown" {
+    召 act "wait_pool" = "ok"
+    召 act "pending_iter" = "ok"
+    复 {
+        召 act "next_request" = "more"
+        艮 more == 0 { 破 }
+        召 act "release" = "ok"
+    }
+    召 act "replace_pending" = "ok"
+    召 act "has_compiler" = "exists"
+    艮 exists == 1 {
+        召 act "close" = "ok"
+        召 one "clear" "_compiler" = "ok"
+    }
+    召 one "clear" "_tokenizer_info" = "ok"
+    召 one "closed" "SOMatcherBuilder pool shut down." = "ok"
+}
+
+益 "dispatch" "name" {
+    乾 "answer" "none"
+    艮 name == "__init__" { 召 __init__ = "ok" }
+    艮 name == "_bind_cpu_affinity" { 召 _bind_cpu_affinity = "ok" }
+    艮 name == "build" {
+        召 build = "ok"
+        乾 "answer" "future"
+    }
+    艮 name == "_build" {
+        召 _build = "ok"
+        乾 "answer" "matcher"
+    }
+    艮 name == "submit" { 召 submit = "ok" }
+    艮 name == "pump" { 召 pump = "ok" }
+    艮 name == "has_pending" {
+        召 act "has_pending" = "present"
+        乾 "answer" "false"
+        艮 present == 1 { 乾 "answer" "true" }
+    }
+    艮 name == "get_num_pending" {
+        召 act "count" = "ok"
+        乾 "answer" "count"
+    }
+    艮 name == "shutdown" { 召 shutdown = "ok" }
+    小畜 "response" "return" answer
+    召 send response = "果"
+}
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 request 0
+    召 dispatch name = "ok"
+}
+艮 卷终

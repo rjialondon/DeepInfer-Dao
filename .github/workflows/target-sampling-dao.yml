@@ -116,6 +116,7 @@ jobs:
             DeepInfer/deepinfer/structure_output/compiler.py
             DeepInfer/deepinfer/structure_output/matcher.py
             DeepInfer/deepinfer/structure_output/so_matcher_builder.py
+            DeepInfer/deepinfer/engine/llm_engine.py
             DeepInfer/deepinfer/structure_output/mask.py
             DeepInfer/deepinfer/worker/cuda_graph_runner.py
             DeepInfer/deepinfer/worker/model_runner.py
@@ -134,7 +135,7 @@ jobs:
           python -I -B DeepInfer/scripts/check_sampler_utils_callers.py --project DeepInfer \
             --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/sampler-utils.json"
 
-      - name: Compare real xgrammar matches, builder replay and native SO rows
+      - name: Compare real xgrammar matches, concurrent builder, engine queue and native SO rows
         run: |
           for mode in normal optimized; do
             flags=()
@@ -161,6 +162,8 @@ jobs:
           for mode in ("normal", "optimized"):
               matched = json.loads(Path(f"matcher-{mode}.json").read_bytes())
               assert matched["verification_ok"] and len(matched["calls"]) == 25
+              assert len(matched["builder_calls"]) == 9
+              assert matched["builder"]["concurrent"] == [["second", 2, 2], ["first", 1, 1]]
               assert matched["optimized"] == (mode == "optimized")
               assert matched["furnace_sha256"] == os.environ["FURNACE_SHA256"]
               for key in matched.keys() - {"furnace_starts", "project_root"}:

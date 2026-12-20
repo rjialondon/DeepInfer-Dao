@@ -121,3 +121,19 @@ with the furnace path in `DEEPINFER_DAO_FURNACE`, CPU PyTorch, xgrammar 0.2.9 an
 Repeat with `-O` to check assertion behavior. The test uses a local 96-token vocabulary, the original
 builder, and the original C++ row selection function compiled against a small metadata fixture.
 It uses ordinary CPU buffers and skips page locking, CUDA events and device-side mask application.
+
+### Asynchronous grammar construction
+
+The same matcher regression now checks seven methods and both nested worker functions from
+`deepinfer/structure_output/so_matcher_builder.py`. Its Dao program controls validation, submission,
+replay and queue transitions. Python owns the executor, native grammar objects, iterators and callbacks.
+The driver calls `pump()` to attach each ready matcher before invoking its callback. An exception in a
+callback leaves the old queue in place, including earlier callbacks that have already run. Retrying the
+entire queue may repeat their effects.
+
+The CPU fixture executes six original LLMEngine methods with small sequence and scheduler stand-ins.
+A two-worker test holds the first compilation until the second result reaches the driver. CPU binding
+and NUMA calls are recorded with substitutes. The check does not change the host's affinity.
+Builder pipes have their own `DEEPINFER_DAO_SO_BUILDER_TIMEOUT_MS` (120000 per read or write) and
+`DEEPINFER_DAO_SO_BUILDER_IDLE_MS` (1500 before release, 0 for immediate release). These limits
+do not interrupt a Python callback, native compilation or an executor join.
