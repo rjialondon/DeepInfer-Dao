@@ -83,3 +83,26 @@ export DEEPINFER_ACCELERATOR=nvidia
 ./build.sh
 python examples/offline_inference.py
 ```
+
+## Model metadata and V4 input preparation
+
+The Python module `deepinfer.model_executor.model_metadata_utils` keeps the public
+signatures, Python enum mapping and object identities. Its
+[Dao program](../deepinfer/model_executor/model_metadata_utils.dao) selects
+compression groups, validates configuration, populates the metadata fields and
+dispatches the prefill or decode callback. Python retains the live objects,
+including the original output buffers. VL prefill updates the result in place.
+
+Set `DEEPINFER_DAO_FURNACE` as above. By default the driver allows 120000 ms per
+pipe read or write and retains idle sessions for 1500 ms. Adjust these with
+`DEEPINFER_DAO_MODEL_METADATA_TIMEOUT_MS` and `DEEPINFER_DAO_MODEL_METADATA_IDLE_MS`.
+Zero idle time releases the sessions after each outer call. Nested calls use
+separate sessions. A transport timeout closes the affected sessions and propagates
+the error. The deadline does not cover Python callbacks or roll back mutations.
+
+The [metadata checks](../scripts/check_model_metadata.py) compare the module
+against the original in both standard and optimized Python. They substitute
+observers for device operations. The base and V4 input suites also run the
+selected metadata through ModelRunner and the native CPU bindings. The isolated
+model and sampling matrices retain their fixed reference inputs and separately
+verify the three delivered metadata files.

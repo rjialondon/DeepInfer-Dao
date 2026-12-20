@@ -284,7 +284,7 @@ def observe_callers(lib, original, project):
 
     lib.set_engram_lookup_table([])
     with ExitStack() as stack:
-        api = stack.enter_context(runners.loaded(original, original, native=lib))
+        api = stack.enter_context(runners.loaded(original, original, native=lib, metadata_project=project))
         model = sys.modules[base.MODEL_METADATA]
         tokenizer = SimpleNamespace(compressed_pad_token=base.PAD, IMAGE_SENTINEL=base.IMAGE)
         stack.enter_context(patch.multiple(

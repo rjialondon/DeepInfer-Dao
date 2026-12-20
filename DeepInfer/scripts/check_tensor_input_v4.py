@@ -379,6 +379,7 @@ def run(args, work, stack):
     if not sealed:
         resources = resource_folder(project)
         expected.add(resources / DRIVER)
+        expected.add(project / "deepinfer/model_executor/model_metadata_utils.dao")
         env[DRIVER_ENV] = str(resources / DRIVER)
         if stack == "v4+base":
             expected.add(resources / BASE_DRIVER)

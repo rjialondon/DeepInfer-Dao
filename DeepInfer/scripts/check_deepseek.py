@@ -17,6 +17,7 @@ import safetensors
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_model_metadata import METADATA, verify_delivery as verify_metadata
 from check_attention import digest, launcher, sha, signatures
 from check_model_runner import Calls as RunnerCalls, MODULES as PREVIOUS_MODULES
 from check_worker import BASELINE, compare, count_starts, read_starts, starts_report
@@ -57,11 +58,12 @@ def products():
 
 
 def check_inputs(project, original, native_source):
+    verify_metadata(project)
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"The reference manifest differs from {BASELINE}")
     ref = draft_loader.decoder_reference
-    replaced = {runner_loader.LAYER_UTILS, runner_loader.MODEL_OUTPUT, runner_loader.DECODE_PERF_CACHE, draft_loader.PARAMS, target_loader.SAMPLER, target_loader.UTILS, *map(str, MODULES.values()), ref.PATH, loader.draft_cache.YOCO, ref.HC_PATH, ref.CROSS_PATH,
+    replaced = {METADATA, runner_loader.LAYER_UTILS, runner_loader.MODEL_OUTPUT, runner_loader.DECODE_PERF_CACHE, draft_loader.PARAMS, target_loader.SAMPLER, target_loader.UTILS, *map(str, MODULES.values()), ref.PATH, loader.draft_cache.YOCO, ref.HC_PATH, ref.CROSS_PATH,
                 str(loader.HF_WEIGHTS), str(loader.HF_NAMES), str(loader.HF_LOADING),
                 "deepinfer/model_executor/eplb/policy.py", "deepinfer/model_config_loader.py"}
     for path, expected in sources.items():

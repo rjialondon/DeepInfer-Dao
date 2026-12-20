@@ -454,6 +454,7 @@ def run(args, work, candidate):
     paths = [Path(p).resolve() for p in log.read_text().splitlines()] if log.exists() else []
     if candidate:
         require(resource_folder(project) / DRIVER in paths, (project, paths))
+        require(project / "deepinfer/model_executor/model_metadata_utils.dao" in paths, paths)
         require(all(p.is_relative_to(project) for p in paths), ("driver outside candidate", paths))
     else:
         require(not paths, ("sealed path launched furnace", paths))

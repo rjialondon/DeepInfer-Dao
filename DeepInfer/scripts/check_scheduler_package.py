@@ -65,12 +65,13 @@ CROSS_LAYER_FILES = ("cross_layer.py", "_cross_layer_runtime.py", "_cross_layer_
 SAMPLING_PARAMS_FILES = ("sampling_params.py", "_sampling_params_runtime.py", "_sampling_params_driver.dao", "sampling_params.dao")
 HF_CONFIG_FILES = ("config.py", "_config_runtime.py", "_config_driver.dao", "config.dao")
 MODEL_CONFIG_FILES = ("model_config_loader.py", "_model_config_loader_runtime.py", "_model_config_loader_driver.dao", "model_config_loader.dao")
+MODEL_METADATA_FILES = ("model_metadata_utils.py", "_model_metadata_utils_runtime.py", "model_metadata_utils.dao")
 LAYER_UTILS_FILES = ("layer_utils.py", "_layer_utils_runtime.py", "_layer_utils_driver.dao", "layer_utils.dao")
 MODEL_OUTPUT_FILES = ("model_output.py", "_model_output_runtime.py", "_model_output_driver.dao", "model_output.dao")
 DECODE_PERF_FILES = ("decode_perf_cache.py", "_decode_perf_cache_runtime.py", "_decode_perf_cache_driver.dao", "decode_perf_cache.dao")
 RESOURCE_PACKAGES = {
     "deepinfer": (*SAMPLING_PARAMS_FILES, *MODEL_CONFIG_FILES),
-    "deepinfer.model_executor": (*LAYER_UTILS_FILES, *MODEL_OUTPUT_FILES),
+    "deepinfer.model_executor": (*LAYER_UTILS_FILES, *MODEL_METADATA_FILES, *MODEL_OUTPUT_FILES),
     EPLB_PACKAGE: EPLB_FILES,
     "deepinfer.model_executor.layers.tilelang_ops": ("eplb_schedule.py", "_eplb_schedule_runtime.py",
                                                    "_eplb_schedule_driver.dao", "eplb_schedule.dao"),
@@ -92,7 +93,7 @@ def compare_relocated_cpu_report(component, checkout, installed):
         if field == "project_root":
             continue
         if field == "furnace_starts" and component in {
-            "hf_config", "model_config_loader", "layer_utils", "model_output", "decode_perf_callers"
+            "hf_config", "model_config_loader", "model_metadata", "layer_utils", "model_output", "decode_perf_callers"
         }:
             actual = installed[field]
             assert expected and expected.keys() == actual.keys(), (component, field)
@@ -670,6 +671,7 @@ int main() {
     component_checks = (
         ("hf_config", "check_hf_config.py", hf_config_original, Path("deepinfer/hugging_face"), HF_CONFIG_FILES),
         ("model_config", "check_model_config_loader.py", model_config_original, Path("deepinfer"), MODEL_CONFIG_FILES),
+        ("model_metadata", "check_model_metadata.py", layer_utils_original, Path("deepinfer/model_executor"), MODEL_METADATA_FILES),
         ("layer_utils", "check_layer_utils.py", layer_utils_original, Path("deepinfer/model_executor"), LAYER_UTILS_FILES),
         ("model_output", "check_model_output.py", model_output_original, Path("deepinfer/model_executor"), MODEL_OUTPUT_FILES),
         ("decode_perf_cache", "check_decode_perf_cache.py", decode_perf_original, WORKER_DIR, DECODE_PERF_FILES),

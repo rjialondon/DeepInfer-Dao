@@ -1,0 +1,427 @@
+震 卷首 展
+
+# 请求中用名字指代入参和库对象，用整数指代本次调用的中间对象。
+# count 和 test 直接返回长度和真假。张量、字典、回调都留在调用线程。
+益 "ask" "request" {
+    召 "text" 【山火贲卦】 序列化 request
+    召 【水风井卦】 倾诉 text "\n"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "answer" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 answer 0
+}
+
+益 "one" "op" "a" {
+    小畜 "request" op a
+    召 ask request = "果"
+}
+
+益 "two" "op" "a" "b" {
+    小畜 "request" op a b
+    召 ask request = "果"
+}
+
+益 "three" "op" "a" "b" "c" {
+    小畜 "request" op a b c
+    召 ask request = "果"
+}
+
+益 "put" "key" "value" {
+    召 three "setattr" "self" key value = "果"
+}
+
+益 "copy_field" "source" "key" "default" "target" {
+    召 three "attr" source key default = "v"
+    召 put target v = "果"
+}
+
+益 "copy_flag" "source" "key" "target" {
+    召 three "attr" source key "false" = "v"
+    召 two "call" "bool" v = "flag"
+    召 put target flag = "果"
+}
+
+益 "runtime_layers" {
+    召 three "attr" "cfg" "attn_module_list" "empty" = "rows"
+    召 two "test" "truth" rows = "present"
+    艮 present == 0 { 乾 "rows" "empty" }
+    召 two "attr" "cfg" "num_hidden_layers" = "n"
+    召 three "call" "iter_runtime_attn_modules" rows n = "果"
+}
+
+益 "derive_compress_ratios" {
+    召 runtime_layers = "it"
+    召 two "unzip" it "cfg" = "attn_cfgs"
+    召 one "count" attn_cfgs = "n"
+    召 one "call" "set" = "dense"
+    召 one "call" "set" = "sparse"
+    # 稠密与稀疏各遍历一次，后者无需压缩率为正。
+    乾 "i" 0
+    复 {
+        艮 i >= n { 破 }
+        召 two "index" attn_cfgs i = "c"
+        召 three "attr" c "kv_compress_ratio" "zero" = "ratio"
+        召 two "test" "positive" ratio = "positive"
+        艮 positive == 1 {
+            召 three "attr" c "index_topk" "zero" = "k"
+            召 three "test" "equal" k "zero" = "plain"
+            艮 plain == 1 {
+                召 two "attr" c "kv_compress_ratio" = "value"
+                召 three "method" dense "add" value = "added"
+            }
+        }
+        震 "i" + 1
+    }
+    乾 "i" 0
+    复 {
+        艮 i >= n { 破 }
+        召 two "index" attn_cfgs i = "c"
+        召 three "attr" c "index_topk" "zero" = "k"
+        召 two "test" "positive" k = "indexed"
+        艮 indexed == 1 {
+            召 two "attr" c "kv_compress_ratio" = "value"
+            召 three "method" sparse "add" value = "added"
+        }
+        震 "i" + 1
+    }
+    召 two "call" "sorted" dense = "d"
+    召 two "call" "sorted" sparse = "s"
+    召 two "tuple" d s = "果"
+}
+
+益 "derive_main_kv_cache_num_per_channels" {
+    乾 "channels" 32
+    召 two "test" "truth" "is_swa" = "swa"
+    艮 swa == 0 {
+        召 two "attr" "cfg" "use_fp4_sparse_kv" = "mode"
+        召 two "test" "truth" mode = "fp4"
+        艮 fp4 == 1 { 乾 "channels" 16 }
+    }
+    召 one "literal" channels = "果"
+}
+
+益 "validate_compression" "layers" {
+    召 one "count" layers = "n"
+    乾 "i" 0
+    # 先写全表再验证。异常时调用者仍能观察到已经写入的字段。
+    召 one "call" "list" = "ratios"
+    复 {
+        艮 i >= n { 破 }
+        召 two "index" layers i = "layer"
+        召 two "attr" layer "cfg" = "c"
+        召 three "attr" c "kv_compress_ratio" "zero" = "value"
+        召 three "method" ratios "append" value = "added"
+        震 "i" + 1
+    }
+    召 put "kv_compress_ratio_list" ratios = "done"
+    召 two "attr" "self" "kv_compress_ratio_list" = "actual"
+    小畜 "check" "test" "subset" actual 0 1 2
+    召 ask check = "valid"
+    艮 valid == 0 {
+        召 two "error" "value" "Only C1/C2 compression is supported; C4 and C128 have been removed" = "failed"
+    }
+    乾 "i" 0
+    复 {
+        艮 i >= n { 破 }
+        召 two "index" layers i = "layer"
+        召 two "attr" layer "cfg" = "c"
+        召 three "get" c "compress_overlap" "false" = "flag"
+        召 two "test" "truth" flag = "overlap"
+        艮 overlap == 1 {
+            召 two "error" "value" "Compression overlap is no longer supported" = "failed"
+        }
+        震 "i" + 1
+    }
+    召 two "attr" "self" "kv_compress_ratio_list" = "actual"
+    召 two "call" "any" actual = "flag"
+    召 two "test" "truth" flag = "compressed"
+    艮 compressed == 1 {
+        召 three "get" "cfg" "use_ape" "true" = "ape"
+        召 two "test" "truth" ape = "enabled"
+        艮 enabled == 1 {
+            召 two "error" "value" "Compression APE is no longer supported; use an APE-free checkpoint" = "failed"
+        }
+    }
+    乾 "果" n
+}
+
+益 "attention_fields" "layers" "debug" {
+    召 two "call" "derive_compress_ratios" "cfg" = "pair"
+    召 one "unpack2" pair = "items"
+    召 two "index" items 0 = "dense"
+    召 put "dense_compress_ratios" dense = "ok"
+    召 two "index" items 1 = "sparse"
+    召 put "sparse_compress_ratios" sparse = "ok"
+    召 two "project" layers "cfg" = "attn"
+    召 three "column" attn "index_topk" "zero" = "v"
+    召 put "topk_tokens" v = "ok"
+    召 three "positive_column" attn "index_topk" "zero" = "v"
+    召 put "is_sparse" v = "ok"
+    召 three "positive_column" attn "n_packed_heads" "zero" = "v"
+    召 put "has_packed_kv_list" v = "ok"
+    召 three "column" attn "use_swa" "true" = "v"
+    召 put "use_swa_list" v = "ok"
+    召 two "attr" "cfg" "use_fp4_sparse_kv" = "v"
+    召 put "use_fp4_sparse_kv" v = "ok"
+    召 three "column" attn "attn_index" "none" = "index_cfgs"
+    召 three "column" index_cfgs "index_n_heads" "zero" = "v"
+    召 put "index_attn_num_heads" v = "ok"
+    召 three "column" index_cfgs "index_head_dim" "zero" = "v"
+    召 put "index_attn_head_dim" v = "ok"
+    召 three "flag_column" index_cfgs "use_kproj" "false" = "v"
+    召 put "indexer_use_kproj_list" v = "ok"
+    召 two "attr" "self" "index_attn_num_heads" = "counts"
+    召 one "count" counts = "n"
+    召 one "call" "set" = "heads"
+    乾 "i" 0
+    复 {
+        艮 i >= n { 破 }
+        召 two "index" counts i = "h"
+        召 two "test" "positive" h = "positive"
+        艮 positive == 1 { 召 three "method" heads "add" h = "ok" }
+        震 "i" + 1
+    }
+    艮 debug == 1 {
+        召 one "count" heads = "size"
+        艮 size > 1 {
+            召 three "error" "unique" "index_attn_num_heads not globally unique: " heads = "failed"
+        }
+    }
+    乾 "果" "none"
+}
+
+益 "model_fields" "layers" "debug" {
+    召 one "len" layers = "n"
+    召 three "call" "build_shared_layer_metadata" "cfg" n = "shared"
+    召 put "shared_layer_metadata" shared = "ok"
+    召 copy_flag "cfg" "fp8_attn" "fp8_attn" = "ok"
+    召 two "attr" "cfg" "num_hidden_layers" = "default_n"
+    召 copy_field "cfg" "n_prefill_layer" default_n "n_prefill_layer" = "ok"
+    召 three "attr" "cfg" "window_size" "window" = "window"
+    召 two "index" window 0 = "width"
+    召 put "window_size" width = "ok"
+    召 copy_field "cfg" "head_dim" "zero" "q_head_dim" = "ok"
+    召 copy_field "cfg" "head_dim" "zero" "v_head_dim" = "ok"
+    召 copy_field "cfg" "o_lora_rank" "zero" "o_head_dim" = "ok"
+    召 copy_field "cfg" "o_groups" "zero" "n_wv_group" = "ok"
+    召 copy_field "cfg" "hidden_size" "zero" "n_embed" = "ok"
+    召 copy_field "cfg" "num_hidden_layers" "zero" "n_layer" = "ok"
+    召 copy_field "cfg" "num_attention_heads" "zero" "n_head" = "ok"
+    召 copy_field "cfg" "q_lora_rank" "zero" "q_lora_rank" = "ok"
+    召 two "attr" "self" "n_layer" = "total"
+    召 three "attr" "cfg" "n_prefill_layer" total = "prefill"
+    召 two "attr" "self" "n_layer" = "total"
+    召 two "less" prefill total = "yoco"
+    召 put "yoco_enabled" yoco = "ok"
+    召 two "attr" "envs" "DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE" = "mode"
+    召 three "test" "different" mode "off" = "truncate"
+    艮 truncate == 1 {
+        艮 debug == 1 {
+            召 two "attr" "self" "yoco_enabled" = "yoco"
+            召 two "test" "truth" yoco = "valid"
+            艮 valid == 0 { 召 one "error" "assert" = "failed" }
+            召 two "test" "positive" prefill = "valid"
+            艮 valid == 0 { 召 one "error" "assert" = "failed" }
+            召 two "attr" "envs" "DEEPINFER_YOCO_PREFILL_KEEP_TOKENS" = "keep"
+            召 two "test" "positive" keep = "valid"
+            艮 valid == 0 { 召 one "error" "assert" = "failed" }
+        }
+    }
+    召 copy_field "cfg" "kv_lora_rank" "none" "kv_lora_rank" = "果"
+}
+
+益 "expert_fields" "debug" {
+    召 three "attr" "cfg" "moe" "none" = "moe"
+    艮 debug == 1 {
+        召 two "test" "missing" moe = "missing"
+        艮 missing == 1 { 召 two "error" "assert" "只支持 MoE 模型（V4.1）" = "failed" }
+    }
+    召 copy_field moe "n_routed_experts" "zero" "n_routed_experts" = "ok"
+    召 copy_flag "cfg" "fp8_mlp" "fp8_mlp" = "ok"
+    召 copy_field moe "num_experts_per_tok" "zero" "moe_top_k" = "ok"
+    召 copy_field moe "n_shared_experts" "zero" "n_shared_experts" = "ok"
+    召 copy_field "cfg" "vocab_size" "zero" "vocab_size" = "ok"
+    召 two "attr" moe "moe_intermediate_size" = "size"
+    召 put "moe_intermediate_size" size = "ok"
+    召 three "attr" "cfg" "engram" "none" = "raw"
+    召 two "test" "truth" raw = "present"
+    艮 present == 0 { 乾 "raw" "mapping" }
+    召 two "call" "AttrDict" raw = "config"
+    召 put "engram_cfg" config = "ok"
+    召 two "attr" "self" "engram_cfg" = "config"
+    召 copy_flag config "fp8_proj" "engram_fp8_proj" = "ok"
+    艮 debug == 1 {
+        召 two "attr" "self" "engram_enabled" = "flag"
+        召 two "test" "truth" flag = "enabled"
+        艮 enabled == 1 {
+            召 two "attr" "self" "engram_cfg" = "config"
+            召 two "attr" config "enable_tokenizer_compression" = "v"
+            召 two "test" "truth" v = "valid"
+            艮 valid == 0 {
+                召 two "error" "assert" "engram requires engram_cfg.enable_tokenizer_compression=True" = "failed"
+            }
+        }
+    }
+    乾 "果" "none"
+}
+
+益 "select_inputs" {
+    召 three "test" "contains" "cfg" "vision" = "vl"
+    艮 vl == 1 { 召 three "test" "contains" "cfg" "aligner" = "vl" }
+    乾 "flag" "false"
+    艮 vl == 1 { 乾 "flag" "true" }
+    召 put "is_vl" flag = "ok"
+    召 two "attr" "self" "is_vl" = "mode"
+    召 two "test" "truth" mode = "enabled"
+    艮 enabled == 1 {
+        召 two "attr" "cfg" "aligner" = "aligner"
+        召 two "attr" aligner "downsample_ratio" = "ratio"
+        召 put "aligner_downsample_ratio" ratio = "ok"
+    }
+    召 two "method" "self" "get_input_metadata_class_and_prepare_inputs_func" = "selected"
+    召 one "unpack3" selected = "items"
+    召 two "index" items 0 = "cls"
+    召 put "input_metadata_class" cls = "ok"
+    召 two "index" items 1 = "prompt"
+    召 put "prepare_prompt" prompt = "ok"
+    召 two "index" items 2 = "decode"
+    召 put "prepare_decode" decode = "果"
+}
+
+益 "ModelMetadata__init__" "debug" {
+    召 copy_field "cfg" "hc_enabled" "false" "hc_enabled" = "ok"
+    召 copy_field "cfg" "hc_mult" "one" "hc_mult" = "ok"
+    召 copy_field "cfg" "hc_shifted" "false" "hc_shifted" = "ok"
+    召 runtime_layers = "it"
+    召 one "unzip" it = "layers"
+    召 validate_compression layers = "n"
+    召 attention_fields layers debug = "ok"
+    召 model_fields layers debug = "ok"
+    召 expert_fields debug = "ok"
+    召 select_inputs = "ok"
+    乾 "果" "none"
+}
+
+益 "engram_enabled" {
+    召 two "attr" "self" "engram_cfg" = "config"
+    召 two "call" "bool" config = "果"
+}
+
+益 "ngram_pad_id" {
+    召 two "attr" "CompressedTokenizer" "compressed_pad_token" = "果"
+}
+
+益 "resolved_tokens_per_block" {
+    召 one "literal" 128 = "果"
+}
+
+益 "kvcache_align_to" {
+    召 one "literal" 128 = "果"
+}
+
+益 "get_input_metadata_class_and_prepare_inputs_func" {
+    召 two "attr" "envs" "DEEPINFER_ZERO_OVERHEAD_SCHEDULING" = "setting"
+    召 two "test" "truth" setting = "zos"
+    乾 "decode" "prepare_decode_v4"
+    艮 zos == 1 { 乾 "decode" "prepare_decode_v4_zos" }
+    召 two "attr" "self" "is_vl" = "flag"
+    召 two "test" "truth" flag = "vl"
+    乾 "cls" "InputMetadataV4"
+    艮 vl == 1 { 乾 "cls" "InputMetadataV4VL" }
+    召 three "tuple" cls "prepare_prompt_v4" decode = "果"
+}
+
+益 "assign_field" "args" "name" "obj" "field" {
+    召 two "attr" obj field = "value"
+    召 three "setattr" args name value = "果"
+}
+
+益 "prepare_inputmetadata_dict" {
+    召 two "index" "seq_metadata_list" 0 = "first"
+    召 two "attr" first "is_prompt" = "is_prompt"
+    召 two "test" "truth" is_prompt = "prompt"
+    艮 prompt == 1 {
+        召 two "attr" "self" "prepare_prompt" = "prepare_func"
+    } 不然 {
+        召 two "attr" "self" "prepare_decode" = "prepare_func"
+    }
+    召 one "call" "PrepareArgs" = "args"
+    召 three "setattr" args "seq_metadata_list" "seq_metadata_list" = "ok"
+    召 three "setattr" args "block_size" "block_size" = "ok"
+    召 two "attr" "self" "engram_enabled" = "flag"
+    召 two "test" "truth" flag = "enabled"
+    乾 "ngram" "zero"
+    艮 enabled == 1 {
+        召 two "attr" "self" "engram_cfg" = "config"
+        召 two "attr" config "engram_max_ngram_size" = "ngram"
+    }
+    召 three "setattr" args "max_ngram_size" ngram = "ok"
+    召 assign_field args "engram_compressed_pad_token" "self" "ngram_pad_id" = "ok"
+    召 assign_field args "image_sentinel" "CompressedTokenizer" "IMAGE_SENTINEL" = "ok"
+    召 assign_field args "force_load_balance" "envs" "DEEPINFER_FORCE_LOAD_BALANCE" = "ok"
+    召 two "test" "truth" is_prompt = "prompt"
+    艮 prompt == 1 {
+        召 two "method" "PG" "context_parallel_group" = "group"
+        召 two "method" group "size" = "size"
+        召 three "setattr" args "cp_size" size = "ok"
+    } 不然 {
+        召 three "setattr" args "is_prompt" "false" = "ok"
+        召 three "setattr" args "max_num_blocks" "max_num_blocks" = "ok"
+        召 three "setattr" args "out" "out_dict" = "ok"
+    }
+    召 three "setattr" args "window_size" "window_size" = "ok"
+    召 three "setattr" args "swa_block_size" "swa_block_size" = "ok"
+    召 two "attr" "envs" "DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE" = "name"
+    召 two "item" "YOCO_PREFILL_TRUNCATION_MODES" name = "mode"
+    召 three "setattr" args "yoco_prefill_truncation_mode" mode = "ok"
+    召 assign_field args "yoco_prefill_keep_tokens" "envs" "DEEPINFER_YOCO_PREFILL_KEEP_TOKENS" = "ok"
+    召 assign_field args "max_backtracking_tokens" "envs" "DEEPINFER_MAX_BACKTRACKING_TOKENS" = "ok"
+    召 assign_field args "dense_compress_ratios" "self" "dense_compress_ratios" = "ok"
+    召 assign_field args "sparse_compress_ratios" "self" "sparse_compress_ratios" = "ok"
+    召 two "test" "missing" "metadata_zos" = "missing"
+    艮 missing == 1 {
+        召 two "call" prepare_func args = "ret_dict"
+    } 不然 {
+        召 three "call" prepare_func args "metadata_zos" = "ret_dict"
+    }
+    召 two "attr" "self" "is_vl" = "flag"
+    召 two "test" "truth" flag = "vl"
+    艮 vl == 1 {
+        召 two "test" "truth" is_prompt = "prompt"
+        艮 prompt == 1 {
+            召 two "attr" "self" "aligner_downsample_ratio" = "ratio"
+            召 three "call" "prepare_input_metadata_vl" "seq_metadata_list" ratio = "multi"
+            召 three "method" ret_dict "update" multi = "ok"
+        }
+    }
+    乾 "果" ret_dict
+}
+
+益 "dispatch" "name" "debug" {
+    乾 "result" "none"
+    艮 name == "derive_compress_ratios" { 召 derive_compress_ratios = "result" }
+    艮 name == "derive_main_kv_cache_num_per_channels" { 召 derive_main_kv_cache_num_per_channels = "result" }
+    艮 name == "__init__" { 召 ModelMetadata__init__ debug = "result" }
+    艮 name == "engram_enabled" { 召 engram_enabled = "result" }
+    艮 name == "ngram_pad_id" { 召 ngram_pad_id = "result" }
+    艮 name == "resolved_tokens_per_block" { 召 resolved_tokens_per_block = "result" }
+    艮 name == "kvcache_align_to" { 召 kvcache_align_to = "result" }
+    艮 name == "get_input_metadata_class_and_prepare_inputs_func" { 召 get_input_metadata_class_and_prepare_inputs_func = "result" }
+    艮 name == "prepare_inputmetadata_dict" { 召 prepare_inputmetadata_dict = "result" }
+    小畜 "done" "return" result
+    召 "text" 【山火贲卦】 序列化 done
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+复 {
+    召 "wire" 【水风井卦】 汲水
+    艮 wire == "" { 破 }
+    召 "entry" 【山火贲卦】 反序列化 wire
+    召 "name" 【巽为风卦】 项 entry 0
+    召 "debug" 【巽为风卦】 项 entry 1
+    召 dispatch name debug = "unused"
+}
+艮 卷终

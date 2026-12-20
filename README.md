@@ -8,7 +8,9 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-主仓登记的 298 个业务源文件中有 **37 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+主仓登记的 298 个业务源文件中有 **38 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+
+模型元数据管理已接入道码。给同样的层配置，主 KV 在 FP4 模式下每 16 个值共用一个缩放因子，滑窗 KV 仍为 32 个。构造器按原顺序校验压缩率、共享层和 Engram 配置，为预填、解码与重叠调度选择入口。CPU 对拍比较 9 个可调用入口、准备参数、异常和出错前已写入的字段。设备操作仍由原有后端执行。[道码](DeepInfer/deepinfer/model_executor/model_metadata_utils.dao) · [独立对拍](DeepInfer/scripts/check_model_metadata.py) · [V4 调用验证](DeepInfer/scripts/check_tensor_input_v4_callers.py)
 
 提示词分段处理时，`ModelRunner.post_process` 通过原生绑定调用道码，逐行决定跳过、初始化、追加和返回历史。一个 7 个 token 的请求分两段预填，第一段返回空列表，第二段返回累计的 6 个对数概率。概率保存在请求的双精度向量中。[道码入口](DeepInfer/csrc/engine/process_output.dao) · [原生与调用方对拍](DeepInfer/scripts/check_process_output.py)
 

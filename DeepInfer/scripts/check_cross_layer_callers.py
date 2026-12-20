@@ -161,7 +161,7 @@ def callers(root, topology, published_yoco, torch, support_root):
         load_caller(support_root, LAYER_UTILS)
         cross = load(PKG + ".cross_layer", topology)
         try:
-            metadata = load_caller(root, "deepinfer/model_executor/model_metadata_utils.py")
+            metadata = load_caller(support_root, "deepinfer/model_executor/model_metadata_utils.py")
             cache = load_caller(root, "deepinfer/worker/cache_engine.py")
             install_builder_leaves(torch)
             builder = load_caller(root, str(V4 / "builder.py"))
@@ -350,7 +350,7 @@ def observe(root, topology, delivered, support_root, published_yoco=None):
             expected = PREVIOUS_YOCO_SHA[rel]
         if rel != str(V4 / "cross_layer.py"):
             # Keep the config and layer iterators fixed while comparing topology implementations.
-            dependency_root = support_root if rel in (CONFIG_LOADER, LAYER_UTILS) else root
+            dependency_root = support_root if rel in (CONFIG_LOADER, LAYER_UTILS, "deepinfer/model_executor/model_metadata_utils.py") else root
             assert sha(dependency_root / rel) == expected, rel
     if not delivered:
         assert sha(topology) == SOURCE_SHA[str(V4 / "cross_layer.py")]

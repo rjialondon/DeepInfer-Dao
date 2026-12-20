@@ -212,8 +212,8 @@ def observe_callers(lib, original, project):
 
     try:
         with ExitStack() as stack:
-            # Hold the Python caller and device adapters constant on both sides.
-            api = stack.enter_context(runners.loaded(original, original, native=lib))
+            # Pin ModelRunner and device adapters, then exercise the selected metadata and native inputs.
+            api = stack.enter_context(runners.loaded(original, original, native=lib, metadata_project=project))
             model_meta = sys.modules[MODEL_METADATA]
             group = SimpleNamespace(context_parallel_group=lambda: SimpleNamespace(size=lambda: 1))
             flags = SimpleNamespace(DEEPINFER_FORCE_LOAD_BALANCE=True, DEEPINFER_ZERO_OVERHEAD_SCHEDULING=False,

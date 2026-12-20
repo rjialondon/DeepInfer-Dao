@@ -319,7 +319,7 @@ setuptools.setup(
         ],
         "deepinfer.hugging_face": ["weights.dao", "names.dao", "loading.dao", "_loading_driver.dao", "config.dao", "_config_driver.dao"],
         "deepinfer.model_executor": [
-            "layer_utils.dao", "_layer_utils_driver.dao", "model_output.dao", "_model_output_driver.dao",
+            "model_metadata_utils.dao", "layer_utils.dao", "_layer_utils_driver.dao", "model_output.dao", "_model_output_driver.dao",
         ],
         "deepinfer.model_executor.eplb": ["policy.dao", "_policy_driver.dao"],
         "deepinfer.model_executor.layers.tilelang_ops": ["eplb_schedule.dao", "_eplb_schedule_driver.dao"],

@@ -16,6 +16,7 @@ import numpy
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_model_metadata import METADATA, verify_delivery as verify_metadata
 from check_attention import digest, launcher, sha, signatures
 from check_worker import (BASELINE, Calls as WorkerCalls, MODULES as WORKER_MODULES, compare,
                           count_starts, products as worker_products, read_starts, starts_report)
@@ -46,11 +47,12 @@ def source_paths():
 
 
 def check_inputs(project, original, native_source):
+    verify_metadata(project)
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"Original source manifest differs from {BASELINE}")
     ref = draft_loader.decoder_reference
-    replaced = {stack.CONFIG, loader.LAYER_UTILS, loader.MODEL_OUTPUT, loader.DECODE_PERF_CACHE, loader.PARAMS, target_loader.SAMPLER, target_loader.UTILS, *map(str, MODULES.values()), feedback.CAUSAL, draft_cache.YOCO, ref.PATH, ref.HC_PATH, ref.CROSS_PATH}
+    replaced = {METADATA, stack.CONFIG, loader.LAYER_UTILS, loader.MODEL_OUTPUT, loader.DECODE_PERF_CACHE, loader.PARAMS, target_loader.SAMPLER, target_loader.UTILS, *map(str, MODULES.values()), feedback.CAUSAL, draft_cache.YOCO, ref.PATH, ref.HC_PATH, ref.CROSS_PATH}
     for path, expected in sources.items():
         if path.startswith("csrc/"):
             if path in native.DELIVERED_FILES and sha(native_source / path) != expected:

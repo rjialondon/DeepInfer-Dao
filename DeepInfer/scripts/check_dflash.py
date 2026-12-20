@@ -13,6 +13,7 @@ from unittest.mock import patch
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_model_metadata import METADATA, verify_delivery as verify_metadata
 from check_attention import digest, launcher, sha, signatures
 from attention_checks import loader as attn_loader
 from mlp_checks import loader as mlp_loader, numerics as mlp_numerics
@@ -45,12 +46,13 @@ def source_paths():
 
 
 def check_inputs(project, original):
+    verify_metadata(project)
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError("The reference manifest does not match the e52cbdd baseline")
     ref = loader.decoder_reference
     for name, expected in sources.items():
-        if name in {loader.PARAMS, target_loader.SAMPLER, target_loader.UTILS, cache.RUNNER, cache.MODEL, cache.MODEL_OUTPUT, cache.YOCO, ref.PATH, ref.HC_PATH, ref.CROSS_PATH} or Path(name) in MODULES.values():
+        if name in {METADATA, loader.PARAMS, target_loader.SAMPLER, target_loader.UTILS, cache.RUNNER, cache.MODEL, cache.MODEL_OUTPUT, cache.YOCO, ref.PATH, ref.HC_PATH, ref.CROSS_PATH} or Path(name) in MODULES.values():
             continue
         if name.startswith("vendor/") and not (project / name).exists():
             continue

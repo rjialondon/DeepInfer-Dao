@@ -20,13 +20,14 @@ PRODUCT = ("model_runner.py", "model_runner.dao", "_model_runner_runtime.py", "_
 SHARED = (REL / "_worker_runtime.py", Path("deepinfer/model_executor/models/mtp/_dflash_runtime.py"),
           Path("deepinfer/model_executor/models/v4_modules/_attn_runtime.py"))
 PARAMS = "deepinfer/sampling_params.py"
+MODEL_METADATA = "deepinfer/model_executor/model_metadata_utils.py"
 LAYER_UTILS = "deepinfer/model_executor/layer_utils.py"
 MODEL_OUTPUT = "deepinfer/model_executor/model_output.py"
 DECODE_PERF_CACHE = "deepinfer/worker/decode_perf_cache.py"
 SUPPORT = (
     PARAMS, MODEL_OUTPUT, "deepinfer/model_executor/sampling_inputs.py",
     LAYER_UTILS, "deepinfer/model_executor/layers/mtp_info_pool.py",
-    "deepinfer/model_executor/models/v4_modules/cross_layer.py", "deepinfer/model_executor/model_metadata_utils.py",
+    "deepinfer/model_executor/models/v4_modules/cross_layer.py", MODEL_METADATA,
     "deepinfer/model_executor/input_metadata/__init__.py", "deepinfer/model_executor/input_metadata/input_metadata.py",
     "deepinfer/model_executor/input_metadata/dflash.py", "deepinfer/model_executor/input_metadata/yoco.py",
     "deepinfer/model_executor/parallel_utils/communication_op.py",
@@ -62,7 +63,7 @@ def selected(source, path, names, namespace):
 
 
 @contextmanager
-def loaded(project, original, *, runner_project=None, worker_project=None, sampling_project=None, native=None, graph_subjects=False):
+def loaded(project, original, *, runner_project=None, worker_project=None, sampling_project=None, native=None, graph_subjects=False, metadata_project=None):
     import threading
     import torch
 
@@ -134,10 +135,15 @@ def loaded(project, original, *, runner_project=None, worker_project=None, sampl
             selected(runner, ep, SELECTIONS[ep], vars(eplb))
             # Historical single-piece comparisons use sealed support. The cache caller
             # integration loads both graph subjects normally from its selected package.
+            # Keep the mixed worker matrix fixed. The native input suites also exercise
+            # the selected metadata implementation through the real ModelRunner.
+            metadata_root = Path(metadata_project or original).resolve()
             sealed_support = [PARAMS, LAYER_UTILS]
             if not graph_subjects:
                 sealed_support.extend((MODEL_OUTPUT, DECODE_PERF_CACHE))
             def support_path(path):
+                if path == MODEL_METADATA:
+                    return metadata_root / path
                 return (original if path in (*sealed_support, decoder_reference.CROSS_PATH) else runner) / path
 
             for path in [*SUPPORT, str(REL / "model_runner.py")]:
@@ -157,15 +163,21 @@ def loaded(project, original, *, runner_project=None, worker_project=None, sampl
                         else:
                             value = type(name, (), {}) if name[:1].isupper() else missing(key)
                         setattr(obj, name, value)
-            for path in sealed_support:
+            def install_support(root, path):
                 name = module_name(path)
-                spec = importlib.util.spec_from_file_location(name, original / path)
+                spec = importlib.util.spec_from_file_location(name, root / path)
                 support = importlib.util.module_from_spec(spec)
                 sys.modules[name] = support
                 spec.loader.exec_module(support)
                 parent, _, short = name.rpartition(".")
                 setattr(sys.modules[parent], short, support)
+
+            for path in sealed_support:
+                install_support(original, path)
             decoder_reference.load(original, module_name=decoder_reference.CROSS_MODULE)
+            if metadata_root != original:
+                install_support(metadata_root, "deepinfer/model_executor/_model_metadata_utils_runtime.py")
+            install_support(metadata_root, MODEL_METADATA)
             api = importlib.import_module(module)
             worker._base.ModelRunner, worker._base.CacheEngine = api.ModelRunner, api.CacheEngine
             api._worker, api._bound_native = worker, native
