@@ -63,6 +63,7 @@ EPLB_FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.d
 HC_FILES = ("hc.py", "_hc_runtime.py", "_hc_driver.dao", "hc.dao")
 CROSS_LAYER_FILES = ("cross_layer.py", "_cross_layer_runtime.py", "_cross_layer_driver.dao", "cross_layer.dao")
 SAMPLING_PARAMS_FILES = ("sampling_params.py", "_sampling_params_runtime.py", "_sampling_params_driver.dao", "sampling_params.dao")
+IMAGE_PROCESSOR_FILES = ("image_processor.py", "image_processor.dao", "_image_processor_runtime.py")
 PROCESSOR_FILES = ("processor.py", "processor.dao", "_processor_runtime.py")
 TOKENIZER_FILES = ("tokenizer.py", "tokenizer.dao", "_tokenizer_runtime.py")
 HF_CONFIG_FILES = ("config.py", "_config_runtime.py", "_config_driver.dao", "config.dao")
@@ -76,6 +77,7 @@ MATCHER_FILES = (*MASK_FILES, "compiler.py", "_compiler_runtime.py", "compiler.d
                  "matcher.py", "_matcher_runtime.py", "matcher.dao",
                  "so_matcher_builder.py", "_so_matcher_builder_runtime.py", "so_matcher_builder.dao")
 RESOURCE_PACKAGES = {
+    "deepinfer.ve.processor": IMAGE_PROCESSOR_FILES,
     "deepinfer.structure_output": MATCHER_FILES,
     "deepinfer": (*SAMPLING_PARAMS_FILES, *MODEL_CONFIG_FILES),
     "deepinfer.model_executor": (*LAYER_UTILS_FILES, *MODEL_METADATA_FILES, *MODEL_OUTPUT_FILES),
@@ -679,6 +681,7 @@ int main() {
         assert params["verification_ok"]
         result["installed_sampling_params"] = params
     component_checks = (
+        ("image_processor", "check_image_processor.py", processor_original, Path("deepinfer/ve/processor"), IMAGE_PROCESSOR_FILES),
         ("processor", "check_processor.py", processor_original, Path("deepinfer/hugging_face"), PROCESSOR_FILES),
         ("tokenizer", "check_tokenizer.py", tokenizer_original, Path("deepinfer/hugging_face"), TOKENIZER_FILES),
         ("matcher", "check_matcher.py", matcher_original, Path("deepinfer/structure_output"), MATCHER_FILES),
@@ -732,7 +735,7 @@ if __name__ == "__main__":
         parser.add_argument("--zos-original", type=Path, help="compare native ZOS remapping, decode inputs and sampling updates from the relocated wheel")
         parser.add_argument("--outputs-original", type=Path, help="compare native request outputs and the engine caller from the relocated wheel")
         parser.add_argument("--tensor-input-base-original", type=Path, help="compare native tensor input metadata and V4 callers from the relocated wheel")
-        parser.add_argument("--processor-original", type=Path, help="compare the installed image processor with the original HF factory")
+        parser.add_argument("--processor-original", type=Path, help="check the installed HF factory and CPU image processor against the baseline")
         parser.add_argument("--tokenizer-original", type=Path, help="compare the installed tokenizer policy with the original HF loader")
         parser.add_argument("--matcher-original", type=Path, help="compare structured output matchers in the relocated wheel")
         parser.add_argument("--tensor-input-v4-original", type=Path, help="compare native V4 input metadata from the relocated wheel")

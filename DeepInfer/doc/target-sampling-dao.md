@@ -115,3 +115,26 @@ python -I -B scripts/check_processor.py --project . --original "$original" --rep
 python -I -B -O scripts/check_processor.py --project . --original "$original" --report "$work/processor-O.json"
 python -I -B scripts/check_scheduler_package.py --root . --processor-original "$original" --report "$work/package.json"
 ```
+
+## Arbitrary-resolution images
+
+`deepinfer/ve/processor/image_processor.dao` plans patch-aligned layouts and token counts,
+chooses between stretching and fitting, controls deferred image loading and the layout cache,
+and specifies the order of tokens, RGB bytes and width/height pairs. Pillow, NumPy and Torch
+operate on the original objects in Python. Ordinary bounded integer calculations run in Dao.
+The adapter preserves Python floating-point operations, large integers and tensor arithmetic.
+The pixel buffer stays on the calling side.
+
+Sessions are local to the calling thread and nesting level. The default pipe timeout is 120000 ms
+per read or write (`DEEPINFER_DAO_IMAGE_PROCESSOR_TIMEOUT_MS`). Idle sessions expire after 1500 ms
+(`DEEPINFER_DAO_IMAGE_PROCESSOR_IDLE_MS`, set to zero to disable reuse). A timeout closes the
+session. These limits do not interrupt Pillow or Torch calls.
+
+Use a baseline containing `deepinfer/ve` and `examples/_prompts.py`. The image checks compare
+geometry, cache identity, token arrays, pixel bytes, corrupt-image retries and two prompt builders.
+The packaging command above runs both the image and HF factory checks in the relocated wheel.
+
+```sh
+python -I -B scripts/check_image_processor.py --project . --original "$original" --report "$work/anyres.json"
+python -I -B -O scripts/check_image_processor.py --project . --original "$original" --report "$work/anyres-O.json"
+```

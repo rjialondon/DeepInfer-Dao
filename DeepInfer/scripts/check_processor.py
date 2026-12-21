@@ -218,16 +218,19 @@ def worker(root, original, furnace):
 
     rows = dict(config=configs(m), real=pipelines(root, m),
                 api={name: str(inspect.signature(getattr(m, name))) for name in ENTRIES})
-    require(len(starts) == sum(calls.values()), (starts, calls))
+    image = root/VE/"processor/image_processor.dao"
+    require(starts.count(root/HF/"processor.dao") == sum(calls.values()), (starts, calls))
     if root != original:
-        require(set(calls) == set(ENTRIES) and set(starts) == {root/HF/"processor.dao"}, (starts, calls))
+        require(set(calls) == set(ENTRIES) and set(starts) == {root/HF/"processor.dao", image}, (starts, calls))
     return dict(rows=rows, calls=dict(calls))
 
 
 def compare(project, original, furnace):
     require(digest(original/HF/"processor.py") == SOURCE, "baseline changed")
     callers = (VL, VE/"multimodal_processor.py", VE/"schema.py", Path("deepinfer/multimodal_tokens.py"),
-               HF/"__init__.py", *(VE/"processor"/f"{n}.py" for n in ("common", "text_processor", "mm_processor", "image_processor")))
+               HF/"__init__.py", *(VE/"processor"/f"{n}.py" for n in ("common", "text_processor", "mm_processor")))
+    require(digest(original/VE/"processor/image_processor.py") ==
+            "0145a693f28af945821635e09b05f5279c2978e6d123be57e760ad02bbd22c09", "baseline image processor")
     for path in callers:
         require(digest(project/path) == digest(original/path), path)
     env = dict(os.environ, HF_HUB_OFFLINE="1", TOKENIZERS_PARALLELISM="false", DEEPINFER_ACCELERATOR="nvidia",
@@ -249,7 +252,9 @@ def compare(project, original, furnace):
         require(actual == expected, group)
     return dict(verification_ok=True, direct_project_import=True, project_root=str(project), optimized=not __debug__,
                 source_sha256=SOURCE, caller_sha256={str(k): digest(original/k) for k in callers}, furnace_sha256=digest(furnace),
-                product_sha256={str(HF/name): digest(project/HF/name) for name in PRODUCT},
+                product_sha256={str(path): digest(project/path) for path in (
+                    *(HF/name for name in PRODUCT), *(VE/"processor"/name for name in
+                    ("image_processor.py", "image_processor.dao", "_image_processor_runtime.py")))},
                 cases={key: len(rows[key]) for key in ("config", "real")}, factory=rows["real"]["factory"], model=rows["real"]["model"],
                 spans=rows["real"]["pair"][1], calls=candidate["calls"],
                 observations_sha256=sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest())

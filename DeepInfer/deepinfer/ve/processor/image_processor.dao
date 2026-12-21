@@ -1,0 +1,356 @@
+震 卷首 展
+益 "send" "message" {
+    召 "text" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "ask" "request" {
+    召 send request = "ok"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "arg" {
+    小畜 "request" op arg
+    召 ask request = "果"
+}
+
+益 "two" "op" "a" "b" {
+    小畜 "request" op a b
+    召 ask request = "果"
+}
+
+# 普通图像尺寸走整算。大整数、原生浮点与张量只传引用，保持 Python 的精度和运算顺序。
+益 "small" "x" {
+    召 "kind" 【风地观卦】 型 x
+    乾 "果" 0
+    艮 kind == "整" {
+        艮 x >= 0 {
+            艮 x <= 2147483647 { 乾 "果" 1 }
+        }
+    }
+}
+
+益 "calc" "op" "a" "b" {
+    召 small a = "local"
+    艮 local == 1 { 召 small b = "local" }
+    艮 local == 1 {
+        艮 op == "div" {
+            艮 b == 0 { 乾 "local" 0 }
+        }
+        # a/b 的非整数值离最近整数至少 1/b。此范围内二进制舍入不会跨过该间距。
+        艮 op == "ceil_div" {
+            艮 b == 0 { 乾 "local" 0 }
+        }
+    }
+    艮 local == 1 {
+        乾 "果" a
+        艮 op == "add" { 震 "果" + b }
+        艮 op == "sub" { 震 "果" - b }
+        艮 op == "mul" { 震 "果" * b }
+        艮 op == "div" { a 除 b = "果" "rem" }
+        艮 op == "ceil_div" {
+            a 除 b = "果" "rem"
+            艮 rem != 0 { 震 "果" + 1 }
+        }
+        艮 op == "lt" {
+            乾 "果" 0
+            艮 a < b { 乾 "果" 1 }
+        }
+        艮 op == "gt" {
+            乾 "果" 0
+            艮 a > b { 乾 "果" 1 }
+        }
+        艮 op == "ge" {
+            乾 "果" 0
+            艮 a >= b { 乾 "果" 1 }
+        }
+    } 不然 {
+        召 two op a b = "果"
+    }
+}
+
+益 "expanded_image_token_len" "n_llm_h" "n_llm_w" {
+    召 calc "add" n_llm_w 1 = "stride"
+    召 calc "mul" n_llm_h stride = "body"
+    召 calc "add" body 2 = "果"
+}
+
+益 "downsample_axis" "n" "r" {
+    召 calc "add" n r = "sum"
+    召 calc "sub" sum 1 = "top"
+    召 calc "div" top r = "果"
+}
+
+益 "downsampled_seqlens" "w" "h" "r" {
+    召 downsample_axis w r = "columns"
+    召 downsample_axis h r = "rows"
+    召 calc "mul" columns rows = "果"
+}
+
+益 "_layout_from_pixels" "best_width" "best_height" "patch_size" "downsample_ratio" {
+    召 calc "div" best_height patch_size = "n_vit_h"
+    召 calc "div" best_width patch_size = "n_vit_w"
+    召 calc "ceil_div" n_vit_h downsample_ratio = "n_llm_h"
+    召 calc "ceil_div" n_vit_w downsample_ratio = "n_llm_w"
+    召 expanded_image_token_len n_llm_h n_llm_w = "num_tokens"
+    小畜 "果" n_llm_h n_llm_w best_width best_height n_vit_w n_vit_h num_tokens
+}
+
+益 "extent" "count" "patch" "down" {
+    召 calc "mul" count patch = "pixels"
+    召 calc "mul" pixels down = "果"
+}
+
+益 "scale_to_patch" "size" "beta" "patch" {
+    召 calc "mul" size beta = "scaled"
+    召 two "ratio" scaled patch = "units"
+    召 one "floor" units = "whole"
+    召 calc "mul" whole patch = "果"
+}
+
+益 "solve_resize_ratio" "height" "width" "patch_size" "downsample_ratio" "max_n_token" {
+    召 two "ratio" height width = "r"
+    召 calc "sub" max_n_token 2 = "budget"
+    召 two "ratio" budget r = "area"
+    召 two "add" area "quarter" = "radicand"
+    召 one "sqrt" radicand = "root"
+    召 two "sub" root "half" = "max_w_float"
+    召 calc "mul" max_w_float r = "max_h_float"
+    召 calc "lt" max_w_float 1 = "tall"
+    乾 "wide" 0
+    艮 tall == 0 { 召 calc "lt" max_h_float 1 = "wide" }
+    艮 tall == 1 {
+        乾 "max_w" 1
+        召 calc "div" budget 2 = "max_h"
+    } 不然 {
+        艮 wide == 1 {
+            乾 "max_h" 1
+            召 calc "div" budget 1 = "columns"
+            召 calc "sub" columns 1 = "max_w"
+        } 不然 {
+            召 one "floor" max_w_float = "max_w"
+            召 one "floor" max_h_float = "max_h"
+        }
+    }
+    召 extent max_w patch_size downsample_ratio = "best_width"
+    艮 tall == 0 {
+        艮 wide == 0 { 召 two "ratio" best_width width = "beta_w" }
+    }
+    召 extent max_h patch_size downsample_ratio = "best_height"
+    艮 tall == 0 {
+        艮 wide == 0 {
+            召 two "ratio" best_height height = "beta_h"
+            召 two "min" beta_w beta_h = "beta"
+            召 scale_to_patch width beta patch_size = "best_width"
+            召 scale_to_patch height beta patch_size = "best_height"
+        }
+    }
+    召 _layout_from_pixels best_width best_height patch_size downsample_ratio = "果"
+}
+
+益 "safe_resize" "height" "width" "best_height" "best_width" "patch" "down" "limit" "debug" {
+    召 _layout_from_pixels best_width best_height patch down = "layout"
+    召 "count" 【巽为风卦】 项 layout 6
+    召 calc "gt" count limit = "over"
+    艮 over == 1 { 召 solve_resize_ratio height width patch down limit = "layout" }
+    艮 debug == 1 {
+        召 "actual" 【巽为风卦】 项 layout 6
+        召 two "le" actual limit = "fits"
+        艮 fits == 0 { 召 act "assert" = "ok" }
+    }
+    乾 "果" layout
+}
+
+益 "compute_image_layout" "width" "height" "patch" "down" "limit" "minimum" "cap" "debug" {
+    艮 cap != "nil" {
+        召 calc "mul" height cap = "bound"
+        召 calc "gt" width bound = "clip"
+        艮 clip == 1 { 乾 "width" bound }
+    }
+    召 calc "mul" width height = "pixels"
+    召 calc "lt" pixels minimum = "enlarge"
+    艮 enlarge == 1 { 召 calc "gt" pixels 0 = "enlarge" }
+    艮 enlarge == 1 {
+        召 two "ratio" minimum pixels = "factor"
+        召 two "pow" factor "half" = "scale"
+        召 calc "mul" width scale = "w"
+        召 one "int" w = "width"
+        召 calc "mul" height scale = "h"
+        召 one "int" h = "height"
+    }
+    召 calc "ceil_div" width patch = "pw"
+    召 calc "mul" pw patch = "best_width"
+    召 calc "ceil_div" height patch = "ph"
+    召 calc "mul" ph patch = "best_height"
+    召 safe_resize height width best_height best_width patch down limit debug = "果"
+}
+
+益 "load_image_anyres" "width" "height" "patch" "down" "limit" "minimum" "cap" "debug" {
+    召 compute_image_layout width height patch down limit minimum cap debug = "layout"
+    召 one "lookup" layout = "hit"
+    艮 hit == 1 {
+        召 act "promote" = "ok"
+    } 不然 {
+        召 "rows" 【巽为风卦】 项 layout 0
+        召 "cols" 【巽为风卦】 项 layout 1
+        召 "vit_w" 【巽为风卦】 项 layout 4
+        召 "vit_h" 【巽为风卦】 项 layout 5
+        召 two "crop" vit_w vit_h = "ok"
+        召 one "start" "IMAGE_START" = "ok"
+        召 two "row" "IMAGE" cols = "ok"
+        召 two "repeat" "IMAGE_NEW_LINE" rows = "ok"
+        召 two "end" "IMAGE_END" "int32" = "ok"
+        艮 debug == 1 {
+            召 act "token_count" = "actual"
+            召 "expected" 【巽为风卦】 项 layout 6
+            艮 actual != expected { 召 act "assert" = "ok" }
+        }
+        召 act "store" = "size"
+        召 act "capacity" = "capacity"
+        召 calc "gt" size capacity = "evict"
+        艮 evict == 1 { 召 one "popitem" 0 = "ok" }
+    }
+    乾 "果" "result"
+}
+
+益 "decode_image" {
+    召 act "open" = "ok"
+    召 act "decode" = "ok"
+    召 one "convert" "RGB" = "ok"
+    乾 "果" "result"
+}
+
+益 "pack_resized_images" "debug" {
+    艮 debug == 1 {
+        召 act "all_resized" = "valid"
+        艮 valid == 0 { 召 one "assert" "图像段必须产出 ResizedImage" = "ok" }
+    }
+    召 one "flatten" -1 = "ok"
+    召 two "sizes" 1 0 = "ok"
+    召 one "pack" "int64" = "ok"
+    乾 "果" "result"
+}
+
+益 "BasicImageTransform__init__" {
+    召 one "assign" "mean" = "ok"
+    召 one "assign" "std" = "ok"
+    乾 "果" "nil"
+}
+
+益 "ImageTensorLoader__init__" {
+    召 one "assign" "image_tensor_loader" = "ok"
+    乾 "果" "nil"
+}
+
+益 "load" {
+    # 调用失败时保留回调，成功才释放它。
+    召 act "call_loader" = "ok"
+    召 one "clear" "image_tensor_loader" = "ok"
+    乾 "果" "result"
+}
+
+益 "ImageProcessorAnyRes__init__" "debug" {
+    艮 debug == 1 {
+        召 one "missing" "max_n_token" = "missing"
+        艮 missing == 1 { 召 one "assert" "任意分辨率 VE 必须提供 max_n_token" = "ok" }
+    }
+    召 one "assign" "image_transform" = "ok"
+    召 one "assign" "patch_size" = "ok"
+    召 one "assign" "downsample_ratio" = "ok"
+    召 one "assign" "dtype" = "ok"
+    召 one "assign" "max_n_token" = "ok"
+    召 one "assign" "min_pixels" = "ok"
+    召 one "assign" "max_wh_ratio" = "ok"
+    乾 "果" "nil"
+}
+
+益 "_is_stretched" "width" "height" "cap" {
+    乾 "stretch" 0
+    艮 cap != "nil" {
+        召 calc "mul" cap height = "threshold"
+        召 calc "ge" width threshold = "stretch"
+    }
+    召 one "boolean" stretch = "ok"
+    乾 "果" "result"
+}
+
+益 "_prepare_image" "stretch" {
+    艮 stretch == 0 { 召 act "contain" = "stretch" }
+    艮 stretch == 1 { 召 act "resize" = "ok" }
+    召 act "copy_pixels" = "ok"
+    乾 "果" "result"
+}
+
+益 "process" {
+    召 act "metadata" = "ok"
+    召 act "defer" = "ok"
+    乾 "果" "result"
+}
+
+益 "image_tensor_loader" {
+    召 act "decode_binary" = "ok"
+    召 one "mismatch" "width" = "warn"
+    艮 warn == 0 { 召 one "mismatch" "height" = "warn" }
+    艮 warn == 1 { 召 one "warn" "警告, 图片实际尺寸与请求声明的 image_sizes 不一致, 为了和占位 token 数量对齐, 将图片从{}x{}resize到{}x{}." = "ok" }
+    召 act "stretch" = "ok"
+    召 act "prepare" = "ok"
+    乾 "果" "result"
+}
+
+益 "estimate_num_tokens" "width" "height" "patch" "down" "limit" "minimum" "cap" "debug" {
+    召 compute_image_layout width height patch down limit minimum cap debug = "layout"
+    召 "果" 【巽为风卦】 项 layout 6
+}
+
+益 "dispatch" "name" "debug" "args" {
+    乾 "value" "unknown"
+    召 "a" 【巽为风卦】 项 args 0
+    召 "b" 【巽为风卦】 项 args 1
+    召 "c" 【巽为风卦】 项 args 2
+    召 "d" 【巽为风卦】 项 args 3
+    召 "e" 【巽为风卦】 项 args 4
+    召 "f" 【巽为风卦】 项 args 5
+    召 "g" 【巽为风卦】 项 args 6
+    艮 name == "decode_image" { 召 decode_image = "value" }
+    艮 name == "BasicImageTransform.__init__" { 召 BasicImageTransform__init__ = "value" }
+    艮 name == "ImageTensorLoader.__init__" { 召 ImageTensorLoader__init__ = "value" }
+    艮 name == "ImageTensorLoader.load" { 召 load = "value" }
+    艮 name == "pack_resized_images" { 召 pack_resized_images debug = "value" }
+    艮 name == "expanded_image_token_len" { 召 expanded_image_token_len a b = "value" }
+    艮 name == "downsampled_seqlens" { 召 downsampled_seqlens a b c = "value" }
+    艮 name == "_layout_from_pixels" { 召 _layout_from_pixels a b c d = "value" }
+    艮 name == "solve_resize_ratio" { 召 solve_resize_ratio a b c d e = "value" }
+    艮 name == "safe_resize" { 召 safe_resize a b c d e f g debug = "value" }
+    艮 name == "compute_image_layout" { 召 compute_image_layout a b c d e f g debug = "value" }
+    艮 name == "load_image_anyres" { 召 load_image_anyres a b c d e f g debug = "value" }
+    艮 name == "ImageProcessorAnyRes.__init__" { 召 ImageProcessorAnyRes__init__ debug = "value" }
+    艮 name == "ImageProcessorAnyRes._is_stretched" { 召 _is_stretched a b c = "value" }
+    艮 name == "ImageProcessorAnyRes._prepare_image" { 召 _prepare_image a = "value" }
+    艮 name == "ImageProcessorAnyRes.process" { 召 process = "value" }
+    艮 name == "image_tensor_loader" { 召 image_tensor_loader = "value" }
+    艮 name == "ImageProcessorAnyRes.estimate_num_tokens" { 召 estimate_num_tokens a b c d e f g debug = "value" }
+    小畜 "answer" "return" value
+    召 send answer = "果"
+}
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 request 0
+    召 "debug" 【巽为风卦】 项 request 1
+    召 "args" 【巽为风卦】 项 request 2
+    召 dispatch name debug args = "ok"
+}
+艮 卷终
