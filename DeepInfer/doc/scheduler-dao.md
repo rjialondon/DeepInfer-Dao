@@ -137,3 +137,18 @@ and NUMA calls are recorded with substitutes. The check does not change the host
 Builder pipes have their own `DEEPINFER_DAO_SO_BUILDER_TIMEOUT_MS` (120000 per read or write) and
 `DEEPINFER_DAO_SO_BUILDER_IDLE_MS` (1500 before release, 0 for immediate release). These limits
 do not interrupt a Python callback, native compilation or an executor join.
+
+### Grammar compilation
+
+`deepinfer/structure_output/compiler.dao` selects strict JSON Schema, regular expressions or EBNF.
+It controls cache configuration, error categories and cleanup order. Python retains the original
+schema, tokenization data, integer byte limits, compiled objects and exception causes. The native
+xgrammar library performs compilation and owns the cache. The compiler uses separate Dao sessions.
+`DEEPINFER_DAO_COMPILER_TIMEOUT_MS` defaults to 120000 per pipe read or write. It does not interrupt
+native compilation. `DEEPINFER_DAO_COMPILER_IDLE_MS` defaults to 1500. Zero closes the sessions
+after each outermost call.
+
+The matcher regression also exercises all five compiler methods. It compares cache bytes after
+repeated compilation, clearing, rebuilding and closing. For malformed inputs it verifies the full
+native cause inside each wrapper before normalizing the leading xgrammar clock across runs.
+The builder passes compiled grammars to the matcher for prefix replay and termination checks.

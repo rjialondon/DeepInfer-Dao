@@ -135,7 +135,7 @@ jobs:
           python -I -B DeepInfer/scripts/check_sampler_utils_callers.py --project DeepInfer \
             --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/sampler-utils.json"
 
-      - name: Compare real xgrammar matches, concurrent builder, engine queue and native SO rows
+      - name: Compare grammar compilation, cache, matching, concurrent builder and engine queue
         run: |
           for mode in normal optimized; do
             flags=()
@@ -162,6 +162,9 @@ jobs:
           for mode in ("normal", "optimized"):
               matched = json.loads(Path(f"matcher-{mode}.json").read_bytes())
               assert matched["verification_ok"] and len(matched["calls"]) == 25
+              assert len(matched["compiler_calls"]) == 5
+              assert matched["compiler"]["native"]["enabled"][-1] == 0
+              assert not any(matched["compiler"]["native"]["disabled"])
               assert len(matched["builder_calls"]) == 9
               assert matched["builder"]["concurrent"] == [["second", 2, 2], ["first", 1, 1]]
               assert matched["optimized"] == (mode == "optimized")

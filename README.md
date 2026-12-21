@@ -8,7 +8,9 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-主仓登记的 298 个业务源文件中有 **40 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+主仓登记的 298 个业务源文件中有 **41 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+
+结构化输出的语法编译入口已接入道码。道码按输入选择严格 JSON Schema、正则或 EBNF，处理缓存配置、异常和资源释放。xgrammar 负责实际编译。CPU 复测逐次读取缓存字节数，并让构建器重放前缀，检查匹配器能继续读到结束符。[道码](DeepInfer/deepinfer/structure_output/compiler.dao) · [编译与缓存对拍](DeepInfer/scripts/target_sampling_checks/compiler.py)
 
 结构化输出构建器已接入道码。两个请求同时编译语法，第二条先完成时，调度器先接收第二条，第一条保留在待办队列。CPU 对拍从引擎提交请求，检查同步构建、异步交回、历史重放、失败状态和关停释放。线程池与语法编译继续使用 Python 和 xgrammar。[道码](DeepInfer/deepinfer/structure_output/so_matcher_builder.dao) · [并发与引擎对拍](DeepInfer/scripts/target_sampling_checks/builder.py)
 

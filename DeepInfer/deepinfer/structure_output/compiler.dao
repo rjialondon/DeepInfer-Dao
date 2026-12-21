@@ -1,0 +1,119 @@
+震 卷首 展
+益 "send" "message" {
+    召 "text" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "ask" "request" {
+    召 send request = "ok"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "arg" {
+    小畜 "request" op arg
+    召 ask request = "果"
+}
+
+益 "__init__" {
+    召 act "vocab_size" = "ok"
+    召 act "disable_cache" = "ok"
+    召 act "cache_limit_bytes" = "ok"
+    召 act "disabled" = "disabled"
+    艮 disabled == 1 {
+        召 one "info" "Cache for xgrammar is disabled." = "ok"
+    } 不然 {
+        召 act "nonpositive" = "unlimited"
+        艮 unlimited == 1 {
+            召 one "warning" "xgrammar cache is enabled WITHOUT a size limit (DEEPINFER_XGRAMMAR_CACHE_LIMIT_BYTES=%d). The cache grows unboundedly with distinct schemas and may cause OOM (DoS vector, see CVE-2025-32381). Set a positive byte limit for production." = "ok"
+        } 不然 {
+            # 原字节数保留在宿主，按两次整除 1024 生成日志，编译器仍收原值。
+            小畜 "size" "size_info" 1024 "The cache size limit for xgrammar is set to {}MB."
+            召 ask size = "ok"
+        }
+    }
+    召 one "threads" "xgrammar uses num_threads={!r}" = "ok"
+    召 act "disabled" = "disabled"
+    乾 "enabled" 1
+    艮 disabled == 1 { 乾 "enabled" 0 }
+    召 one "construct" enabled = "ok"
+}
+
+益 "clear" {
+    召 act "inner" = "present"
+    艮 present == 1 { 召 act "clear_cache" = "ok" }
+}
+
+益 "close" {
+    召 act "clear" = "ok"
+    召 act "detach" = "ok"
+}
+
+益 "__del__" {
+    召 act "close" = "ok"
+}
+
+益 "dispatch_and_compile" {
+    # 0 为未命中，1 为命中或已编译，负数保留原异常类别。
+    召 one "matches" "json" = "status"
+    艮 status == 1 {
+        召 one "compile_json_schema" 1 = "status"
+    } 不然 {
+        艮 status == 0 {
+            召 one "matches" "regex" = "status"
+            艮 status == 1 {
+                召 act "compile_regex" = "status"
+            } 不然 {
+                艮 status == 0 {
+                    召 one "matches" "ebnf" = "status"
+                    艮 status == 1 {
+                        召 act "compile_grammar" = "status"
+                    }
+                }
+            }
+        }
+    }
+    艮 status == 0 { 召 one "invalid" "Unsupported Grammar Type" = "status" }
+    艮 status < 0 {
+        乾 "prefix" "xgrammar unknown error: "
+        艮 status == -1 { 乾 "prefix" "xgrammar compilation RE: " }
+        艮 status == -2 { 乾 "prefix" "xgrammar invalid input: " }
+        小畜 "error" "raise" prefix
+        召 send error = "ok"
+    } 不然 {
+        小畜 "result" "return" "ctx"
+        召 send result = "ok"
+    }
+}
+
+益 "dispatch" "name" {
+    艮 name == "dispatch_and_compile" {
+        召 dispatch_and_compile = "ok"
+    } 不然 {
+        艮 name == "__init__" { 召 __init__ = "ok" }
+        艮 name == "clear" { 召 clear = "ok" }
+        艮 name == "close" { 召 close = "ok" }
+        艮 name == "__del__" { 召 __del__ = "ok" }
+        小畜 "done" "return" "none"
+        召 send done = "ok"
+    }
+}
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 request 0
+    召 dispatch name = "ok"
+}
+艮 卷终

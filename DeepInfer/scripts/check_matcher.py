@@ -15,6 +15,7 @@ from types import ModuleType, SimpleNamespace as NS
 from unittest.mock import patch
 
 DIR = Path("deepinfer/structure_output")
+COMPILER_SOURCE = "05ae22caf6faddff075102f33e6e77aff32391c9f60f2f99047dfc68f104bbe8"
 BUILDER_SOURCE = "ddfeebfa66c885b7f6cdfbb123e7ebe941f4d9fc9eaae518b125335a85adde39"
 ENGINE_SOURCE = "3ce932c13858116eca7169bf4f4ef4dae573d3a82997f3e8c83d3591fc3c881c"
 SOURCE = "83b69010567a4306d6d435c88d019a302e7ee2d89af01eb037a59e40c0e67ce1"
@@ -260,7 +261,7 @@ def worker(root, original, furnace):
     if not hasattr(os, "sched_getaffinity"):
         os.sched_getaffinity = lambda pid: {0}
     sys.path[:0] = [str(root), str(Path(__file__).resolve().parent)]
-    starts, calls, builder_calls = [], set(), set()
+    starts, calls, builder_calls, compiler_calls = [], set(), set(), set()
 
     def audit(event, args):
         if event == "subprocess.Popen" and Path(args[0]).resolve() == furnace:
@@ -269,7 +270,10 @@ def worker(root, original, furnace):
     import xgrammar as x
     import deepinfer.structure_output.matcher as m
     import deepinfer.structure_output.so_matcher_builder as b
+    import deepinfer.structure_output.compiler as c
     from target_sampling_checks.builder import check as check_builder
+    from target_sampling_checks.compiler import check as check_compiler
+    require(Path(c.__file__).resolve() == root/DIR/"compiler.py", c.__file__)
     require(Path(b.__file__).resolve() == root/DIR/"so_matcher_builder.py", b.__file__)
     require(Path(m.__file__).resolve() == root/DIR/"matcher.py", m.__file__)
     if root != original:
@@ -286,20 +290,29 @@ def worker(root, original, furnace):
             builder_calls.add(name)
             return builder_invoke(namespace, name, arguments)
         runtime.invoke = b._dao_invoke = traced_builder
+        compiler_invoke = c._dao_invoke
+
+        def traced_compiler(namespace, name, arguments):
+            compiler_calls.add(name)
+            return compiler_invoke(namespace, name, arguments)
+        c._dao_invoke = traced_compiler
     tokens = x.TokenizerInfo([chr(i+32) for i in range(95)]+["<eos>"], stop_token_ids=[95])
     grammar = x.GrammarCompiler(tokens, max_threads=1).compile_regex("ab")
-    groups = dict(builder=check_builder(original), primitives=primitives(m),
+    groups = dict(compiler=check_compiler(tokens), builder=check_builder(original), primitives=primitives(m),
                   streams=streams(m, grammar), errors=errors(m),
                   futures=futures(m), caller=caller(m, original, grammar))
-    expected = set() if root == original else {root/DIR/"matcher.dao", root/DIR/"so_matcher_builder.dao"}
+    expected = set() if root == original else {root/DIR/"compiler.dao", root/DIR/"matcher.dao", root/DIR/"so_matcher_builder.dao"}
     require(set(starts) == expected, starts)
     return dict(groups=groups, starts={p.name: starts.count(p) for p in expected},
-                calls=sorted(calls), builder_calls=sorted(builder_calls))
+                calls=sorted(calls), builder_calls=sorted(builder_calls), compiler_calls=sorted(compiler_calls))
 
 
 def compare(root, original, furnace):
     path = original/DIR/"matcher.py"
     require(digest(path) == SOURCE, path)
+    compiler = original/DIR/"compiler.py"
+    require(digest(compiler) == COMPILER_SOURCE, compiler)
+    compiler_names = {n.name for n in ast.walk(ast.parse(compiler.read_bytes())) if isinstance(n, ast.FunctionDef)}
     builder = original/DIR/"so_matcher_builder.py"
     require(digest(builder) == BUILDER_SOURCE, builder)
     require(digest(original/"deepinfer/engine/llm_engine.py") == ENGINE_SOURCE, "engine source changed")
@@ -324,6 +337,8 @@ def compare(root, original, furnace):
     require(set(candidate["calls"]) == names and len(names) == 25, names.symmetric_difference(candidate["calls"]))
     require(set(candidate["builder_calls"]) == builder_names and len(builder_names) == 9,
             builder_names.symmetric_difference(candidate["builder_calls"]))
+    require(set(candidate["compiler_calls"]) == compiler_names and len(compiler_names) == 5,
+            compiler_names.symmetric_difference(candidate["compiler_calls"]))
     hashes = {}
     for name, data in source["groups"].items():
         other = candidate["groups"][name]
@@ -333,10 +348,13 @@ def compare(root, original, furnace):
             at = next((i for i, pair in enumerate(zip(expected, actual)) if pair[0] != pair[1]), min(len(expected), len(actual)))
             raise AssertionError((name, at, expected[max(0, at-80):at+150], actual[max(0, at-80):at+150]))
         hashes[name] = sha256(expected.encode()).hexdigest()
-    files = [DIR/name for name in ("matcher.py", "matcher.dao", "_matcher_runtime.py",
+    files = [DIR/name for name in ("compiler.py", "compiler.dao", "_compiler_runtime.py",
+                                   "matcher.py", "matcher.dao", "_matcher_runtime.py",
                                    "so_matcher_builder.py", "so_matcher_builder.dao", "_so_matcher_builder_runtime.py")]
     return dict(verification_ok=True, direct_project_import=True, project_root=str(root), optimized=not __debug__,
                 source_sha256=SOURCE, furnace_sha256=digest(furnace), furnace_starts=candidate["starts"],
+                compiler_source_sha256=COMPILER_SOURCE, compiler_calls=sorted(compiler_names),
+                compiler=source["groups"]["compiler"],
                 builder_source_sha256=BUILDER_SOURCE, engine_source_sha256=ENGINE_SOURCE,
                 builder_calls=sorted(builder_names), builder=source["groups"]["builder"],
                 product_sha256={str(p): digest(root/p) for p in files}, calls=sorted(names), groups=hashes,

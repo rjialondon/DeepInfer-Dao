@@ -298,7 +298,7 @@ setuptools.setup(
     packages=[*setuptools.find_packages(include=("deepinfer", "deepinfer.*", "deep_cluster", "deep_cluster.*")), "deepinfer._dao"],
     package_dir={"deepinfer._dao": "csrc/engine"},
     package_data={
-        "deepinfer.structure_output": ["matcher.dao", "so_matcher_builder.dao"],
+        "deepinfer.structure_output": ["compiler.dao", "matcher.dao", "so_matcher_builder.dao"],
         "deepinfer._dao": [
             "scheduler.dao", "_scheduler_native.dao", "_scheduler_driver.dao",
             "block_allocator.dao", "_block_allocator_driver.dao",
