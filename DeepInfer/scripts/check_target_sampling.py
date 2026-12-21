@@ -37,7 +37,7 @@ def check_inputs(original, project, cpp_root):
         raise ValueError("The reference files do not match the e52cbdd baseline")
     verify_delivery(cpp_root)
     for name, expected in source.items():
-        if name in {prefill.OUTPUT, loader.MASK, loader.UTILS, loader.SAMPLER, str(SAMPLING), str(ENGINE / "sequence.hpp"), *native.SEALED_INPUTS, rounds.DFLASH, rounds.POST}:
+        if name in {prefill.OUTPUT, *loader.VARIANTS, str(SAMPLING), str(ENGINE / "sequence.hpp"), *native.SEALED_INPUTS, rounds.DFLASH, rounds.POST}:
             continue
         path = (cpp_root if name.startswith("csrc/") else project) / name
         if sha(path) != expected:

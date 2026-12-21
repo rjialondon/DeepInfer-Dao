@@ -23,6 +23,7 @@ SUPPORT = ("deepinfer/model_executor/utils.py", "deepinfer/sequence.py", "deepin
            MASK, "deepinfer/worker/target_sampling_cuda_graph_runner.py")
 SAMPLER = str(REL / "sampler.py")
 UTILS = str(REL / "sampler_utils.py")
+VARIANTS = (SAMPLER, UTILS, MASK)
 BUCKET = "deepinfer/worker/cuda_graph_runner.py"
 VERIFICATION = str(REL / "tilelang_ops/sampler.py")
 NATIVE_FIELDS = {
@@ -171,6 +172,8 @@ def loaded(project, original, native=None, *, sampler_project=None, sampler_util
         api._sampler_utils = importlib.import_module(PACKAGE + ".sampler_utils")
         api._sampling_inputs = importlib.import_module("deepinfer.model_executor.sampling_inputs")
         api._cpu_storage, api._sealed_root, api._project_root = cpu_storage, original, project
+        if api.SoMaskBuffer is not masks.SoMaskBuffer:
+            raise AssertionError("TargetSampling did not bind the selected mask")
         if api._sampler.TargetSampling is not api.TargetSampling:
             raise AssertionError("Sampler did not import the tested TargetSampling")
         for name in modules:

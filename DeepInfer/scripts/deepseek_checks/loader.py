@@ -43,8 +43,8 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
     target_root = Path(target_project or sampling).resolve()
     decoder_root = Path(decoder_project or original).resolve()
     hc = Path(draft_loader.decoder_reference.HC_PATH)
-    utils = Path(sampling_loader.UTILS)
-    variants = {utils: original, Path(sampling_loader.SAMPLER): original, Path(runner_loader.PARAMS): original, hc: Path(hc_project or original).resolve(), REL / "deepseek.py": model, draft_loader.REL / "dflash.py": draft_root,
+    variants = {**{Path(path): original for path in sampling_loader.VARIANTS},
+                Path(runner_loader.PARAMS): original, hc: Path(hc_project or original).resolve(), REL / "deepseek.py": model, draft_loader.REL / "dflash.py": draft_root,
                 sampling_loader.REL / "target_sampling.py": target_root,
                 REL / "decoder_layer.py": decoder_root, Path(draft_cache.YOCO): Path(yoco_project or original).resolve(),
                 HF_WEIGHTS: Path(weights_project or original).resolve(), HF_NAMES: Path(names_project or original).resolve(),
@@ -140,7 +140,8 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
                 finally:
                     package.__path__ = original_paths
 
-            load_dependency(utils)
+            load_dependency(Path(sampling_loader.UTILS))
+            load_dependency(Path(sampling_loader.MASK))
             load_dependency(sampling_loader.REL / "target_sampling.py")
             load_dependency(Path(sampling_loader.SAMPLER))
             load_dependency(hc)
@@ -168,6 +169,9 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
             api._project_root, api._impl_dir, api._bound_native = project, model / REL, native
             api._model_root, api._execution_root, api._sampling_root = model, execution, sampling
             draft._project_root, draft._dflash_root, target._project_root = draft_root, draft_root, target_root
+            masks = sys.modules[module_name(Path(sampling_loader.MASK))]
+            if target.SoMaskBuffer is not masks.SoMaskBuffer:
+                raise AssertionError("TargetSampling did not bind the selected mask")
             for rel, selected_root in variants.items():
                 actual = sys.modules[module_name(rel)]
                 if Path(actual.__file__).resolve() != selected_root / rel:
