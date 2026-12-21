@@ -65,7 +65,7 @@ def check_inputs(project, original, native_source):
     ref = draft_loader.decoder_reference
     replaced = {METADATA, runner_loader.LAYER_UTILS, runner_loader.MODEL_OUTPUT, runner_loader.DECODE_PERF_CACHE, draft_loader.PARAMS, *target_loader.VARIANTS, *map(str, MODULES.values()), ref.PATH, loader.draft_cache.YOCO, ref.HC_PATH, ref.CROSS_PATH,
                 str(loader.HF_WEIGHTS), str(loader.HF_NAMES), str(loader.HF_LOADING),
-                "deepinfer/model_executor/eplb/policy.py", "deepinfer/model_config_loader.py"}
+                "deepinfer/model_executor/eplb/policy.py", "deepinfer/model_config_loader.py", weights.PROCESSOR}
     for path, expected in sources.items():
         if path.startswith("vendor/") or path in native.BASELINE_ABI or path in replaced:
             continue

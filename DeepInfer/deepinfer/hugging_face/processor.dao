@@ -1,0 +1,118 @@
+震 卷首 展
+益 "send" "message" {
+    召 "text" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "ask" "request" {
+    召 send request = "ok"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "arg" {
+    小畜 "request" op arg
+    召 ask request = "果"
+}
+
+益 "two" "op" "a" "b" {
+    小畜 "request" op a b
+    召 ask request = "果"
+}
+
+益 "validate_vision_config" {
+    召 two "unset_or_equal" "window_size" 0 = "valid"
+    艮 valid == 1 { 召 one "unset" "global_attn_layer_index" = "valid" }
+    艮 valid == 0 {
+        召 one "error" "Only global-attention vision encoders are supported; window_size must be zero or unset and global_attn_layer_index must be unset." = "ok"
+    }
+}
+
+益 "positive_integer" "key" {
+    召 one "kind" key = "kind"
+    乾 "invalid" 1
+    艮 kind == "int" { 召 two "below" key 1 = "invalid" }
+    艮 invalid == 1 { 召 two "invalid" key "a positive integer" = "ok" }
+}
+
+益 "load_processor_config" {
+    召 one "read" "config.json" = "ok"
+    召 two "matches" "model_type" "deepseek_v41" = "valid"
+    艮 valid == 0 {
+        召 one "path_error" "V4.1 preprocessing requires model_type=deepseek_v41: " = "ok"
+    }
+    召 one "vision" "vision_config" = "ok"
+    召 one "validate" "vision" = "ok"
+
+    # 缺键先于数值错误。按原字典的顺序取齐字段，再检查类型和范围。
+    小畜 "fields" "patch_size" "downsample_ratio" "max_image_tokens" "min_pixels"
+    召 "count" 【巽为风卦】 项数 fields
+    乾 "i" 0
+    复 {
+        艮 i >= count { 破 }
+        召 "key" 【巽为风卦】 项 fields i
+        召 two "copy" "vision" key = "ok"
+        震 "i" + 1
+    }
+    召 two "copy" "vision" "max_wh_ratio" = "ok"
+    召 two "copy" "hf" "image_token_id" = "ok"
+    召 two "normalization" 1 2 = "ok"
+
+    乾 "i" 0
+    复 {
+        艮 i >= count { 破 }
+        召 "key" 【巽为风卦】 项 fields i
+        召 positive_integer key = "ok"
+        震 "i" + 1
+    }
+    召 positive_integer "image_token_id" = "ok"
+    召 one "kind" "max_wh_ratio" = "kind"
+    艮 kind != "none" {
+        乾 "numeric" 0
+        艮 kind == "int" { 乾 "numeric" 1 }
+        艮 kind == "float" { 乾 "numeric" 1 }
+        乾 "invalid" 1
+        艮 numeric == 1 { 召 two "below" "max_wh_ratio" 1 = "invalid" }
+        艮 invalid == 1 { 召 two "invalid" "max_wh_ratio" "null or >= 1" = "ok" }
+    }
+}
+
+益 "build_mm_processor" {
+    召 one "validate" "config" = "ok"
+    召 act "text" = "ok"
+    召 one "transform" "image_transform" = "ok"
+    召 two "parameter" "patch_size" "patch_size" = "ok"
+    召 two "parameter" "downsample_ratio" "downsample_ratio" = "ok"
+    召 one "dtype" "bfloat16" = "ok"
+    召 two "parameter" "max_n_token" "max_image_tokens" = "ok"
+    召 two "parameter" "min_pixels" "min_pixels" = "ok"
+    召 two "parameter" "max_wh_ratio" "max_wh_ratio" = "ok"
+    召 act "assemble" = "ok"
+}
+
+召 "line" 【水风井卦】 汲水
+召 "request" 【山火贲卦】 反序列化 line
+召 "name" 【巽为风卦】 项 request 0
+乾 "result" "none"
+艮 name == "validate_vision_config" { 召 validate_vision_config = "ok" }
+艮 name == "load_processor_config" {
+    召 load_processor_config = "ok"
+    乾 "result" "config"
+}
+艮 name == "build_mm_processor" {
+    召 build_mm_processor = "ok"
+    乾 "result" "processor"
+}
+小畜 "answer" "return" result
+召 send answer = "ok"
+艮 卷终

@@ -9,6 +9,7 @@ on:
       - 'DeepInfer/scripts/check_attention.py'
       - 'DeepInfer/scripts/attention_checks/**'
       - 'DeepInfer/scripts/check_target_sampling.py'
+      - 'DeepInfer/scripts/check_processor.py'
       - 'DeepInfer/scripts/check_tokenizer.py'
       - 'DeepInfer/scripts/check_matcher.py'
       - 'DeepInfer/scripts/check_sampler_utils_callers.py'
@@ -25,6 +26,7 @@ on:
       - 'DeepInfer/scripts/check_attention.py'
       - 'DeepInfer/scripts/attention_checks/**'
       - 'DeepInfer/scripts/check_target_sampling.py'
+      - 'DeepInfer/scripts/check_processor.py'
       - 'DeepInfer/scripts/check_tokenizer.py'
       - 'DeepInfer/scripts/check_matcher.py'
       - 'DeepInfer/scripts/check_sampler_utils_callers.py'
@@ -63,7 +65,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends clang-18 libstdc++-14-dev libedit2 libcurl4t64
-          python -m pip install --no-cache-dir 'numpy==2.5.5' 'psutil==7.2.2' 'setuptools==80.9.0' 'wheel==0.45.1'
+          python -m pip install --no-cache-dir 'numpy==2.5.5' 'psutil==7.2.2' 'setuptools==80.9.0' 'wheel==0.45.1' 'pillow==12.1.1'
           python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.13.0+cpu'
           python -m pip install --no-cache-dir 'xgrammar==0.2.9' 'transformers==4.50.0'
 
@@ -117,6 +119,10 @@ jobs:
             DeepInfer/deepinfer/load_class.py
             DeepInfer/deepinfer/logger.py
             DeepInfer/deepinfer/hugging_face/__init__.py
+            DeepInfer/deepinfer/hugging_face/processor.py
+            DeepInfer/deepinfer/model_executor/models/deepseek_vl.py
+            DeepInfer/deepinfer/multimodal_tokens.py
+            DeepInfer/deepinfer/ve
             DeepInfer/deepinfer/hugging_face/tokenizer.py
             DeepInfer/deepinfer/structure_output/__init__.py
             DeepInfer/deepinfer/structure_output/compiler.py
@@ -141,12 +147,14 @@ jobs:
           python -I -B DeepInfer/scripts/check_sampler_utils_callers.py --project DeepInfer \
             --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/sampler-utils.json"
 
-      - name: Compare offline tokenization, grammar compilation, matching and the engine queue
+      - name: Compare CPU image preprocessing, offline tokenization, grammar compilation, matching and the engine queue
         run: |
           for mode in normal optimized; do
             flags=()
             if [[ "$mode" == optimized ]]; then flags=(-O); fi
+            python -I -B "${flags[@]}" DeepInfer/scripts/check_processor.py --project DeepInfer \
             python -I -B "${flags[@]}" DeepInfer/scripts/check_tokenizer.py --project DeepInfer \
+              --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/processor-$mode.json"
               --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/tokenizer-$mode.json"
             python -I -B "${flags[@]}" DeepInfer/scripts/check_matcher.py --project DeepInfer \
               --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/matcher-$mode.json"
@@ -155,6 +163,7 @@ jobs:
       - name: Build from the sdist and run the relocated wheel with its native input producer
         run: |
           python -I -B DeepInfer/scripts/check_scheduler_package.py --root DeepInfer \
+            --processor-original "$RUNNER_TEMP/original/DeepInfer" \
             --tokenizer-original "$RUNNER_TEMP/original/DeepInfer" \
             --matcher-original "$RUNNER_TEMP/original/DeepInfer" \
             --sampling-original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/packaging.json"
@@ -170,6 +179,15 @@ jobs:
           package = json.loads(Path("packaging.json").read_bytes())
           matchers = package["installed_matcher"]
           for mode in ("normal", "optimized"):
+              image = json.loads(Path(f"processor-{mode}.json").read_bytes())
+              assert image["verification_ok"] and image["optimized"] == (mode == "optimized")
+              assert image["furnace_sha256"] == os.environ["FURNACE_SHA256"]
+              assert image["cases"] == {"config": 94, "real": 15}
+              assert image["spans"] == [[1, 12], [14, 20]]
+              wheel = package["installed_processor"][mode]
+              assert image.keys() == wheel.keys()
+              for key in image.keys() - {"project_root"}:
+                  assert image[key] == wheel[key], (mode, key)
               tok = json.loads(Path(f"tokenizer-{mode}.json").read_bytes())
               assert tok["verification_ok"] and tok["optimized"] == (mode == "optimized")
               assert tok["furnace_sha256"] == os.environ["FURNACE_SHA256"]
@@ -227,6 +245,7 @@ jobs:
         with:
           name: target-sampling-cpu-reports
           path: |
+            ${{ runner.temp }}/processor-*.json
             ${{ runner.temp }}/tokenizer-*.json
             ${{ runner.temp }}/matcher-*.json
             ${{ runner.temp }}/sampling.json

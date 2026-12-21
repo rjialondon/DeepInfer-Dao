@@ -22,6 +22,7 @@ MODULE = f"{PACKAGE}/config.py"
 DRIVER = f"{PACKAGE}/_config_driver.dao"
 PRODUCT = (MODULE, DRIVER, f"{PACKAGE}/config.dao", f"{PACKAGE}/_config_runtime.py")
 SHARED = (
+    f"{PACKAGE}/processor.py", f"{PACKAGE}/processor.dao", f"{PACKAGE}/_processor_runtime.py",
     "deepinfer/model_executor/models/v4_modules/_cross_layer_runtime.py",
     "deepinfer/model_executor/models/v4_modules/_yoco_runtime.py",
     "deepinfer/model_executor/models/v4_modules/_attn_runtime.py",
@@ -396,6 +397,7 @@ def measure(root, candidate):
     require(FUNCTIONS <= calls.keys(), sorted(FUNCTIONS - calls.keys()))
     require(calls["load_hf_model_config"] > before_calls["load_hf_model_config"], "caller skipped parser")
     if candidate:
+        require(starts[f"{PACKAGE}/processor.dao"] > 0, ("processor", starts))
         require(starts[DRIVER] > 0, ("driver", starts))
     return dict(rows=observe.rows, dispatch=dict(calls), caller_dispatch=dict(calls-before_calls),
                 furnace_starts=dict(starts), torch=torch.__version__, optimized=not __debug__)

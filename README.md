@@ -8,7 +8,9 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-主仓登记的 298 个业务源文件中有 **43 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+主仓登记的 298 个业务源文件中有 **44 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+
+V4.1 图像处理器的配置检查和组装已接入道码。模型加载和请求处理共用同一套设置。用本地生成的 PNG 核对图像占位符、已缓存的前缀和 CPU 打包的 RGB 字节。图像缩放仍由原版处理器完成，未验证 GPU 上的归一化和视觉编码。[道码](DeepInfer/deepinfer/hugging_face/processor.dao) · [离线对拍](DeepInfer/scripts/check_processor.py)
 
 Hugging Face 分词器的选择和发布版词表检查已接入道码。用本地生成的 129,280 项词表从引擎构造函数加载，发布模式补齐 21 个占位符，原生模式保留词表和起始符设置。编码和解码仍由 Transformers 执行。[道码](DeepInfer/deepinfer/hugging_face/tokenizer.dao) · [离线对拍](DeepInfer/scripts/check_tokenizer.py)
 

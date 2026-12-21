@@ -13,11 +13,12 @@ from unittest.mock import patch
 import torch
 from torch import nn
 
+PROCESSOR = "deepinfer/hugging_face/processor.py"
 FILES = (
     "deepinfer/model_executor/models/v4_modules/builder.py",
     "deepinfer/model_executor/models/vision_encoder/mlp_projector.py",
     "deepinfer/model_executor/models/vision_encoder/vl_aligner.py",
-    "deepinfer/hugging_face/processor.py", "deepinfer/multimodal_tokens.py",
+    PROCESSOR, "deepinfer/multimodal_tokens.py",
 )
 INDEX = "model.safetensors.index.json"
 SHARDS = ["part-one.safetensors", "part-two.safetensors"]
@@ -87,7 +88,8 @@ def scoped_modules(entries):
 
 def install(api, stack, rel):
     name = ".".join(Path(rel).with_suffix("").parts)
-    path = api._project_root / rel
+    # Keep this two-shard fixture on the reference image policy. check_processor exercises the live factory.
+    path = (api._sealed_root if rel == PROCESSOR else api._project_root) / rel
     mod = module_for(name, __file__=str(path), __package__=name.rpartition(".")[0])
     stack.enter_context(scoped_modules({name:mod}))
     exec(compile(path.read_bytes(),str(path),"exec"),vars(mod))

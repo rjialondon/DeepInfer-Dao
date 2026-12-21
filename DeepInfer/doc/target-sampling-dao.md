@@ -95,3 +95,23 @@ python -I -B scripts/check_tokenizer.py --project . --original "$original" --rep
 python -I -B -O scripts/check_tokenizer.py --project . --original "$original" --report "$work/optimized.json"
 python -I -B scripts/check_scheduler_package.py --root . --tokenizer-original "$original" --report "$work/installed.json"
 ```
+
+## V4.1 image processor
+
+The three public functions in `hugging_face/processor.py` delegate layout checks, required fields,
+type and range rules, normalization constants and factory parameters to `processor.dao`. Python retains
+JSON values and tensor objects. Each call closes its child on return or failure.
+`DEEPINFER_DAO_PROCESSOR_TIMEOUT_MS` defaults to 120000 per pipe operation. It does not interrupt Python callbacks.
+
+The CPU check runs the original model and worker methods in isolation. It stops before loading weights
+or starting workers. It compares model constants, prompt expansion, decoded and resized PNG pixels,
+tensor metadata and cached image prefixes. The separate two-shard weight fixture keeps the baseline
+processor policy. GPU normalization, the vision encoder and inference require separate validation.
+
+Add Pillow 12.1.1 to the CPU environment above. Use the same baseline and furnace.
+
+```sh
+python -I -B scripts/check_processor.py --project . --original "$original" --report "$work/processor.json"
+python -I -B -O scripts/check_processor.py --project . --original "$original" --report "$work/processor-O.json"
+python -I -B scripts/check_scheduler_package.py --root . --processor-original "$original" --report "$work/package.json"
+```
