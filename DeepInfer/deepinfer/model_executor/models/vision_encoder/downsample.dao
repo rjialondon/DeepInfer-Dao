@@ -1,0 +1,173 @@
+震 卷首 展
+益 "send" "message" {
+    召 "text" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "ask" "request" {
+    召 send request = "ok"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "arg" {
+    小畜 "request" op arg
+    召 ask request = "果"
+}
+
+益 "two" "op" "a" "b" {
+    小畜 "request" op a b
+    召 ask request = "果"
+}
+
+# 常规非负尺寸走整算。大整数、原生浮点与张量只传引用，保持 Python 的精度和运算顺序。
+益 "small" "x" {
+    召 "kind" 【风地观卦】 型 x
+    乾 "果" 0
+    艮 kind == "整" {
+        艮 x >= 0 {
+            艮 x <= 2147483647 { 乾 "果" 1 }
+        }
+    }
+}
+
+益 "calc" "op" "a" "b" {
+    召 small a = "local"
+    艮 local == 1 { 召 small b = "local" }
+    艮 local == 1 {
+        艮 op == "div" {
+            艮 b == 0 { 乾 "local" 0 }
+        }
+    }
+    艮 local == 1 {
+        乾 "果" a
+        艮 op == "add" { 震 "果" + b }
+        艮 op == "sub" { 震 "果" - b }
+        艮 op == "mul" { 震 "果" * b }
+        艮 op == "div" { a 除 b = "果" "rem" }
+    } 不然 {
+        召 two op a b = "果"
+    }
+}
+
+益 "downsample_axis" "n" "r" {
+    召 calc "add" n r = "sum"
+    召 calc "sub" sum 1 = "top"
+    召 calc "div" top r = "果"
+}
+
+益 "downsampled_seqlens" "w" "h" "r" {
+    召 downsample_axis w r = "columns"
+    召 downsample_axis h r = "rows"
+    召 calc "mul" columns rows = "果"
+}
+
+# 输入序列两次独立遍历。先读完所有原面积，再计算下采样大小。
+益 "areas" "dest" "ratio" {
+    召 one "begin" dest = "ok"
+    复 {
+        召 act "next_crop" = "more"
+        艮 more == 0 { 破 }
+        召 one "number" "w" = "w"
+        召 one "number" "h" = "h"
+        艮 dest == "lengths" {
+            召 calc "mul" w h = "length"
+        } 不然 {
+            召 downsampled_seqlens w h ratio = "length"
+        }
+        召 two "append" dest length = "ok"
+    }
+    乾 "果" 1
+}
+
+益 "prepare_downsample_metadata" {
+    召 one "number" "ratio" = "ratio"
+    召 areas "lengths" ratio = "ok"
+    召 areas "downsampled" ratio = "ok"
+    召 act "size" = "count"
+    乾 "n" count
+    震 "n" + 1
+    乾 "start" n
+    震 "start" * 2
+    召 act "sum" = "total"
+    召 calc "add" start total = "size"
+    召 two "empty" size "int64" = "ok"
+    召 one "zero" 0 = "ok"
+    召 one "zero" n = "ok"
+    小畜 "first" "prefix" "lengths" 1 n
+    召 ask first = "ok"
+    乾 "second" n
+    震 "second" + 1
+    小畜 "last" "prefix" "downsampled" second start
+    召 ask last = "ok"
+    召 two "ids" start "int64" = "ok"
+    召 act "transfer" = "ok"
+    乾 "果" "output"
+}
+
+益 "pooling" {
+    召 two "match" "downsample_mlp_gelu" "identity" = "concat"
+    乾 "果" 0
+    艮 concat == 0 {
+        小畜 "modes" "match" "pooling_mlp_gelu" "pooling_swiglu" "mlp_gelu_pooling"
+        召 ask modes = "果"
+        艮 果 == 0 { 召 act "bad_mode" = "ok" }
+    }
+}
+
+益 "downsample_with_metadata" {
+    召 act "ops" = "ok"
+    召 pooling = "pool"
+    召 act "dim" = "dim"
+    乾 "width" dim
+    艮 pool == 0 {
+        召 one "number" "ratio" = "ratio"
+        召 calc "mul" width ratio = "width"
+        召 calc "mul" width ratio = "width"
+    }
+    召 one "allocate" width = "active"
+    # 空批仍分配正确形状，不读取裁剪、前缀或启动内核。
+    艮 active == 1 {
+        召 two "view" -1 2 = "n"
+        震 "n" + 1
+        乾 "start" n
+        震 "start" * 2
+        召 one "kernel" pool = "ok"
+        召 one "tail" start = "ok"
+        召 two "middle" n start = "ok"
+        召 one "head" n = "ok"
+        艮 pool == 0 { 召 act "reshape" = "ok" }
+        召 act "launch" = "ok"
+    }
+    乾 "果" "output"
+}
+
+益 "dispatch" "name" {
+    艮 name == "prepare_downsample_metadata" {
+        召 prepare_downsample_metadata = "key"
+    } 不然 {
+        讼 name == "downsample_with_metadata"
+        召 downsample_with_metadata = "key"
+    }
+    小畜 "answer" "return" key
+    召 send answer = "果"
+}
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 request 0
+    召 dispatch name = "ok"
+}
+艮 卷终

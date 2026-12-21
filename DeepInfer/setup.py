@@ -318,6 +318,7 @@ setuptools.setup(
             "sampling_params.dao", "_sampling_params_driver.dao",
             "model_config_loader.dao", "_model_config_loader_driver.dao",
         ],
+        "deepinfer.model_executor.models.vision_encoder": ["downsample.dao"],
         "deepinfer.ve": ["prepare_tensor_input_vl.dao"],
         "deepinfer.ve.processor": ["common.dao", "text_processor.dao", "mm_processor.dao", "image_processor.dao"],
         "deepinfer.hugging_face": ["processor.dao", "tokenizer.dao", "weights.dao", "names.dao", "loading.dao", "_loading_driver.dao", "config.dao", "_config_driver.dao"],

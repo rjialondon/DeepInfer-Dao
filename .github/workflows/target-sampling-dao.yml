@@ -12,6 +12,7 @@ on:
       - 'DeepInfer/scripts/check_processor.py'
       - 'DeepInfer/scripts/check_image_processor.py'
       - 'DeepInfer/scripts/check_vl_inputs.py'
+      - 'DeepInfer/scripts/check_vision_encoder.py'
       - 'DeepInfer/scripts/check_tokenizer.py'
       - 'DeepInfer/scripts/check_matcher.py'
       - 'DeepInfer/scripts/check_sampler_utils_callers.py'
@@ -31,6 +32,7 @@ on:
       - 'DeepInfer/scripts/check_processor.py'
       - 'DeepInfer/scripts/check_image_processor.py'
       - 'DeepInfer/scripts/check_vl_inputs.py'
+      - 'DeepInfer/scripts/check_vision_encoder.py'
       - 'DeepInfer/scripts/check_tokenizer.py'
       - 'DeepInfer/scripts/check_matcher.py'
       - 'DeepInfer/scripts/check_sampler_utils_callers.py'
@@ -125,6 +127,8 @@ jobs:
             DeepInfer/deepinfer/hugging_face/__init__.py
             DeepInfer/deepinfer/hugging_face/processor.py
             DeepInfer/deepinfer/model_executor/models/deepseek_vl.py
+            DeepInfer/deepinfer/model_executor/models/vision_encoder
+            DeepInfer/deepinfer/model_executor/layers/tilelang_ops/image_embed_ops.py
             DeepInfer/deepinfer/multimodal_tokens.py
             DeepInfer/deepinfer/ve
             DeepInfer/deepinfer/utils.py
@@ -166,6 +170,8 @@ jobs:
             if [[ "$mode" == optimized ]]; then flags=(-O); fi
             python -I -B "${flags[@]}" DeepInfer/scripts/check_vl_inputs.py --project DeepInfer \
               --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/vl-inputs-$mode.json"
+            python -I -B "${flags[@]}" DeepInfer/scripts/check_vision_encoder.py --project DeepInfer \
+              --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/vision-$mode.json"
             python -I -B "${flags[@]}" DeepInfer/scripts/check_image_processor.py --project DeepInfer \
               --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/anyres-$mode.json"
             python -I -B "${flags[@]}" DeepInfer/scripts/check_processor.py --project DeepInfer \
@@ -203,6 +209,14 @@ jobs:
               assert installed_vl.keys() == vl.keys()
               for key in vl.keys() - {"project_root"}:
                   assert installed_vl[key] == vl[key], (mode, key)
+              vision = json.loads(Path(f"vision-{mode}.json").read_bytes())
+              assert vision["verification_ok"] and vision["optimized"] == (mode == "optimized")
+              assert vision["furnace_sha256"] == os.environ["FURNACE_SHA256"]
+              assert vision["cases"]["kernel"] == 240 and vision["cases"]["caller"] == 5
+              wheel_vision = package["installed_vision_encoder"][mode]
+              assert wheel_vision.keys() == vision.keys()
+              for key in vision.keys() - {"project_root"}:
+                  assert wheel_vision[key] == vision[key], (mode, key)
               anyres = json.loads(Path(f"anyres-{mode}.json").read_bytes())
               assert anyres["verification_ok"] and anyres["optimized"] == (mode == "optimized")
               assert anyres["furnace_sha256"] == os.environ["FURNACE_SHA256"]
@@ -283,6 +297,7 @@ jobs:
             ${{ runner.temp }}/processor-*.json
             ${{ runner.temp }}/anyres-*.json
             ${{ runner.temp }}/vl-inputs-*.json
+            ${{ runner.temp }}/vision-*.json
             ${{ runner.temp }}/tokenizer-*.json
             ${{ runner.temp }}/matcher-*.json
             ${{ runner.temp }}/sampling.json
