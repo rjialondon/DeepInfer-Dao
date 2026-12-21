@@ -217,7 +217,9 @@ def worker(root, original, furnace):
 
 def compare(project, original, furnace):
     require(digest(original/PACKAGE/"image_processor.py") == SOURCE, "baseline changed")
-    callers = [PACKAGE/"common.py", Path("deepinfer/multimodal_tokens.py")]
+    require(digest(original/PACKAGE/"common.py") ==
+            "2a9de67c82c624ebe8f87247d4d49cd1a86196cc878ea212d023048906c19da1", "baseline segment contract")
+    callers = [Path("deepinfer/multimodal_tokens.py")]
     for path in callers:
         require(digest(project/path) == digest(original/path), path)
     env = dict(os.environ, HF_HUB_OFFLINE="1", TOKENIZERS_PARALLELISM="false", DEEPINFER_ACCELERATOR="nvidia",
@@ -239,7 +241,8 @@ def compare(project, original, furnace):
         require(actual == expected, group)
     return dict(verification_ok=True, direct_project_import=True, project_root=str(project), optimized=not __debug__,
                 source_sha256=SOURCE, caller_sha256={str(k): digest(original/k) for k in (*callers, Path("examples/_prompts.py"))}, furnace_sha256=digest(furnace),
-                product_sha256={str(PACKAGE/name): digest(project/PACKAGE/name) for name in PRODUCT},
+                product_sha256={str(PACKAGE/name): digest(project/PACKAGE/name) for name in
+                                (*PRODUCT, "common.py", "common.dao", "_segment_runtime.py")},
                 cases={key: len(values) for key, values in rows.items()}, calls=candidate["calls"],
                 observations_sha256=sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest())
 

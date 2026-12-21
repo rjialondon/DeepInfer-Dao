@@ -197,6 +197,8 @@ jobs:
               assert image["verification_ok"] and image["optimized"] == (mode == "optimized")
               assert image["furnace_sha256"] == os.environ["FURNACE_SHA256"]
               assert image["cases"] == {"config": 94, "real": 15}
+              assert image["segment_cases"] == {"routing": 16, "text": 15, "merge": 18}
+              assert set(image["segment_sources"]) == {"mm_processor", "text_processor", "common"}
               assert image["spans"] == [[1, 12], [14, 20]]
               wheel = package["installed_processor"][mode]
               assert image.keys() == wheel.keys()

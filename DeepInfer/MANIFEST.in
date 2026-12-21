@@ -41,6 +41,7 @@ include deepinfer/model_executor/models/v4_modules/cross_layer.dao deepinfer/mod
 include deepinfer/hugging_face/weights.dao deepinfer/hugging_face/names.dao
 include deepinfer/ve/processor/mm_processor.dao
 include deepinfer/ve/processor/text_processor.dao
+include deepinfer/ve/processor/common.dao
 include deepinfer/ve/processor/image_processor.dao
 include deepinfer/hugging_face/processor.dao
 include deepinfer/hugging_face/tokenizer.dao

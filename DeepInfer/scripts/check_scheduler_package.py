@@ -63,7 +63,8 @@ EPLB_FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.d
 HC_FILES = ("hc.py", "_hc_runtime.py", "_hc_driver.dao", "hc.dao")
 CROSS_LAYER_FILES = ("cross_layer.py", "_cross_layer_runtime.py", "_cross_layer_driver.dao", "cross_layer.dao")
 SAMPLING_PARAMS_FILES = ("sampling_params.py", "_sampling_params_runtime.py", "_sampling_params_driver.dao", "sampling_params.dao")
-SEGMENT_FILES = ("text_processor.py", "text_processor.dao", "mm_processor.py", "mm_processor.dao", "_segment_runtime.py",)
+SEGMENT_FILES = ("common.py", "common.dao", "text_processor.py", "text_processor.dao",
+                 "mm_processor.py", "mm_processor.dao", "_segment_runtime.py")
 IMAGE_PROCESSOR_FILES = ("image_processor.py", "image_processor.dao", "_image_processor_runtime.py")
 PROCESSOR_FILES = ("processor.py", "processor.dao", "_processor_runtime.py")
 TOKENIZER_FILES = ("tokenizer.py", "tokenizer.dao", "_tokenizer_runtime.py")

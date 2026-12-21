@@ -8,7 +8,9 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-主仓登记的 298 个业务源文件中有 **45 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+主仓登记的 298 个业务源文件中有 **48 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+
+图文分段路由、文本长度标记和张量合并已接入道码。空输入保留零长标记，图片按出现顺序合并。CPU 对拍覆盖了同一字典重复传入、处理中途更换处理器和拼接失败后的输入状态。Python 保留分段对象，Torch 执行张量操作。[路由](DeepInfer/deepinfer/ve/processor/mm_processor.dao) · [文本段](DeepInfer/deepinfer/ve/processor/text_processor.dao) · [合并](DeepInfer/deepinfer/ve/processor/common.dao) · [离线对拍](DeepInfer/scripts/check_processor.py)
 
 任意分辨率图像的尺寸规划、token 排布、缓存淘汰和延迟加载已接入道码。CPU 对拍覆盖 435 组几何输入，另核对极端宽高比、坏图重试、实际像素和整批图像的字节顺序。Pillow 执行解码和缩放，NumPy 与 Torch 处理数组和张量。未验证 GPU 归一化或视觉编码。[道码](DeepInfer/deepinfer/ve/processor/image_processor.dao) · [离线对拍](DeepInfer/scripts/check_image_processor.py)
 

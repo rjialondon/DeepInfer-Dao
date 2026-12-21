@@ -138,3 +138,22 @@ The packaging command above runs both the image and HF factory checks in the rel
 python -I -B scripts/check_image_processor.py --project . --original "$original" --report "$work/anyres.json"
 python -I -B -O scripts/check_image_processor.py --project . --original "$original" --report "$work/anyres-O.json"
 ```
+
+## Text, image and cached segments
+
+The HF factory creates an `MMProcessor`. Its Dao program builds the exact-type dispatch table,
+seeds every output with an empty int32 token vector and routes segments in input order.
+`text_processor.dao` requests a zero vector from the text length. `common.dao` removes the
+image groups before flattening them, collects the remaining keys and concatenates the tensors
+for each key along axis zero. Removing the image entries is observable even if concatenation fails.
+Python retains the dataclass identities, callbacks and Torch operations.
+
+The three programs share a transport adapter. Each nested call has an independent session.
+`DEEPINFER_DAO_SEGMENT_TIMEOUT_MS` defaults to 120000 per pipe operation.
+`DEEPINFER_DAO_SEGMENT_IDLE_MS` defaults to 1500 and accepts zero to disable reuse.
+A failed call closes its session without replaying callbacks.
+
+The HF processor commands above also run 16 routing, 15 text and 18 merge checks per mode.
+They cover live changes to the dispatch table, empty inputs, generators, aliasing, errors,
+autograd and reentrant calls. The model mapper and prompt expansion use local PNG images
+with and without cached segments. Worker startup and device execution are outside this check.

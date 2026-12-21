@@ -20,6 +20,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import patch
 
 SEGMENTS = {
+    "common": "2a9de67c82c624ebe8f87247d4d49cd1a86196cc878ea212d023048906c19da1",
     "text_processor": "b7eb5b27f6bf5d5c438bdc7a55d3f9fbd6374579888324ef5065c6ba26cb8930",
     "mm_processor": "f4cf3c1136fad6c49398b8a108f70aca2321f5777c03646be1261d2aac4a790d",
 }
@@ -318,6 +319,87 @@ def text_cases():
     return rows
 
 
+def merge_cases():
+    import pickle
+    import torch
+    from deepinfer.ve.processor.common import (
+        BaseInput, BaseProcessor, ImageInput, SegmentInput, TextLengthInput, merge_tensor_dicts as merge,
+    )
+    rows = {}
+    sample = SegmentInput({"ref": 1}, [BaseInput(), TextLengthInput(2), ImageInput(3, 2), ImageInput(1, 1, b"abc")])
+    require(sample == pickle.loads(pickle.dumps(sample)), "lost segment state")
+    rows["contracts"] = [str(inspect.signature(x)) for x in
+                         (BaseInput, TextLengthInput, ImageInput, SegmentInput, BaseProcessor.process, merge)]
+    rows["objects"] = repr(sample)
+    rows["base"] = capture(lambda: BaseProcessor().process(sample))
+    require(rows["base"] == ["NotImplementedError", ""], rows)
+    def encode(out):
+        return {str(k): [str(v.dtype), list(v.shape), v.tolist()] if torch.is_tensor(v) else v
+                for k, v in out.items()}
+
+    rows["empty"] = merge([])
+    rows["no_keys"] = merge([{}, {}, {}])
+    rows["images_only"] = merge([{"images": [1]}, {}, {"images": (2, 3)}])
+    token = object()
+    shared = {"images": [token], "x": torch.tensor([7])}
+    out = merge([shared, shared])
+    rows["alias"] = [len(out["images"]), out["images"][0] is token, out["x"].tolist(), sorted(shared)]
+    require(rows["alias"] == [1, True, [7, 7], ["x"]], rows["alias"])
+    values = torch.arange(12).view(3, 4).t()
+    inputs = [{"x": values, "images": ["a"]}, {"y": torch.tensor([[4.]])},
+              {"x": torch.tensor([[1., 2., 3.]]), "images": ["b", "c"]}]
+    expected = set()
+    for item in inputs:
+        expected.update(k for k in item if k != "images")
+    out = merge(inputs)
+    require(list(out) == [*expected, "images"], list(out))
+    rows["sparse"] = encode(out)
+    rows["remaining"] = [sorted(item) for item in inputs]
+    values[0, 0] = -9
+    require(out["x"][0, 0].item() == 0, "unexpected view")
+    rows["non_string"] = encode(merge([{17: torch.tensor([1])}, {17: torch.tensor([2])}]))
+    rows["generator"] = encode(merge(iter([{"images": ["a"], "x": torch.tensor([5])}])))
+    rows["empty_axes"] = encode(merge([{"v": torch.zeros(0, 3)}, {"v": torch.ones(2, 3)}]))
+    left, right = torch.tensor([1., 2.], requires_grad=True), torch.tensor([3.], requires_grad=True)
+    merge([{"v": left}, {"v": right}])["v"].square().sum().backward()
+    rows["gradients"] = left.grad.tolist(), right.grad.tolist()
+    require(rows["gradients"] == ([2., 4.], [6.]), rows["gradients"])
+    for name, first, second in (("shape", torch.ones(1, 2), torch.ones(1, 3)),
+                                ("scalar", torch.tensor(1), torch.tensor(2)),
+                                ("invalid", torch.ones(1), None)):
+        entries = [{"images": [i], "v": item} for i, item in enumerate((first, second))]
+        rows[name] = capture(lambda: merge(entries)), [list(item) for item in entries]
+        require(rows[name][0][0] != "ok" and rows[name][1] == [["v"], ["v"]], rows[name])
+    broken = [{"images": None}, {"images": ["late"]}]
+    rows["bad_images"] = capture(lambda: merge(broken)), broken
+    require(broken == [{}, {}], broken)
+    events = []
+    class Observable(dict):
+        def pop(self, key, default):
+            events.append(["pop", key])
+            return super().pop(key, default)
+
+        def keys(self):
+            events.append("keys")
+            return super().keys()
+
+        def __contains__(self, key):
+            events.append(["contains", key])
+            return super().__contains__(key)
+
+        def __getitem__(self, key):
+            events.append(["get", key])
+            return super().__getitem__(key)
+
+    def defer():
+        events.append("images")
+        yield "lazy"
+    result = merge([Observable(images=defer(), v=torch.tensor([4])), Observable()])
+    rows["order"] = events, encode(result)
+    require(events[:3] == [["pop", "images"], ["pop", "images"], "images"], events)
+    return rows
+
+
 def worker(root, original, furnace):
     if not hasattr(os, "sched_getaffinity"):
         os.sched_getaffinity = lambda pid: {0, 1}
@@ -343,7 +425,8 @@ def worker(root, original, furnace):
             return invoke(namespace, name, args)
         m._dao_invoke = trace
 
-    rows = dict(config=configs(m), real=pipelines(root, m), routing=routing(), text=text_cases(),
+    rows = dict(config=configs(m), real=pipelines(root, m), routing=routing(),
+                text=text_cases(), merge=merge_cases(),
                 api={name: str(inspect.signature(getattr(m, name))) for name in ENTRIES})
     image = root/VE/"processor/image_processor.dao"
     drivers = {root/VE/"processor"/(name + ".dao") for name in SEGMENTS}
@@ -356,7 +439,7 @@ def worker(root, original, furnace):
 def compare(project, original, furnace):
     require(digest(original/HF/"processor.py") == SOURCE, "baseline changed")
     callers = (VL, VE/"multimodal_processor.py", VE/"schema.py", Path("deepinfer/multimodal_tokens.py"),
-               HF/"__init__.py", *(VE/"processor"/f"{n}.py" for n in ("common", "text_processor", "mm_processor") if n not in SEGMENTS))
+               HF/"__init__.py")
     require(digest(original/VE/"processor/image_processor.py") ==
             "0145a693f28af945821635e09b05f5279c2978e6d123be57e760ad02bbd22c09", "baseline image processor")
     for name, expected in SEGMENTS.items():
