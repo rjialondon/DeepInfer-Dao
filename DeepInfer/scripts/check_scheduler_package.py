@@ -69,7 +69,8 @@ MODEL_METADATA_FILES = ("model_metadata_utils.py", "_model_metadata_utils_runtim
 LAYER_UTILS_FILES = ("layer_utils.py", "_layer_utils_runtime.py", "_layer_utils_driver.dao", "layer_utils.dao")
 MODEL_OUTPUT_FILES = ("model_output.py", "_model_output_runtime.py", "_model_output_driver.dao", "model_output.dao")
 DECODE_PERF_FILES = ("decode_perf_cache.py", "_decode_perf_cache_runtime.py", "_decode_perf_cache_driver.dao", "decode_perf_cache.dao")
-MATCHER_FILES = ("compiler.py", "_compiler_runtime.py", "compiler.dao",
+MASK_FILES = ("mask.py", "mask.dao", "_mask_runtime.py")
+MATCHER_FILES = (*MASK_FILES, "compiler.py", "_compiler_runtime.py", "compiler.dao",
                  "matcher.py", "_matcher_runtime.py", "matcher.dao",
                  "so_matcher_builder.py", "_so_matcher_builder_runtime.py", "so_matcher_builder.dao")
 RESOURCE_PACKAGES = {
@@ -468,6 +469,7 @@ int main() {
             "module_path": LAYER_DIR / "target_sampling.py",
             "host_path": LAYER_DIR / "_target_sampling_runtime.py",
             "driver_path": LAYER_DIR / "_target_sampling_driver.dao",
+            "mask_driver_path": Path("deepinfer/structure_output/mask.dao"),
             "shared_host_path": ATTENTION_DIR / "_attn_runtime.py",
             "graph_path": Path("deepinfer/worker/target_sampling_cuda_graph_runner.py"),
             "sequence_driver_path": Path("deepinfer/_dao/_sequence_driver.dao"),
@@ -476,7 +478,8 @@ int main() {
         for field, path in paths.items():
             assert Path(execution[field]).resolve() == relocated / path, (field, execution[field])
         expected_resources = {path.as_posix(): resource_hashes[path]
-                              for path in [*(LAYER_DIR / n for n in SAMPLING_FILES), paths["shared_host_path"]]}
+                              for path in [*(LAYER_DIR / n for n in SAMPLING_FILES), paths["shared_host_path"],
+                                           *(paths["mask_driver_path"].parent / n for n in MASK_FILES)]}
         assert evidence["runtime_sha256"] == expected_resources
         for label, cell in evidence["execution"]["native_matrix"].items():
             sequence, sampler = label.split("/")

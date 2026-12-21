@@ -362,7 +362,7 @@ def worker(project, original, rank, store):
                             timeout=timedelta(seconds=60))
     try:
         assert dist.get_backend() == "gloo" and dist.get_rank() == rank and dist.get_world_size() == 2
-        with loader.loaded(project, original) as api, torch.inference_mode(), api._cpu_storage(), numerics.patches(api) as ref:
+        with loader.loaded(project, original, mask_project=project) as api, torch.inference_mode(), api._cpu_storage(), numerics.patches(api) as ref:
             directory = project / loader.REL
             assert Path(api.__file__).resolve() == directory / "target_sampling.py"
             assert Path(api._sampler.__file__).resolve() == original / loader.SAMPLER

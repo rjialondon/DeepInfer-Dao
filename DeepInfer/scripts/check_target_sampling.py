@@ -37,12 +37,12 @@ def check_inputs(original, project, cpp_root):
         raise ValueError("The reference files do not match the e52cbdd baseline")
     verify_delivery(cpp_root)
     for name, expected in source.items():
-        if name in {prefill.OUTPUT, loader.UTILS, loader.SAMPLER, str(SAMPLING), str(ENGINE / "sequence.hpp"), *native.SEALED_INPUTS, rounds.DFLASH, rounds.POST}:
+        if name in {prefill.OUTPUT, loader.MASK, loader.UTILS, loader.SAMPLER, str(SAMPLING), str(ENGINE / "sequence.hpp"), *native.SEALED_INPUTS, rounds.DFLASH, rounds.POST}:
             continue
         path = (cpp_root if name.startswith("csrc/") else project) / name
         if sha(path) != expected:
             raise ValueError(f"Original dependency changed: {path}")
-    runtime_paths = [loader.REL / name for name in loader.PRODUCT] + [loader.SHARED]
+    runtime_paths = [loader.REL / name for name in loader.PRODUCT] + [loader.SHARED, *loader.MASK_PRODUCT]
     runtime = {str(path): sha(project / path) for path in runtime_paths}
     if runtime[str(loader.SHARED)] != SHARED_HOST_SHA:
         raise ValueError("The published attention transport has changed")
@@ -70,7 +70,7 @@ def same(group, reference, result):
 def observe_groups(project, original, dao):
     hits, calls = Counter(), Counter()
     execution = {"host_path": None, "shared_host_path": None, "driver_path": None}
-    with loader.loaded(project, original) as api:
+    with loader.loaded(project, original, mask_project=project) as api:
         def verify_path(field, actual, expected):
             if Path(actual).resolve() != expected:
                 raise RuntimeError(f"Unexpected {field}: {actual}, expected {expected}")
@@ -84,6 +84,8 @@ def observe_groups(project, original, dao):
             verify_path("host_path", runtime.__file__, project / loader.REL / "_target_sampling_runtime.py")
             verify_path("shared_host_path", runtime._host.__file__, project / loader.SHARED)
             verify_path("driver_path", runtime._host._DRIVER, project / loader.REL / "_target_sampling_driver.dao")
+            mask = sys.modules["deepinfer.structure_output._mask_runtime"]
+            verify_path("mask_driver_path", mask._host._DRIVER, project / loader.MASK_DRIVER)
             if api._dao_invoke is not runtime.invoke:
                 raise RuntimeError("The target sampler does not call its own host")
         elif runtime is not None:
@@ -124,6 +126,8 @@ def record_starts(log, execution, dao):
     starts = read_starts(log)
     sampling = (execution["driver_path"],)
     expected = {(sampling, None), (sampling, "0"), (sampling, "1")} if dao else set()
+    if dao:
+        expected.update(((execution["mask_driver_path"],), rank) for rank in (None, "0", "1"))
     if starts.keys() != expected:
         raise RuntimeError(f"Unexpected furnace launches: {starts}, expected {expected}")
     execution["driver_starts"] = sum(count for (args, rank), count in starts.items() if args == sampling)
@@ -162,6 +166,7 @@ def native_matrix(project, original, cpp_root, furnace, work, sampling_driver, s
             combinations[label] = digest(row)
             if sampler == "dao":
                 expected_starts.add(((sampling_driver,), sampler))
+                expected_starts.add(((str(project / loader.MASK_DRIVER),), sampler))
             if seq == "dao":
                 expected_starts.add(((seq_path,), sampler))
             execution[label] = {

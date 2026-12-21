@@ -8,7 +8,9 @@ DeepInfer-Dao is a community port of DeepInfer to Dao. The port preserves the or
 
 ## 已验证的范围
 
-主仓登记的 298 个业务源文件中有 **41 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+主仓登记的 298 个业务源文件中有 **42 个**完成了迁移和调用验证，涉及请求调度与缓存块管理、V4 注意力与专家层、模型执行、采样和权重加载。对拍时给原版和道码版相同的输入，比较返回值、缓存写入，以及出错前的状态。[调度与块管理](DeepInfer/doc/scheduler-dao.md) · [注意力与专家层](DeepInfer/doc/attention-dao.md) · [采样与 DFlash](DeepInfer/doc/target-sampling-dao.md) · [模型执行](DeepInfer/doc/deepseek-dao.md)
+
+结构化输出的掩码缓冲已接入道码。预填时每条请求占一行，解码时按每条请求的实际长度定位。CPU 对拍检查了草稿回退和同批请求的失败隔离。三条请求中第二条被拒时，两侧都返回 `[2, -1, 2]`，前后两条的掩码保持可用。锁页内存和 CUDA 事件用替身核对调用顺序。[道码](DeepInfer/deepinfer/structure_output/mask.dao) · [逐行对拍](DeepInfer/scripts/target_sampling_checks/mask.py)
 
 结构化输出的语法编译入口已接入道码。道码按输入选择严格 JSON Schema、正则或 EBNF，处理缓存配置、异常和资源释放。xgrammar 负责实际编译。CPU 复测逐次读取缓存字节数，并让构建器重放前缀，检查匹配器能继续读到结束符。[道码](DeepInfer/deepinfer/structure_output/compiler.dao) · [编译与缓存对拍](DeepInfer/scripts/target_sampling_checks/compiler.py)
 

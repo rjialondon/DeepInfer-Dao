@@ -15,6 +15,7 @@ from types import ModuleType, SimpleNamespace as NS
 from unittest.mock import patch
 
 DIR = Path("deepinfer/structure_output")
+MASK_SOURCE = "7ba2d4d01b201d419bd53ffa73fd274194d943ab6cfe5f9349e468e982f5e171"
 COMPILER_SOURCE = "05ae22caf6faddff075102f33e6e77aff32391c9f60f2f99047dfc68f104bbe8"
 BUILDER_SOURCE = "ddfeebfa66c885b7f6cdfbb123e7ebe941f4d9fc9eaae518b125335a85adde39"
 ENGINE_SOURCE = "3ce932c13858116eca7169bf4f4ef4dae573d3a82997f3e8c83d3591fc3c881c"
@@ -185,7 +186,8 @@ def futures(m):
     return [rows, logs]
 
 
-def caller(m, original, grammar):
+def caller(m, original, grammar, root):
+    from target_sampling_checks.mask import check as check_mask
     import torch
     from tokenizers import Tokenizer, models, decoders
     from transformers import PreTrainedTokenizerFast
@@ -228,6 +230,7 @@ def caller(m, original, grammar):
         stub("deepinfer.model_executor.sampling_inputs", SamplerInputs=NS)
         stub("deepinfer.timer", cpu_timer=NS(record=lambda name: lambda fn: fn))
         from deepinfer.structure_output.mask import SoMaskBuffer
+        result["mask"], calls = check_mask(root, original, native)
         buf = SoMaskBuffer(96, 3, 2)
         buf.bitmask = torch.full((buf.capacity, 3), -1, dtype=torch.int32)
         buf.row_mask = torch.zeros(buf.capacity, dtype=torch.bool)
@@ -254,7 +257,7 @@ def caller(m, original, grammar):
         require(live.tokens_in_matcher == 1 and sum(result["prefill"][1]) == 1, result)
         result["inactive"] = prepare([row(live, 0, 0, [])])
         result["bad"] = snapshot(bad)
-    return result
+    return result, calls
 
 
 def worker(root, original, furnace):
@@ -300,16 +303,22 @@ def worker(root, original, furnace):
     grammar = x.GrammarCompiler(tokens, max_threads=1).compile_regex("ab")
     groups = dict(compiler=check_compiler(tokens), builder=check_builder(original), primitives=primitives(m),
                   streams=streams(m, grammar), errors=errors(m),
-                  futures=futures(m), caller=caller(m, original, grammar))
-    expected = set() if root == original else {root/DIR/"compiler.dao", root/DIR/"matcher.dao", root/DIR/"so_matcher_builder.dao"}
+                  futures=futures(m))
+    groups["caller"], mask_calls = caller(m, original, grammar, root)
+    groups["mask"] = groups["caller"].pop("mask")
+    expected = set() if root == original else {root/DIR/"mask.dao", root/DIR/"compiler.dao", root/DIR/"matcher.dao", root/DIR/"so_matcher_builder.dao"}
     require(set(starts) == expected, starts)
-    return dict(groups=groups, starts={p.name: starts.count(p) for p in expected},
+    return dict(groups=groups, mask_calls=mask_calls, starts={p.name: starts.count(p) for p in expected},
                 calls=sorted(calls), builder_calls=sorted(builder_calls), compiler_calls=sorted(compiler_calls))
 
 
 def compare(root, original, furnace):
     path = original/DIR/"matcher.py"
     require(digest(path) == SOURCE, path)
+    mask = original/DIR/"mask.py"
+    require(digest(mask) == MASK_SOURCE, mask)
+    mask_names = {n.name for n in ast.walk(ast.parse(mask.read_bytes())) if isinstance(n, ast.FunctionDef)}
+    mask_names.remove("update_so_status")
     compiler = original/DIR/"compiler.py"
     require(digest(compiler) == COMPILER_SOURCE, compiler)
     compiler_names = {n.name for n in ast.walk(ast.parse(compiler.read_bytes())) if isinstance(n, ast.FunctionDef)}
@@ -339,6 +348,7 @@ def compare(root, original, furnace):
             builder_names.symmetric_difference(candidate["builder_calls"]))
     require(set(candidate["compiler_calls"]) == compiler_names and len(compiler_names) == 5,
             compiler_names.symmetric_difference(candidate["compiler_calls"]))
+    require(set(candidate["mask_calls"]) == mask_names and len(mask_names) == 6, candidate["mask_calls"])
     hashes = {}
     for name, data in source["groups"].items():
         other = candidate["groups"][name]
@@ -348,11 +358,13 @@ def compare(root, original, furnace):
             at = next((i for i, pair in enumerate(zip(expected, actual)) if pair[0] != pair[1]), min(len(expected), len(actual)))
             raise AssertionError((name, at, expected[max(0, at-80):at+150], actual[max(0, at-80):at+150]))
         hashes[name] = sha256(expected.encode()).hexdigest()
-    files = [DIR/name for name in ("compiler.py", "compiler.dao", "_compiler_runtime.py",
+    files = [DIR/name for name in ("mask.py", "mask.dao", "_mask_runtime.py",
+                                   "compiler.py", "compiler.dao", "_compiler_runtime.py",
                                    "matcher.py", "matcher.dao", "_matcher_runtime.py",
                                    "so_matcher_builder.py", "so_matcher_builder.dao", "_so_matcher_builder_runtime.py")]
     return dict(verification_ok=True, direct_project_import=True, project_root=str(root), optimized=not __debug__,
                 source_sha256=SOURCE, furnace_sha256=digest(furnace), furnace_starts=candidate["starts"],
+                mask_source_sha256=MASK_SOURCE, mask_calls=sorted(mask_names), mask=source["groups"]["mask"],
                 compiler_source_sha256=COMPILER_SOURCE, compiler_calls=sorted(compiler_names),
                 compiler=source["groups"]["compiler"],
                 builder_source_sha256=BUILDER_SOURCE, engine_source_sha256=ENGINE_SOURCE,

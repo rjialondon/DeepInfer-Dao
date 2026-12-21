@@ -279,7 +279,7 @@ def worker(project, original, cpp_root, work, sampler_projects):
         # furnace launcher records the tag alongside the actual driver's path.
         with patch.dict(os.environ, {"DEEPINFER_TEST_ATTENTION_RANK": version}):
             try:
-                with loader.loaded(sampler, original, native=native) as api:
+                with loader.loaded(sampler, original, native=native, mask_project=sampler) as api:
                     assert Path(api.__file__).resolve() == sampler / loader.REL / "target_sampling.py"
                     results[version] = exercise(api, native)
             finally:

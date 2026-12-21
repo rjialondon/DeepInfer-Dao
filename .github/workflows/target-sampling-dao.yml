@@ -162,6 +162,10 @@ jobs:
           for mode in ("normal", "optimized"):
               matched = json.loads(Path(f"matcher-{mode}.json").read_bytes())
               assert matched["verification_ok"] and len(matched["calls"]) == 25
+              assert len(matched["mask_calls"]) == 6 and matched["furnace_starts"]["mask.dao"] > 0
+              cases = matched["mask"]["cases"]
+              assert cases["isolation"][0] == ["ok", [2, -1, 2]]
+              assert cases["guard"][0] == ["ok", [2, 2] if mode == "optimized" else [-1, -1]]
               assert len(matched["compiler_calls"]) == 5
               assert matched["compiler"]["native"]["enabled"][-1] == 0
               assert not any(matched["compiler"]["native"]["disabled"])

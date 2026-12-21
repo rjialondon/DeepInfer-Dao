@@ -1,0 +1,254 @@
+震 卷首 展
+益 "send" "message" {
+    召 "text" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "ask" "request" {
+    召 send request = "ok"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "arg" {
+    小畜 "request" op arg
+    召 ask request = "果"
+}
+
+益 "__init__" {
+    召 act "save_vocab" = "ok"
+    召 act "nextn" = "width"
+    震 "width" + 1
+    召 act "max_seqs" = "capacity"
+    震 "capacity" * width
+    召 one "capacity" capacity = "ok"
+    召 one "buffer" "bitmask" = "ok"
+    召 one "buffer" "row_mask" = "ok"
+    召 one "unset" "read_done" = "ok"
+    召 one "unset" "pending_read" = "ok"
+    召 one "buffer" "blacklist" = "ok"
+    召 act "blacklist" = "present"
+    艮 present == 1 {
+        召 act "vocab_size" = "last"
+        震 "last" - 1
+        小畜 "parse" "parse_values" 0 last "DEEPINFER_DECODE_TOKEN_BLACKLIST"
+        召 ask parse = "ok"
+        召 act "upload" = "ok"
+    }
+}
+
+益 "allocate" {
+    召 one "present" "bitmask" = "allocated"
+    艮 allocated == 0 {
+        召 act "vocab_size" = "vocab"
+        震 "vocab" + 31
+        vocab 除 32 = "words" "unused"
+        小畜 "full" "full" words -1
+        召 ask full = "ok"
+        召 act "zeros" = "ok"
+        召 act "event" = "ok"
+    }
+}
+
+益 "reset" "debug" {
+    艮 debug == 1 { 召 one "require" "row_mask" = "ok" }
+    召 act "zero" = "ok"
+}
+
+益 "record_read" "debug" {
+    艮 debug == 1 { 召 one "require" "read_done" = "ok" }
+    召 act "record" = "ok"
+    召 act "pending" = "ok"
+}
+
+益 "wait_for_read" {
+    召 one "present" "pending_read" = "pending"
+    艮 pending == 1 {
+        召 act "query" = "done"
+        艮 done == 0 { 召 act "sync" = "ok" }
+        召 one "unset" "pending_read" = "ok"
+    }
+}
+
+# 请求内的回调失败回 -1。先记录当前行的原异常，再中止该请求。
+益 "fill" "base" "step" "debug" {
+    乾 "row" base
+    震 "row" + step
+    召 act "constrained" = "status"
+    艮 status == 1 {
+        召 one "fill" row = "status"
+        艮 status == 0 {
+            艮 debug == 1 {
+                艮 step == 0 {
+                    召 one "assertion" "填充 so mask 失败" = "status"
+                } 不然 {
+                    小畜 "error" "assertion" "填充第 {} 步 draft so mask 失败" step
+                    召 ask error = "status"
+                }
+            }
+        }
+        艮 status >= 0 { 召 one "mark" row = "status" }
+    }
+    乾 "果" status
+}
+
+益 "advance" {
+    召 one "is_status" 2 = "decode"
+    乾 "status" decode
+    艮 decode == 1 {
+        召 act "accepted_tokens" = "status"
+        复 {
+            艮 status < 0 { 破 }
+            召 act "next_token" = "status"
+            艮 status != 1 { 破 }
+            召 act "accept" = "status"
+            艮 status == 0 {
+                召 one "rejected" "matcher rejected step token {}, upstream invariant broken" = "status"
+            }
+        }
+    }
+    艮 decode == 0 {
+        召 one "is_status" 1 = "status"
+        艮 status == 0 {
+            召 one "unexpected" "unexpected so_status {}" = "status"
+        } 不然 {
+            艮 status == 1 { 召 one "set_status" 2 = "status" }
+        }
+    }
+    乾 "果" status
+}
+
+益 "draft" "base" "length" "debug" {
+    召 act "draft_tokens" = "status"
+    乾 "accepted" 0
+    复 {
+        艮 status < 0 { 破 }
+        召 act "next_token" = "status"
+        艮 status != 1 { 破 }
+        召 act "accept" = "status"
+        艮 status != 1 { 破 }
+        乾 "step" accepted
+        震 "step" + 1
+        艮 step < length {
+            召 fill base step debug = "status"
+            艮 status < 0 { 破 }
+        }
+        乾 "accepted" step
+    }
+    艮 status >= 0 { 召 one "rollback" accepted = "status" }
+    乾 "果" status
+}
+
+益 "update_so_status" "base" "length" "debug" {
+    召 act "chunk" = "skip"
+    艮 skip == 0 {
+        召 act "matcher" = "present"
+        艮 present == 0 {
+            召 one "warning" "[SO] seq_metadata.so_matcher is None, killing request %s" = "ok"
+            召 one "set_status" -1 = "ok"
+        } 不然 {
+            召 act "aborted" = "aborted"
+            艮 aborted == 1 {
+                召 one "set_status" -1 = "ok"
+            } 不然 {
+                召 act "guard" = "ok"
+                召 advance = "status"
+                艮 status >= 0 { 召 fill base 0 debug = "status" }
+                艮 status >= 0 { 召 draft base length debug = "status" }
+                艮 status < 0 {
+                    小畜 "error" "abort" "[SO] matcher failed during update_so_status, killing request %s (so_status=%d)" "SO matcher runtime failure in update_so_status"
+                    召 ask error = "ok"
+                    召 one "set_status" -1 = "ok"
+                } 不然 {
+                    召 act "end_guard" = "ok"
+                }
+            }
+        }
+    }
+    乾 "果" 0
+}
+
+益 "prepare_so_masks" "debug" {
+    召 act "wait_for_read" = "ok"
+    召 act "reset" = "ok"
+    召 act "total_q" = "total"
+    艮 debug == 1 {
+        召 act "capacity_value" = "limit"
+        艮 total < 0 { 召 act "invalid" = "ok" }
+        艮 total > limit { 召 act "invalid" = "ok" }
+    }
+    乾 "answer" "none"
+    召 act "has_metadata" = "active"
+    艮 active == 1 { 召 act "prepare_so_rows" = "active" }
+    艮 active == 1 {
+        艮 debug == 1 {
+            召 one "require" "bitmask" = "ok"
+            召 one "require" "row_mask" = "ok"
+        }
+        召 one "views" total = "ok"
+        召 act "prompt" = "prompt"
+        小畜 "starts"
+        艮 prompt == 0 {
+            乾 "offset" 0
+            召 act "rows" = "ok"
+            复 {
+                召 act "next_row" = "more"
+                艮 more == 0 { 破 }
+                小畜 "starts" offset
+                召 act "row_length" = "size"
+                震 "offset" + size
+            }
+            艮 debug == 1 {
+                艮 offset != total { 召 act "invalid" = "ok" }
+            }
+        }
+        复 {
+            召 act "next_active" = "more"
+            艮 more == 0 { 破 }
+            召 act "index" = "base"
+            乾 "length" 1
+            艮 prompt == 0 {
+                召 "base" 【巽为风卦】 项 starts base
+                召 act "length" = "length"
+            }
+            召 update_so_status base length debug = "ok"
+        }
+        乾 "answer" "statuses"
+    }
+    乾 "果" answer
+}
+
+益 "dispatch" "name" "debug" {
+    乾 "answer" "none"
+    艮 name == "__init__" { 召 __init__ = "ok" }
+    艮 name == "allocate" { 召 allocate = "ok" }
+    艮 name == "reset" { 召 reset debug = "ok" }
+    艮 name == "record_read" { 召 record_read debug = "ok" }
+    艮 name == "wait_for_read" { 召 wait_for_read = "ok" }
+    艮 name == "prepare_so_masks" {
+        召 prepare_so_masks debug = "result"
+        乾 "answer" result
+    }
+    小畜 "response" "return" answer
+    召 send response = "果"
+}
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 request 0
+    召 "debug" 【巽为风卦】 项 request 1
+    召 dispatch name debug = "ok"
+}
+艮 卷终

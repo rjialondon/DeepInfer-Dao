@@ -15,9 +15,12 @@ REL = Path("deepinfer/model_executor/layers")
 PACKAGE = ".".join(REL.parts)
 PRODUCT = ("target_sampling.py", "target_sampling.dao", "_target_sampling_driver.dao", "_target_sampling_runtime.py")
 SHARED = Path("deepinfer/model_executor/models/v4_modules/_attn_runtime.py")
+MASK = "deepinfer/structure_output/mask.py"
+MASK_DRIVER = Path(MASK).with_suffix(".dao")
+MASK_PRODUCT = (Path(MASK), MASK_DRIVER, Path(MASK).with_name("_mask_runtime.py"))
 SUPPORT = ("deepinfer/model_executor/utils.py", "deepinfer/sequence.py", "deepinfer/model_executor/sampling_inputs.py",
            str(REL / "sampler_utils.py"), str(REL / "mtp_info_pool.py"), str(REL / "sampler.py"),
-           "deepinfer/structure_output/mask.py", "deepinfer/worker/target_sampling_cuda_graph_runner.py")
+           MASK, "deepinfer/worker/target_sampling_cuda_graph_runner.py")
 SAMPLER = str(REL / "sampler.py")
 UTILS = str(REL / "sampler_utils.py")
 BUCKET = "deepinfer/worker/cuda_graph_runner.py"
@@ -81,12 +84,14 @@ def cpu_storage():
 
 
 @contextmanager
-def loaded(project, original, native=None, *, sampler_project=None, sampler_utils_project=None):
+def loaded(project, original, native=None, *, sampler_project=None, sampler_utils_project=None, mask_project=None):
     """Use the project's sampler and Dao host. Take test references from the pinned original."""
     project, original = Path(project).resolve(), Path(original).resolve()
     sampler_root = Path(sampler_project or original).resolve()
     utils_root = Path(sampler_utils_project or original).resolve()
-    variants = {SAMPLER: sampler_root, UTILS: utils_root}
+    # Caller matrices isolate the sampler under test. Target sampling also exercises its live mask.
+    mask_root = Path(mask_project or original).resolve()
+    variants = {SAMPLER: sampler_root, UTILS: utils_root, MASK: mask_root}
 
     def source_path(relative):
         return variants.get(relative, project) / relative
@@ -147,6 +152,15 @@ def loaded(project, original, native=None, *, sampler_project=None, sampler_util
         selected(namespace(PACKAGE + ".tilelang_ops.sampler"), VERIFICATION, "VerificationResult",
                  "from __future__ import annotations\nfrom dataclasses import dataclass\nimport torch")
 
+        with patch.object(namespace("deepinfer.structure_output"), "__path__", [str(mask_root / Path(MASK).parent)]):
+            masks = importlib.import_module("deepinfer.structure_output.mask")
+        if mask_root != original:
+            host = sys.modules["deepinfer.structure_output._mask_runtime"]
+            if (masks._dao_invoke is not host.invoke or host._host._DRIVER.resolve() != mask_root / MASK_DRIVER
+                    or Path(host.__file__).resolve() != mask_root / Path(MASK).with_name("_mask_runtime.py")):
+                raise AssertionError("Incorrect structured-output mask runtime")
+        elif hasattr(masks, "_dao_invoke"):
+            raise AssertionError("Baseline mask dispatched to Dao")
         package = sys.modules[PACKAGE]
         with patch.object(package, "__path__", [str(utils_root / REL), *package.__path__]):
             importlib.import_module(PACKAGE + ".sampler_utils")
@@ -173,6 +187,9 @@ def loaded(project, original, native=None, *, sampler_project=None, sampler_util
                 raise AssertionError("Sampler loaded a Dao host or driver from outside its installation")
         yield api
     finally:
+        mask = sys.modules.get("deepinfer.structure_output._mask_runtime")
+        if mask:
+            mask._cache._idle.shutdown()
         host = sys.modules.get(PACKAGE + "._target_sampling_runtime")
         if host:
             host._close_sessions()

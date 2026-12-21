@@ -152,3 +152,19 @@ The matcher regression also exercises all five compiler methods. It compares cac
 repeated compilation, clearing, rebuilding and closing. For malformed inputs it verifies the full
 native cause inside each wrapper before normalizing the leading xgrammar clock across runs.
 The builder passes compiled grammars to the matcher for prefix replay and termination checks.
+
+### Structured output masks
+
+`deepinfer/structure_output/mask.dao` controls all six methods of `SoMaskBuffer`. It waits for a pending
+reader, clears every row flag including padding, and leaves inactive bits untouched. Decode offsets
+include inactive requests. The matcher rolls back accepted draft tokens after the trial. A failed
+step aborts only its request. The Python host keeps native metadata, live PyTorch views and CUDA events.
+`DEEPINFER_DAO_SO_MASK_TIMEOUT_MS` defaults to 120000 per pipe read or write. This limit does not
+interrupt device synchronization or matcher calls. `DEEPINFER_DAO_SO_MASK_IDLE_MS` defaults to 1500.
+Zero releases sessions after each outermost call.
+
+The matcher check compares all rows, token traces and error logs with the original in both normal and
+optimized Python. It uses the original C++ row selector with CPU tensors. Recording substitutes check
+pinned allocation requests and CUDA event order. GPU visibility and kernel execution remain untested.
+The target sampling check loads the delivered mask on both Gloo ranks and in the native input matrix.
+Separate caller checks for other components keep the baseline mask fixed to isolate their changes.

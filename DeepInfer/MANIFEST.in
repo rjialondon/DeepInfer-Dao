@@ -20,6 +20,7 @@ include deepinfer/model_executor/layers/tilelang_ops/eplb_schedule.dao deepinfer
 include deepinfer/sampling_params.dao deepinfer/_sampling_params_driver.dao
 include deepinfer/model_config_loader.dao deepinfer/_model_config_loader_driver.dao
 include deepinfer/model_executor/model_metadata_utils.dao
+include deepinfer/structure_output/mask.dao
 include deepinfer/structure_output/compiler.dao
 include deepinfer/structure_output/matcher.dao
 include deepinfer/structure_output/so_matcher_builder.dao
