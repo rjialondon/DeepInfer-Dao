@@ -261,6 +261,46 @@ def caller(m, original, grammar, root):
     return result, calls
 
 
+def check_idle_start(cache):
+    """Model a matcher finalizer taking the cache lock before Thread.start can return."""
+    import threading
+
+    pool = cache._IdleSessions()
+    entered = threading.Event()
+    workers, closed = [], []
+
+    def sessions(label):
+        return {0: NS(close=lambda: closed.append(label))}
+
+    class Reenter(threading.Thread):
+        def start(self):
+            workers.append(self)
+            super().start()
+            require(entered.wait(3), "idle thread startup blocked by the cache lock")
+
+        def run(self):
+            pool.take("finalizer", (), True)
+            pool.release("finalizer", (), sessions("finalizer"), 0.01)
+            entered.set()
+            super().run()
+
+    with patch.object(cache, "threading", NS(Thread=Reenter)):
+        pool.release("outer", (), sessions("outer"), 0.01)
+        workers[0].join(3)
+    require(len(workers) == 1 and not workers[0].is_alive(), "expected a single idle worker")
+    require(sorted(closed) == ["finalizer", "outer"] and not pool.pending and pool.worker is None, closed)
+
+    class Unavailable(threading.Thread):
+        def start(self):
+            pool.release("concurrent", (), sessions("concurrent"), 10)
+            raise RuntimeError("cannot start a new thread")
+
+    with patch.object(cache, "threading", NS(Thread=Unavailable)):
+        pool.release("retry", (), sessions("retry"), 10)
+    require(sorted(closed) == ["concurrent", "finalizer", "outer", "retry"], closed)
+    require(not pool.pending and pool.worker is None, "failed worker still owns pools")
+
+
 def worker(root, original, furnace):
     # The parent enforces 240 seconds for the entire worker, including interpreter shutdown.
     # Leave the watchdog active until process exit so stalled destructors also leave a trace.
@@ -292,6 +332,8 @@ def worker(root, original, furnace):
     require(Path(b.__file__).resolve() == root/DIR/"so_matcher_builder.py", b.__file__)
     require(Path(m.__file__).resolve() == root/DIR/"matcher.py", m.__file__)
     if root != original:
+        from deepinfer.structure_output import _matcher_runtime
+        check_idle_start(_matcher_runtime._cache)
         invoke = m._dao_invoke
 
         def traced(namespace, name, arguments):

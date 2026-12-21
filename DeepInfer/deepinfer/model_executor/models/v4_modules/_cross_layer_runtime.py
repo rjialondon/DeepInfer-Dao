@@ -178,17 +178,25 @@ class _IdleSessions:
                 self.changed.notify()
                 return
             self.pending[key] = (time.monotonic() + seconds, settings, pool)
-            if self.worker is None:
-                worker = threading.Thread(target=self._reap, name="cross-layer-Dao-idle", daemon=True)
-                try:
-                    worker.start()
-                except RuntimeError:
-                    # During interpreter shutdown or thread exhaustion, release synchronously.
-                    del self.pending[key]
-                    _close(pool)
+            if self.worker is not None:
+                self.changed.notify()
+                return
+            worker = threading.Thread(target=self._reap, name="cross-layer-Dao-idle", daemon=True)
+            self.worker = worker
+
+        # Thread.start waits for bootstrap. A finalizer on the new thread can
+        # call take() before bootstrap signals readiness, so never hold changed here.
+        try:
+            worker.start()
+        except RuntimeError:
+            with self.changed:
+                if self.worker is not worker:
                     return
-                self.worker = worker
-            self.changed.notify()
+                self.worker = None
+                # Other callers may have returned or borrowed pools during startup.
+                abandoned, self.pending = self.pending, {}
+            for _, _, idle_pool in abandoned.values():
+                _close(idle_pool)
 
     def _reap(self):
         with self.changed:
