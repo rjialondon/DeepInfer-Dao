@@ -63,6 +63,7 @@ EPLB_FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.d
 HC_FILES = ("hc.py", "_hc_runtime.py", "_hc_driver.dao", "hc.dao")
 CROSS_LAYER_FILES = ("cross_layer.py", "_cross_layer_runtime.py", "_cross_layer_driver.dao", "cross_layer.dao")
 SAMPLING_PARAMS_FILES = ("sampling_params.py", "_sampling_params_runtime.py", "_sampling_params_driver.dao", "sampling_params.dao")
+TOKENIZER_FILES = ("tokenizer.py", "tokenizer.dao", "_tokenizer_runtime.py")
 HF_CONFIG_FILES = ("config.py", "_config_runtime.py", "_config_driver.dao", "config.dao")
 MODEL_CONFIG_FILES = ("model_config_loader.py", "_model_config_loader_runtime.py", "_model_config_loader_driver.dao", "model_config_loader.dao")
 MODEL_METADATA_FILES = ("model_metadata_utils.py", "_model_metadata_utils_runtime.py", "model_metadata_utils.dao")
@@ -80,7 +81,7 @@ RESOURCE_PACKAGES = {
     EPLB_PACKAGE: EPLB_FILES,
     "deepinfer.model_executor.layers.tilelang_ops": ("eplb_schedule.py", "_eplb_schedule_runtime.py",
                                                    "_eplb_schedule_driver.dao", "eplb_schedule.dao"),
-    "deepinfer.hugging_face": (*HF_CONFIG_FILES, "weights.py", "weights.dao", "names.py", "names.dao", "_weights_runtime.py",
+    "deepinfer.hugging_face": (*HF_CONFIG_FILES, *TOKENIZER_FILES, "weights.py", "weights.dao", "names.py", "names.dao", "_weights_runtime.py",
                               "_weights_reader.py", "_weights_experts.py", "_weights_engram.py",
                               "loading.py", "_loading_runtime.py", "loading.dao", "_loading_driver.dao"),
     DEEPSEEK_PACKAGE: (*DEEPSEEK_FILES, *DECODER_FILES),
@@ -243,7 +244,7 @@ def check(root, tmp, native, attention_original, index_original, index_previous,
           sampling_params_original=None, model_config_original=None, layer_utils_original=None, model_output_original=None,
           decode_perf_original=None, flops_original=None, prepare_sample_original=None, zos_original=None,
           hf_config_original=None, outputs_original=None, tensor_input_base_original=None, tensor_input_v4_original=None,
-          matcher_original=None):
+          matcher_original=None, tokenizer_original=None):
     src = tmp / "source"
     src.mkdir()
     for folder in ("csrc", "deepinfer", "deep_cluster"):
@@ -677,6 +678,7 @@ int main() {
         assert params["verification_ok"]
         result["installed_sampling_params"] = params
     component_checks = (
+        ("tokenizer", "check_tokenizer.py", tokenizer_original, Path("deepinfer/hugging_face"), TOKENIZER_FILES),
         ("matcher", "check_matcher.py", matcher_original, Path("deepinfer/structure_output"), MATCHER_FILES),
         ("hf_config", "check_hf_config.py", hf_config_original, Path("deepinfer/hugging_face"), HF_CONFIG_FILES),
         ("model_config", "check_model_config_loader.py", model_config_original, Path("deepinfer"), MODEL_CONFIG_FILES),
@@ -728,6 +730,7 @@ if __name__ == "__main__":
         parser.add_argument("--zos-original", type=Path, help="compare native ZOS remapping, decode inputs and sampling updates from the relocated wheel")
         parser.add_argument("--outputs-original", type=Path, help="compare native request outputs and the engine caller from the relocated wheel")
         parser.add_argument("--tensor-input-base-original", type=Path, help="compare native tensor input metadata and V4 callers from the relocated wheel")
+        parser.add_argument("--tokenizer-original", type=Path, help="compare the installed tokenizer policy with the original HF loader")
         parser.add_argument("--matcher-original", type=Path, help="compare structured output matchers in the relocated wheel")
         parser.add_argument("--tensor-input-v4-original", type=Path, help="compare native V4 input metadata from the relocated wheel")
         parser.add_argument("--prepare-sample-original", type=Path, help="exercise the native sampling inputs and their callers with relocated programs")
@@ -795,6 +798,7 @@ if __name__ == "__main__":
                            zos_original=args.zos_original.resolve() if args.zos_original else None,
                            outputs_original=args.outputs_original.resolve() if args.outputs_original else None,
                            tensor_input_base_original=args.tensor_input_base_original.resolve() if args.tensor_input_base_original else None,
+                           tokenizer_original=args.tokenizer_original.resolve() if args.tokenizer_original else None,
                            matcher_original=args.matcher_original.resolve() if args.matcher_original else None,
                            tensor_input_v4_original=args.tensor_input_v4_original.resolve() if args.tensor_input_v4_original else None,
                            hf_config_original=args.hf_config_original.resolve() if args.hf_config_original else None)

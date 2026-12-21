@@ -1,0 +1,155 @@
+震 卷首 展
+益 "send" "message" {
+    召 "text" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "ask" "request" {
+    召 send request = "ok"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "arg" {
+    小畜 "request" op arg
+    召 ask request = "果"
+}
+
+益 "two" "op" "a" "b" {
+    小畜 "request" op a b
+    召 ask request = "果"
+}
+
+益 "require_token" "field" "spelling" "id" "message" {
+    召 two "matches" field spelling = "valid"
+    艮 valid == 1 { 召 two "id_matches" field id = "valid" }
+    艮 valid == 0 { 召 one "error" message = "ok" }
+}
+
+# 先核完所有已有和将要插入的编号，再改 tokenizer。
+益 "plan_spans" "base" {
+    小畜 "missing"
+    召 act "spans" = "count"
+    乾 "index" 0
+    复 {
+        艮 index >= count { 破 }
+        乾 "expected_id" base
+        震 "expected_id" + index
+        召 one "contains" index = "present"
+        艮 present == 1 {
+            召 one "existing" expected_id = "valid"
+            艮 valid == 0 { 召 one "wrong_existing" expected_id = "ok" }
+        } 不然 {
+            召 act "size" = "actual_id"
+            召 "pending" 【巽为风卦】 项数 missing
+            震 "actual_id" + pending
+            艮 actual_id != expected_id {
+                召 two "wrong_new" actual_id expected_id = "ok"
+            }
+            小畜 "missing" index
+        }
+        震 "index" + 1
+    }
+    乾 "果" missing
+}
+
+益 "_apply_release_fixups" {
+    召 act "get_vocab" = "ok"
+    召 require_token "bos_token" "<｜begin▁of▁sentence｜>" 0 "Unsupported HF tokenizer BOS: expected <｜begin▁of▁sentence｜> at id 0" = "ok"
+    召 require_token "eos_token" "<｜end▁of▁sentence｜>" 1 "Unsupported HF tokenizer EOS: expected <｜end▁of▁sentence｜> at id 1" = "ok"
+    召 one "pad_vocab" 2 = "valid"
+    艮 valid == 1 { 召 act "pad_alias" = "valid" }
+    艮 valid == 0 {
+        召 one "error" "Unsupported HF tokenizer PAD: expected EOS alias or <｜▁pad▁｜> at id 2" = "ok"
+    }
+    召 act "configurable_bos" = "valid"
+    艮 valid == 1 { 召 act "no_eos" = "valid" }
+    艮 valid == 0 {
+        召 one "error" "Unsupported HF tokenizer BOS/EOS policy: expected configurable BOS and add_eos_token=False" = "ok"
+    }
+
+    乾 "base" 129280
+    召 plan_spans base = "missing"
+    小畜 "repairs"
+    召 act "bos_enabled" = "enabled"
+    艮 enabled == 0 {
+        小畜 "repairs" "add_bos_token=False -> True (BOS id 0)"
+        召 act "enable_bos" = "ok"
+    }
+    召 act "pad_changed" = "changed"
+    艮 changed == 1 {
+        小畜 "repairs" "PAD EOS alias -> <｜▁pad▁｜> (id 2)"
+        召 act "set_pad" = "ok"
+    }
+    召 "n" 【巽为风卦】 项数 missing
+    艮 n > 0 {
+        小畜 "repairs" "register {} multimodal placeholders (ids 129280-129300)"
+        召 one "register" missing = "ok"
+    }
+
+    召 one "encode_empty" 0 = "valid"
+    艮 valid == 1 { 召 two "id_matches" "pad_token" 2 = "valid" }
+    艮 valid == 0 {
+        召 one "error" "Unsupported HF tokenizer: expected BOS insertion at id 0 and PAD at id 2" = "ok"
+    }
+    召 act "spans" = "count"
+    乾 "index" 0
+    复 {
+        艮 index >= count { 破 }
+        乾 "expected_id" base
+        震 "expected_id" + index
+        召 two "converted" index expected_id = "valid"
+        艮 valid == 0 {
+            召 one "error" "Unsupported HF tokenizer: expected multimodal span token IDs 129280-129300" = "ok"
+        }
+        震 "index" + 1
+    }
+    召 "changes" 【巽为风卦】 项数 repairs
+    艮 changes > 0 { 召 two "log" repairs n = "ok" }
+}
+
+益 "get_hf_tokenizer" {
+    召 one "compatibility" "release" = "release"
+    艮 release == 0 {
+        召 one "mode_is" "native" = "native"
+        艮 native == 0 { 召 act "unsupported" = "ok" }
+    }
+    召 one "require_file" "tokenizer.json" = "ok"
+    召 one "require_file" "tokenizer_config.json" = "ok"
+    召 act "get_tokenizer_config" = "mapped"
+    艮 mapped == 1 {
+        召 two "load_class" "AutoTokenizer" 0 = "ok"
+    } 不然 {
+        艮 release == 0 {
+            召 one "select" "AutoTokenizer" = "ok"
+        } 不然 {
+            召 one "select" "LlamaTokenizerFast" = "ok"
+        }
+    }
+    召 act "from_pretrained" = "ok"
+    乾 "果" "tokenizer"
+    艮 release == 1 { 乾 "果" "_apply_release_fixups" }
+}
+
+召 "line" 【水风井卦】 汲水
+召 "request" 【山火贲卦】 反序列化 line
+召 "name" 【巽为风卦】 项 request 0
+乾 "result" "tokenizer"
+艮 name == "get_hf_tokenizer" {
+    召 get_hf_tokenizer = "result"
+} 不然 {
+    召 _apply_release_fixups = "ok"
+}
+小畜 "answer" "return" result
+召 send answer = "ok"
+艮 卷终
