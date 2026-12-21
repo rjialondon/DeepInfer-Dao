@@ -213,6 +213,7 @@ jobs:
               assert vision["verification_ok"] and vision["optimized"] == (mode == "optimized")
               assert vision["furnace_sha256"] == os.environ["FURNACE_SHA256"]
               assert vision["cases"]["kernel"] == 240 and vision["cases"]["caller"] == 5
+              assert vision["cases"]["project"] == 43 and vision["cases"]["align"] == 20
               wheel_vision = package["installed_vision_encoder"][mode]
               assert wheel_vision.keys() == vision.keys()
               for key in vision.keys() - {"project_root"}:

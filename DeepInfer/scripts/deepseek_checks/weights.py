@@ -20,6 +20,29 @@ FILES = (
     "deepinfer/model_executor/models/vision_encoder/vl_aligner.py",
     PROCESSOR, "deepinfer/multimodal_tokens.py",
 )
+# The two-shard fixture exercises both constructors. Pin the delivered files separately
+# while the original manifest continues to cover their frozen Python versions.
+VISION_MODULES = FILES[1:3]
+VISION_FILES = {
+    "deepinfer/model_executor/models/vision_encoder/mlp_projector.py":
+        "ea24cba4834edbcb2b84ea79f6e4edabb73c4fb4f97321e72bce8f0c391e7571",
+    "deepinfer/model_executor/models/vision_encoder/mlp_projector.dao":
+        "77fed38aa811653a728a49daf105a8769039a9d2b7b1e603d47861868ea7b699",
+    "deepinfer/model_executor/models/vision_encoder/vl_aligner.py":
+        "aa6220c0a89aeb84be257846631f31a41d382ea4b037f41d070f5a22d05ef99a",
+    "deepinfer/model_executor/models/vision_encoder/vl_aligner.dao":
+        "3aa06759b6a803ef6b89bdb55dfded045d9216cbe426120e3fd220b174793683",
+    "deepinfer/ve/processor/_segment_runtime.py":
+        "6ac595a3b68ff6de943c2c14a77ac70812e1e891325508af0b6338bba2c30dfe",
+}
+
+
+def verify_vision(project):
+    for name, digest in VISION_FILES.items():
+        if hashlib.sha256((project / name).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Unexpected vision component: {name}")
+
+
 INDEX = "model.safetensors.index.json"
 SHARDS = ["part-one.safetensors", "part-two.safetensors"]
 SIZES = {"embed.weight": (6,4), "image_start": (4,), "image_end": (4,), "image_newline": (4,),

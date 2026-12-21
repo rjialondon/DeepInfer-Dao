@@ -102,7 +102,7 @@ class Calls(WorkerCalls):
         finally:
             sys.setprofile(previous)
 
-    def summarize(self, log, original, pair_starts):
+    def summarize(self, log, original, pair_starts, *, required_drivers=()):
         enabled = {role for role, root in self.roots.items() if root != original}
         if self.paths["module_paths"] != self.expected or not all(self.callers.values()):
             raise AssertionError(f"Expected the selected modules and their production calls: {self.paths}, {self.callers}")
@@ -110,6 +110,7 @@ class Calls(WorkerCalls):
             raise AssertionError(f"Expected Dao calls for {enabled}, observed {self.dispatches}")
         runs = count_starts(read_starts(log))
         expected = {((self.paths["driver_paths"][role],), None) for role in enabled}
+        expected.update(((str(path),), None) for path in required_drivers)
         for starts in pair_starts.values():
             expected.update((tuple(row["argv"]), row["rank"]) for row in starts)
         if set(runs) != expected:

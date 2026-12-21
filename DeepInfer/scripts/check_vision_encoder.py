@@ -24,6 +24,7 @@ BASE = "deepinfer/model_executor/models/vision_encoder/"
 PKG = BASE.rstrip("/").replace("/", ".")
 OPS = "deepinfer/model_executor/layers/tilelang_ops/image_embed_ops.py"
 SOURCE = {
+    "deepinfer/model_executor/models/deepseek_vl.py": "857a3141d614422753c208fea6797092561d928d399efeadfeb78330f99893c3",
     BASE + "downsample.py": "cf5b07f46f879d6157176c65fbcda7d2319587c588a563472a2924944ae24793",
     BASE + "mlp_projector.py": "64c82ef3890bd160560a50ff5a9cfa7edb1f385e4f815d519bd5c19b3192b722",
     BASE + "vl_aligner.py": "778c9185f69290e12a4a7f4b5d740fa9c90aca1495d31f6a8653b2fae3782c28",
@@ -31,7 +32,7 @@ SOURCE = {
     OPS: "ad17a811199f057bf6d630593427cf7db15d4ae831b42387038e450b2e669a5d",
     "deepinfer/model_executor/utils.py": "c6b358a125f33c690173da89d09a8220ad2651c56ee25a0a66a88713418a053c",
 }
-PARTS = ("downsample", "mlp_projector")
+PARTS = ("downsample", "mlp_projector", "vl_aligner")
 MODES = ("downsample_mlp_gelu", "identity", "pooling_mlp_gelu", "pooling_swiglu", "mlp_gelu_pooling")
 
 
@@ -52,6 +53,17 @@ class CPU:
     """Emulate only the kernel boundary using the supplied views, including their offsets."""
     def __init__(self):
         self.events = []
+
+    def replace_input_embeds_tl(self, width):
+        def run(out, ids, features, image, offset, special, values):
+            require(out.shape[1] == width, width)
+            for i, t in enumerate(ids.tolist()):
+                if t == image:
+                    out[i].copy_(features[int(offset[i])-1])
+                for j, code in enumerate(special.tolist()):
+                    if t == code:
+                        out[i].copy_(values[j])
+        return run
 
     def batch_downsample_tl(self, ratio, dim, pool, dtype):
         self.events.append(["build", ratio, dim, pool, str(dtype)])
@@ -81,10 +93,11 @@ def load(root, cpu):
     down = importlib.import_module(PKG + ".downsample")
     vl.prepare_downsample_metadata = down.prepare_downsample_metadata
     ref = functions(root / OPS, ["batch_downsample", "batch_downsample_ref", "rgb_pad_to_patches_ref",
-                                 "replace_input_embeds_ref", "prepare_image_attn_pos_id_ref"], ops=cpu)
+                                 "replace_input_embeds_ref", "prepare_image_attn_pos_id_ref", "replace_input_embeds"],
+                    ops=cpu, gather=lambda x, index: x[index.clamp(min=0).long()])
     stub("deepinfer.model_executor.layers.tilelang_ops", ops=cpu)
     stub("deepinfer.model_executor.layers.tilelang_ops.image_embed_ops", batch_downsample=ref.batch_downsample,
-         replace_input_embeds=ref.replace_input_embeds_ref, rgb_pad_to_patches=ref.rgb_pad_to_patches_ref)
+         replace_input_embeds=ref.replace_input_embeds, rgb_pad_to_patches=ref.rgb_pad_to_patches_ref)
     vl.prepare_image_attn_pos_id = ref.prepare_image_attn_pos_id_ref
     linear = functions(root / BASE / "vit.py", ["_linear"], is_sm_major_10=lambda: False, accelerator_kind=lambda: "cpu")
     stub(PKG + ".vit", _linear=linear._linear)
@@ -246,6 +259,117 @@ def check_projector(api, rows):
     rows["project.encode"] = snap(out)
 
 
+def make_tuner(api, events):
+    class Encoder(torch.nn.Module):
+        patch_size = 2
+        def initialize_runtime(self):
+            events.append("initialize")
+
+        def forward(self, images, positions, offsets, maximum, *, vit_attn_cu_seqlens):
+            events.append([snap(images), snap(positions), offsets.tolist(), maximum, vit_attn_cu_seqlens])
+            # The transformer is a fixture. Keep one RGB feature row per patch.
+            return images.float().mean((2, 3))
+
+    torch.manual_seed(7)
+    aligner = api.proj.MlpProjector(NS(projector_type=MODES[0], downsample_ratio=2, depth=3, input_dim=3, hidden_size=4))
+    src = NS(visual_encoder=Encoder(), aligner=aligner)
+    params = torch.nn.Module()
+    for name, tag in (("image_start", 3), ("image_end", 4), ("image_newline", 5)):
+        param = torch.nn.Parameter(torch.full((4,), float(tag)))
+        param.sf = object()
+        setattr(params, name, param)
+    cfg = dict(image_pixel_mean=0.47, image_pixel_std=0.59, image_pad_color=128)
+    embedding = NS(params=params)
+    tuner = api.align.VisionLanguageInstructTuner(cfg, embedding, src)
+    require(tuner.visual_encoder is src.visual_encoder and tuner.aligner is aligner, "module ownership")
+    for name, param in params.named_parameters():
+        own = getattr(tuner.params, name)
+        require(param is not own and own.data_ptr() == param.data_ptr() and not own.requires_grad and own.sf is param.sf, name)
+    require(tuner.special_token_type_ids.tolist() == [5, 3, 4], "special order")
+    return tuner, cfg, embedding, src
+
+
+def check_aligner(api, root, rows):
+    from check_processor import VL, methods
+    from deepinfer.multimodal_tokens import ImageTokenOffset
+
+    events = []
+    tuner, cfg, embedding, src = make_tuner(api, events)
+    require(events == ["initialize"], events)
+    rows["align.init"] = [list(tuner.state_dict()), snap(tuner.special_embeds), snap(tuner.special_token_type_ids)]
+    for key in cfg:
+        incomplete = cfg.copy()
+        del incomplete[key]
+        obj = object.__new__(type(tuner))
+        message = caught(lambda: obj.__init__(incomplete, embedding, src), KeyError)
+        rows["align.missing."+key] = [message, list(obj._modules), [getattr(obj, k, None) for k in
+                                                                 ("pixel_mean", "pixel_std", "pad_color", "patch_size")]]
+    # Partial mutation must remain visible, and callbacks may replace the returned tensor.
+    target = torch.zeros(3, 4)
+    def fail(buf, *a, **kw):
+        buf[1, 0] = -99
+        raise RuntimeError("partial write")
+    with patch.object(api.align, "replace_input_embeds", fail):
+        message = caught(lambda: tuner._merge_image_embeds(target, None, None), RuntimeError)
+        require(target[1, 0].item() == -99, "rolled back")
+        rows["align.partial"] = [message, snap(target)]
+
+    # Real unchanged top-level embedding caller, with a CPU embedding table and CP layout.
+    cp = NS(size=lambda: 1)
+    cls = methods(root / VL, "DeepseekVLForCausalLM",
+                  ["_special_image_token_mask", "_prepare_vl_metadata", "get_input_embeddings"],
+                  dict(torch=torch, DeepseekForCausalLM=object, PG=NS(context_parallel_group=lambda: cp),
+                       ImageTokenOffset=ImageTokenOffset))
+    model = cls()
+    model.vision_language_tuner = tuner
+    model.cfg = NS(vocab_size=100)
+    ids = torch.tensor([1, 3, 2, 5, 4, 1, 3, 2, 5, 4, 1], dtype=torch.int32)
+    raw = torch.arange(45, dtype=torch.uint8)
+    def inputs():
+        return dict(mm_token_type=ids, images_seq_mask=ids >= 2, image_starts=torch.tensor([1, 6]),
+                    image_lens=torch.tensor([4, 4]), images_input_size=torch.tensor([[3, 3], [2, 3]]),
+                    cu_raw_bytes=torch.tensor([0, 27, 45]), images_spatial_crop=torch.tensor([[2, 2], [1, 2]]),
+                    images_raw=raw.clone())
+    full = None
+    for packed in (True, False):
+        for npu in (False, True):
+            for name, mapping in (("full", None), ("mirror", [10, 7, 2, -1, 9, 1]), ("repeat", [7, 7, 8, 5, -1])):
+                item = inputs()
+                api.vl.PLATFORM.is_npu = npu
+                batch = [NS(is_prompt=True, seqlen_q=len(ids), seqlen_k=len(ids), multi_modal_data=item)]
+                values = api.model.prepare_inputmetadata_dict(16, batch, {}, 4, 32, 8)
+                if not packed:
+                    values["image_downsample_metadata"] = None
+                mirror = None if mapping is None else torch.tensor(mapping, dtype=torch.int32)
+                cp.size = lambda: 1 if mapping is None else 2
+                metadata = NS(**values, is_prompt=True, mirror_cp_index=mirror, input_ids=ids.long())
+                out = torch.full((len(ids) if mapping is None else len(mapping), 4), -1.0)
+                model.model = NS(embed_input_ids=lambda cache, meta: out)
+                events.clear()
+                result = model.get_input_embeddings(None, metadata)
+                require(result is out and len(events) == 1, name)
+                require(events[0][-1] == ([4, 6] if npu else None), events)
+                if full is None:
+                    full = out.clone()
+                    require(not torch.equal(full[2], full[7]), "two images collapsed")
+                    for k in (1, 3, 4, 5):
+                        require(torch.all(full[ids == k] == (-1 if k == 1 else k)), k)
+                expected = full if mapping is None else torch.stack([full[i] if i >= 0 else torch.full((4,), -1.) for i in mapping])
+                require(torch.equal(out, expected), name)
+                rows[f"align.{packed}.{npu}.{name}"] = [snap(out), events.copy()]
+
+    # A Python override returning a distinct object must be respected by forward.
+    chosen = object()
+    with patch.object(tuner, "_merge_image_embeds", return_value=chosen) as merge:
+        require(model.get_input_embeddings(None, metadata) is chosen, "ignored callback result")
+        require(merge.call_args.args[3] is mirror, "copied row map")
+        rows["align.override"] = merge.call_count
+    with patch.object(tuner, "_encode_images", side_effect=ValueError("encode")):
+        rows["align.encode_error"] = caught(lambda: model.get_input_embeddings(None, metadata), ValueError)
+    with patch.object(tuner, "_merge_image_embeds", side_effect=ValueError("merge")):
+        rows["align.merge_error"] = caught(lambda: model.get_input_embeddings(None, metadata), ValueError)
+
+
 def observe(root, furnace):
     starts, rows = set(), {}
     def audit(event, args):
@@ -256,6 +380,7 @@ def observe(root, furnace):
     api = load(root, CPU())
     check_down(api, rows)
     check_projector(api, rows)
+    check_aligner(api, root, rows)
     return dict(rows=rows, starts=sorted(starts))
 
 

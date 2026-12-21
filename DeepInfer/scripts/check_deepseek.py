@@ -59,13 +59,15 @@ def products():
 
 def check_inputs(project, original, native_source):
     verify_metadata(project)
+    weights.verify_vision(project)
     sources = {name: sha(original / name) for name in source_paths()}
     if digest(sources) != BASELINE_MANIFEST:
         raise ValueError(f"The reference manifest differs from {BASELINE}")
     ref = draft_loader.decoder_reference
     replaced = {METADATA, runner_loader.LAYER_UTILS, runner_loader.MODEL_OUTPUT, runner_loader.DECODE_PERF_CACHE, draft_loader.PARAMS, *target_loader.VARIANTS, *map(str, MODULES.values()), ref.PATH, loader.draft_cache.YOCO, ref.HC_PATH, ref.CROSS_PATH,
                 str(loader.HF_WEIGHTS), str(loader.HF_NAMES), str(loader.HF_LOADING),
-                "deepinfer/model_executor/eplb/policy.py", "deepinfer/model_config_loader.py", weights.PROCESSOR}
+                "deepinfer/model_executor/eplb/policy.py", "deepinfer/model_config_loader.py", weights.PROCESSOR,
+                *weights.VISION_MODULES}
     for path, expected in sources.items():
         if path.startswith("vendor/") or path in native.BASELINE_ABI or path in replaced:
             continue
@@ -168,7 +170,10 @@ def observe(project, original, execution, model, sampling, extension, furnace, w
                     raise AssertionError(f"Unexpected {name} rank, driver path or launch count: {starts}")
                 pair_starts[name] = starts_report(starts)
                 pairs[name] = pair
-    return observations, pairs, calls.summarize(log, original, pair_starts)
+    required = ()
+    if full and project != original:
+        required = tuple((project / rel).with_suffix(".dao") for rel in weights.VISION_MODULES)
+    return observations, pairs, calls.summarize(log, original, pair_starts, required_drivers=required)
 
 
 def run(project, original, native_source, work):
