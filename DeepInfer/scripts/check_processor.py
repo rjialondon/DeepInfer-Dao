@@ -20,6 +20,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import patch
 
 SEGMENTS = {
+    "text_processor": "b7eb5b27f6bf5d5c438bdc7a55d3f9fbd6374579888324ef5065c6ba26cb8930",
     "mm_processor": "f4cf3c1136fad6c49398b8a108f70aca2321f5777c03646be1261d2aac4a790d",
 }
 SEGMENT_FILES = ["_segment_runtime.py", *(name + ext for name in SEGMENTS for ext in (".py", ".dao"))]
@@ -278,6 +279,45 @@ def routing():
     return rows
 
 
+def text_cases():
+    import numpy as np
+    import torch
+    from deepinfer.ve.processor.common import SegmentInput, TextLengthInput
+    from deepinfer.ve.processor.text_processor import TextTokenProcessor
+    from deepinfer.ve.processor.mm_processor import MMProcessor
+
+    text = TextTokenProcessor()
+    owner = MMProcessor(text)
+    rows = {"signature": str(inspect.signature(text.process))}
+    def describe(out):
+        value = out["mm_token_type"]
+        return (sorted(out), str(value.dtype), str(value.device), tuple(value.shape),
+                value.is_contiguous(), int(torch.count_nonzero(value)))
+    for label, value in (("empty", 0), ("one", 1), ("long", 16389), ("numpy", np.int64(3)),
+                         ("scalar", torch.tensor(4)), ("shape", (2, 3)), ("negative", -1),
+                         ("none", None), ("float", 1.0), ("bool", True)):
+        item = TextLengthInput(value)
+        rows[label] = capture(lambda: describe(text.process(item)))
+    rows["missing"] = capture(lambda: text.process(object()))
+    first = text.process(TextLengthInput(3))["mm_token_type"]
+    second = text.process(TextLengthInput(3))["mm_token_type"]
+    first[0] = 77
+    rows["independent"] = first.tolist(), second.tolist()
+    require(rows["independent"] == ([77, 0, 0], [0, 0, 0]), rows)
+    reads = []
+    class ReadOnce:
+        @property
+        def length(self):
+            reads.append(len(reads)+1)
+            return 7
+    rows["once"] = describe(text.process(ReadOnce())), reads
+    require(reads == [1], reads)
+    items = [TextLengthInput(n) for n in (0, 2, 0, 3, 0)]
+    rows["through_router"] = describe(owner.convert_segments_to_tensor_dict(SegmentInput(None, items)))
+    require(rows["through_router"] == (["images", "mm_token_type"], "torch.int32", "cpu", (5,), True, 0), rows)
+    return rows
+
+
 def worker(root, original, furnace):
     if not hasattr(os, "sched_getaffinity"):
         os.sched_getaffinity = lambda pid: {0, 1}
@@ -303,7 +343,7 @@ def worker(root, original, furnace):
             return invoke(namespace, name, args)
         m._dao_invoke = trace
 
-    rows = dict(config=configs(m), real=pipelines(root, m), routing=routing(),
+    rows = dict(config=configs(m), real=pipelines(root, m), routing=routing(), text=text_cases(),
                 api={name: str(inspect.signature(getattr(m, name))) for name in ENTRIES})
     image = root/VE/"processor/image_processor.dao"
     drivers = {root/VE/"processor"/(name + ".dao") for name in SEGMENTS}
