@@ -65,6 +65,7 @@ CROSS_LAYER_FILES = ("cross_layer.py", "_cross_layer_runtime.py", "_cross_layer_
 SAMPLING_PARAMS_FILES = ("sampling_params.py", "_sampling_params_runtime.py", "_sampling_params_driver.dao", "sampling_params.dao")
 VL_MODEL_FILES = ("deepseek_vl.py", "deepseek_vl.dao")
 VISION_ENCODER_FILES = ("downsample.py", "downsample.dao", "mlp_projector.py", "mlp_projector.dao", "vl_aligner.py", "vl_aligner.dao")
+MM_FILES = ("multimodal_processor.py", "multimodal_processor.dao")
 VL_INPUT_FILES = ("prepare_tensor_input_vl.py", "prepare_tensor_input_vl.dao")
 SEGMENT_FILES = ("common.py", "common.dao", "text_processor.py", "text_processor.dao",
                  "mm_processor.py", "mm_processor.dao", "_segment_runtime.py")
@@ -83,7 +84,7 @@ MATCHER_FILES = (*MASK_FILES, "compiler.py", "_compiler_runtime.py", "compiler.d
                  "so_matcher_builder.py", "_so_matcher_builder_runtime.py", "so_matcher_builder.dao")
 RESOURCE_PACKAGES = {
     "deepinfer.model_executor.models.vision_encoder": VISION_ENCODER_FILES,
-    "deepinfer.ve": VL_INPUT_FILES,
+    "deepinfer.ve": (*VL_INPUT_FILES, *MM_FILES),
     "deepinfer.ve.processor": (*IMAGE_PROCESSOR_FILES, *SEGMENT_FILES),
     "deepinfer.structure_output": MATCHER_FILES,
     "deepinfer": (*SAMPLING_PARAMS_FILES, *MODEL_CONFIG_FILES),
@@ -688,6 +689,7 @@ int main() {
         assert params["verification_ok"]
         result["installed_sampling_params"] = params
     component_checks = (
+        ("multimodal_processor", "check_multimodal_processor.py", processor_original, Path("deepinfer/ve"), MM_FILES),
         ("deepseek_vl", "check_deepseek_vl.py", processor_original, Path("deepinfer/model_executor/models"), VL_MODEL_FILES),
         ("vision_encoder", "check_vision_encoder.py", processor_original,
          Path("deepinfer/model_executor/models/vision_encoder"), VISION_ENCODER_FILES),

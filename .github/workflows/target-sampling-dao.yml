@@ -14,6 +14,7 @@ on:
       - 'DeepInfer/scripts/check_vl_inputs.py'
       - 'DeepInfer/scripts/check_vision_encoder.py'
       - 'DeepInfer/scripts/check_deepseek_vl.py'
+      - 'DeepInfer/scripts/check_multimodal_processor.py'
       - 'DeepInfer/scripts/check_tokenizer.py'
       - 'DeepInfer/scripts/check_matcher.py'
       - 'DeepInfer/scripts/check_sampler_utils_callers.py'
@@ -35,6 +36,7 @@ on:
       - 'DeepInfer/scripts/check_vl_inputs.py'
       - 'DeepInfer/scripts/check_vision_encoder.py'
       - 'DeepInfer/scripts/check_deepseek_vl.py'
+      - 'DeepInfer/scripts/check_multimodal_processor.py'
       - 'DeepInfer/scripts/check_tokenizer.py'
       - 'DeepInfer/scripts/check_matcher.py'
       - 'DeepInfer/scripts/check_sampler_utils_callers.py'
@@ -174,6 +176,8 @@ jobs:
               --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/vl-inputs-$mode.json"
             python -I -B "${flags[@]}" DeepInfer/scripts/check_deepseek_vl.py --project DeepInfer \
               --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/vl-model-$mode.json"
+            python -I -B "${flags[@]}" DeepInfer/scripts/check_multimodal_processor.py --project DeepInfer \
+              --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/worker-$mode.json"
             python -I -B "${flags[@]}" DeepInfer/scripts/check_vision_encoder.py --project DeepInfer \
               --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/vision-$mode.json"
             python -I -B "${flags[@]}" DeepInfer/scripts/check_image_processor.py --project DeepInfer \
@@ -222,6 +226,14 @@ jobs:
               assert wheel_model.keys() == model.keys()
               for key in model.keys() - {"project_root"}:
                   assert wheel_model[key] == model[key], (mode, key)
+              worker = json.loads(Path(f"worker-{mode}.json").read_bytes())
+              assert worker["verification_ok"] and worker["optimized"] == (mode == "optimized")
+              assert worker["furnace_sha256"] == os.environ["FURNACE_SHA256"]
+              assert len(worker["calls"]) == 14 and worker["cases"]["fork"] == 1
+              installed_worker = package["installed_multimodal_processor"][mode]
+              assert worker.keys() == installed_worker.keys()
+              for key in worker.keys() - {"project_root"}:
+                  assert installed_worker[key] == worker[key], (mode, key)
               vision = json.loads(Path(f"vision-{mode}.json").read_bytes())
               assert vision["verification_ok"] and vision["optimized"] == (mode == "optimized")
               assert vision["furnace_sha256"] == os.environ["FURNACE_SHA256"]
@@ -312,6 +324,7 @@ jobs:
             ${{ runner.temp }}/anyres-*.json
             ${{ runner.temp }}/vl-inputs-*.json
             ${{ runner.temp }}/vl-model-*.json
+            ${{ runner.temp }}/worker-*.json
             ${{ runner.temp }}/vision-*.json
             ${{ runner.temp }}/tokenizer-*.json
             ${{ runner.temp }}/matcher-*.json

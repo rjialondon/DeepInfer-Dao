@@ -1,0 +1,341 @@
+震 卷首 展
+益 "send" "message" {
+    召 "text" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "ask" "request" {
+    召 send request = "ok"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "arg" {
+    小畜 "request" op arg
+    召 ask request = "果"
+}
+
+益 "two" "op" "a" "b" {
+    小畜 "request" op a b
+    召 ask request = "果"
+}
+
+益 "__init__" {
+    召 act "resolve" = "ok"
+    召 act "init_state" = "ok"
+    召 act "primary" = "primary"
+    艮 primary == 1 {
+        召 act "pool_enabled" = "enabled"
+        艮 enabled == 1 { 召 act "pool_size" = "ok" }
+    }
+    召 act "start" = "ok"
+    乾 "果" "none"
+}
+
+益 "_resolve_processor" {
+    召 act "architecture" = "ok"
+    召 act "candidates" = "ok"
+    复 {
+        召 act "candidate" = "present"
+        艮 present == 0 { 破 }
+        召 one "lookup" -1 = "found"
+        艮 found == 1 { 破 }
+    }
+    召 act "debug" = "debug"
+    艮 debug == 1 { 召 act "token_check" = "ok" }
+    召 act "primary" = "primary"
+    艮 primary == 1 { 召 act "token_log" = "ok" }
+    召 act "config" = "ok"
+    召 act "processor" = "ok"
+    召 act "install_config" = "ok"
+    艮 debug == 1 { 召 act "config_check" = "ok" }
+    召 act "mapper" = "ok"
+    召 two "sentinel" "mm_image_token" "IMAGE" = "ok"
+    召 two "sentinel" "mm_image_pad_token" "IMAGE_PAD" = "ok"
+    乾 "果" "none"
+}
+
+益 "_start_workers" {
+    召 act "queues" = "ok"
+    复 {
+        召 act "worker_index" = "present"
+        艮 present == 0 { 破 }
+        召 act "fork" = "ok"
+        召 act "remember_worker" = "ok"
+    }
+    乾 "果" "none"
+}
+
+# 展开后的位置用道码整数推进。非原生长度由宿主保留其类型和原地加法。
+益 "advance" "offset" "length" {
+    乾 "native" 1
+    艮 offset < 0 { 乾 "native" 0 }
+    艮 length < 0 { 乾 "native" 0 }
+    艮 native == 1 {
+        乾 "果" offset
+        震 "果" + length
+    } 不然 {
+        召 one "advance_ref" offset = "ok"
+        乾 "果" -1
+    }
+}
+
+益 "overwrite_prompt" {
+    召 one "image_data" "image_bytes" = "ok"
+    召 one "image_data" "image_sizes" = "ok"
+    召 act "placeholders" = "extra"
+    艮 extra == 1 { 召 act "trim" = "ok" }
+    召 act "pieces" = "size"
+    乾 "cursor" 0
+    乾 "offset" 0
+    乾 "index" 0
+    复 {
+        召 act "position" = "position"
+        艮 position < 0 { 破 }
+        艮 position > cursor {
+            召 two "text" cursor position = "length"
+            召 advance offset length = "offset"
+        }
+        召 one "image" index = "ok"
+        召 act "estimate" = "length"
+        召 act "pad" = "ok"
+        召 one "first" 1 = "ok"
+        召 one "append_image" offset = "ok"
+        召 advance offset length = "offset"
+        乾 "cursor" position
+        震 "cursor" + 1
+        震 "index" + 1
+    }
+    召 act "token_count" = "limit"
+    艮 cursor < limit { 召 one "tail" cursor = "ok" }
+    召 act "segments" = "ok"
+    召 act "consume_raw" = "ok"
+    召 act "has_pieces" = "any"
+    艮 any == 1 {
+        召 act "concatenate" = "ok"
+    } 不然 {
+        召 act "empty" = "ok"
+    }
+    乾 "果" "result"
+}
+
+益 "bind_worker" {
+    召 act "topology" = "ok"
+    召 act "debug" = "debug"
+    艮 debug == 1 { 召 act "visible" = "ok" }
+    召 one "device" 0 = "ok"
+    召 act "cpu_set" = "ok"
+    召 act "memory_nodes" = "ok"
+    召 act "bind" = "failed"
+    艮 failed == 1 {
+        召 act "warn_bind" = "ok"
+    } 不然 {
+        召 act "log_bind" = "ok"
+    }
+    召 act "threads" = "ok"
+    乾 "果" "none"
+}
+
+# 每次只处理一件，输入等待和输出背压不占用调用栈。
+益 "_processor" {
+    召 act "map" = "ok"
+    召 act "pool_enabled" = "enabled"
+    艮 enabled == 1 {
+        召 act "dictionary" = "valid"
+        艮 valid == 0 { 召 act "unsupported" = "ok" }
+        召 one "handles" "handle" = "ok"
+        复 {
+            召 act "value" = "more"
+            艮 more == 0 { 破 }
+            召 act "tensor" = "selected"
+            艮 selected == 1 { 召 act "nonempty" = "selected" }
+            艮 selected == 1 {
+                召 act "alloc" = "ok"
+                召 act "copy" = "ok"
+                召 act "record" = "ok"
+                召 act "detach" = "ok"
+            }
+        }
+    }
+    乾 "果" "none"
+}
+
+益 "_compute_and_strip_cached_images" {
+    召 act "cache_budget" = "active"
+    艮 active == 1 { 召 act "input" = "active" }
+    艮 active == 1 { 召 act "spans" = "active" }
+    艮 active == 1 { 召 act "images" = "active" }
+    艮 active == 1 {
+        召 act "span_iter" = "budget"
+        乾 "cached" 0
+        复 {
+            召 act "span" = "more"
+            艮 more == 0 { 破 }
+            召 act "span_start" = "start"
+            召 act "span_length" = "length"
+            乾 "native" 1
+            艮 budget < 0 { 乾 "native" 0 }
+            艮 start < 0 { 乾 "native" 0 }
+            艮 length < 0 { 乾 "native" 0 }
+            艮 native == 1 {
+                震 "start" + length
+                艮 start > budget { 破 }
+            } 不然 {
+                召 act "span_outside" = "outside"
+                艮 outside == 1 { 破 }
+            }
+            震 "cached" + 1
+        }
+        艮 cached > 0 {
+            召 one "strip" cached = "ok"
+            召 two "store" "_num_cached_images" cached = "ok"
+        }
+    }
+    乾 "果" "none"
+}
+
+益 "add" {
+    召 act "has_data" = "active"
+    艮 active == 1 {
+        召 one "budget" "_num_cached_tokens" = "ok"
+        召 act "strip_prefix" = "ok"
+        召 act "track" = "ok"
+        召 act "pending" = "pending"
+        艮 pending == 0 { 召 act "timestamp" = "ok" }
+        召 act "mark" = "ok"
+        召 act "enqueue" = "ok"
+    }
+    乾 "果" "none"
+}
+
+益 "_check_worker_hang" {
+    召 act "disabled" = "disabled"
+    艮 disabled == 0 {
+        召 act "pending" = "pending"
+        艮 pending == 1 {
+            召 act "within_budget" = "alive"
+            艮 alive == 0 {
+                召 act "log_hang" = "ok"
+                召 act "abort_engine" = "ok"
+            }
+        }
+    }
+    乾 "果" "none"
+}
+
+益 "has_pending" {
+    召 act "pending" = "active"
+    艮 active == 1 { 乾 "果" "yes" } 不然 { 乾 "果" "no" }
+}
+
+益 "restore" {
+    召 one "handle_iter" "handle" = "ok"
+    复 {
+        召 act "handle" = "more"
+        艮 more == 0 { 破 }
+        召 act "view" = "ok"
+    }
+    乾 "果" 1
+}
+
+益 "deliver" {
+    召 act "tracked" = "live"
+    艮 live == 0 {
+        召 act "free" = "ok"
+    } 不然 {
+        召 act "pool_enabled" = "enabled"
+        艮 enabled == 1 { 召 restore = "ok" }
+        召 act "clear" = "ok"
+        召 act "update" = "ok"
+        召 act "schedule" = "ok"
+    }
+    乾 "果" 1
+}
+
+益 "fetch" {
+    复 {
+        召 act "receive" = "more"
+        艮 more == 0 { 破 }
+        召 act "timestamp" = "ok"
+        召 act "discard" = "ok"
+        召 act "has_data" = "success"
+        艮 success == 0 {
+            召 act "failure" = "ok"
+        } 不然 {
+            召 deliver = "ok"
+        }
+    }
+    召 act "check" = "ok"
+    乾 "果" "none"
+}
+
+益 "fetch_to_abort_requests" {
+    召 act "take" = "ok"
+    召 act "reset" = "ok"
+    乾 "果" "result"
+}
+
+益 "abort" {
+    召 act "ids" = "ok"
+    复 {
+        召 act "id" = "more"
+        艮 more == 0 { 破 }
+        召 act "remove" = "ok"
+        召 act "discard" = "ok"
+    }
+    乾 "果" "none"
+}
+
+益 "stop" {
+    召 act "workers" = "ok"
+    复 {
+        召 act "terminate" = "more"
+        艮 more == 0 { 破 }
+    }
+    召 act "pool_enabled" = "close"
+    艮 close == 1 { 召 act "open" = "close" }
+    艮 close == 1 {
+        召 act "mark_closed" = "ok"
+        乾 "果" "yes"
+    } 不然 {
+        乾 "果" "no"
+    }
+}
+
+益 "dispatch" "name" {
+    艮 name == "__init__" { 召 __init__ = "key" }
+    艮 name == "_resolve_processor" { 召 _resolve_processor = "key" }
+    艮 name == "_start_workers" { 召 _start_workers = "key" }
+    艮 name == "overwrite_prompt" { 召 overwrite_prompt = "key" }
+    艮 name == "_processor" { 召 _processor = "key" }
+    艮 name == "_compute_and_strip_cached_images" { 召 _compute_and_strip_cached_images = "key" }
+    艮 name == "add" { 召 add = "key" }
+    艮 name == "_check_worker_hang" { 召 _check_worker_hang = "key" }
+    艮 name == "has_pending" { 召 has_pending = "key" }
+    艮 name == "fetch" { 召 fetch = "key" }
+    艮 name == "fetch_to_abort_requests" { 召 fetch_to_abort_requests = "key" }
+    艮 name == "abort" { 召 abort = "key" }
+    艮 name == "stop" { 召 stop = "key" }
+    艮 name == "bind_worker" { 召 bind_worker = "key" }
+    小畜 "answer" "return" key
+    召 send answer = "果"
+}
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 request 0
+    召 dispatch name = "ok"
+}
+艮 卷终

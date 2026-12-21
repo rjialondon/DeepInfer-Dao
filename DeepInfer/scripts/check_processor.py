@@ -27,6 +27,7 @@ SEGMENTS = {
 SEGMENT_FILES = ["_segment_runtime.py", *(name + ext for name in SEGMENTS for ext in (".py", ".dao"))]
 HF = Path("deepinfer/hugging_face")
 VE = Path("deepinfer/ve")
+MM = VE/"multimodal_processor.py"
 VL = Path("deepinfer/model_executor/models/deepseek_vl.py")
 SOURCE = "02b94d05958d324ce7514e8aaea4deca9aac9d903530ed2028147a082f824572"
 PRODUCT = ("processor.py", "processor.dao", "_processor_runtime.py")
@@ -114,9 +115,9 @@ def methods(path, name, names, scope):
     cls.body = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name in names]
     require({n.name for n in cls.body} == set(names), name)
     body = [cls]
-    if path.name == VL.name and path.with_suffix(".dao").is_file():
+    if path.name in (VL.name, MM.name) and path.with_suffix(".dao").is_file():
         from deepinfer.ve.processor._segment_runtime import bind
-        scope.update(__file__=str(path), _bind=bind)
+        scope = dict(scope, __file__=str(path), _bind=bind)
         body.extend(n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.Assign))
                     and n.lineno > cls.end_lineno)
     exec(compile(ast.Module(body, []), str(path), "exec", flags=__future__.annotations.compiler_flag), scope)
@@ -438,14 +439,15 @@ def worker(root, original, furnace):
     drivers = {root/VE/"processor"/(name + ".dao") for name in SEGMENTS}
     require(starts.count(root/HF/"processor.dao") == sum(calls.values()), (starts, calls))
     if root != original:
-        require(set(calls) == set(ENTRIES) and set(starts) == {root/HF/"processor.dao", image, *drivers, root/VL.with_suffix(".dao")}, (starts, calls))
+        require(set(calls) == set(ENTRIES) and set(starts) == {root/HF/"processor.dao", image, *drivers, root/MM.with_suffix(".dao"), root/VL.with_suffix(".dao")}, (starts, calls))
     return dict(rows=rows, calls=dict(calls))
 
 
 def compare(project, original, furnace):
     require(digest(original/HF/"processor.py") == SOURCE, "baseline changed")
     require(digest(original/VL) == "857a3141d614422753c208fea6797092561d928d399efeadfeb78330f99893c3", VL)
-    callers = (VE/"multimodal_processor.py", VE/"schema.py", Path("deepinfer/multimodal_tokens.py"),
+    require(digest(original/MM) == "da58ac1d1ee2ce8787da9fbfc86ab518fbb926fc5cce3690495bb751b06d08e6", MM)
+    callers = (VE/"schema.py", Path("deepinfer/multimodal_tokens.py"),
                HF/"__init__.py")
     require(digest(original/VE/"processor/image_processor.py") ==
             "0145a693f28af945821635e09b05f5279c2978e6d123be57e760ad02bbd22c09", "baseline image processor")
@@ -473,7 +475,7 @@ def compare(project, original, furnace):
     return dict(verification_ok=True, direct_project_import=True, project_root=str(project), optimized=not __debug__,
                 source_sha256=SOURCE, caller_sha256={str(k): digest(original/k) for k in callers}, furnace_sha256=digest(furnace),
                 product_sha256={str(path): digest(project/path) for path in (
-                    VL, VL.with_suffix(".dao"), *(HF/name for name in PRODUCT), *(VE/"processor"/name for name in
+                    MM, MM.with_suffix(".dao"), VL, VL.with_suffix(".dao"), *(HF/name for name in PRODUCT), *(VE/"processor"/name for name in
                     ("image_processor.py", "image_processor.dao", "_image_processor_runtime.py", *SEGMENT_FILES)))},
                 segment_cases={key: len(value) for key, value in rows.items() if key not in ("config", "real", "api")},
                 segment_sources=SEGMENTS,
