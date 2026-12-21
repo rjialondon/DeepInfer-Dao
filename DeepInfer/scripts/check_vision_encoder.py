@@ -31,7 +31,7 @@ SOURCE = {
     OPS: "ad17a811199f057bf6d630593427cf7db15d4ae831b42387038e450b2e669a5d",
     "deepinfer/model_executor/utils.py": "c6b358a125f33c690173da89d09a8220ad2651c56ee25a0a66a88713418a053c",
 }
-PARTS = ("downsample",)
+PARTS = ("downsample", "mlp_projector")
 MODES = ("downsample_mlp_gelu", "identity", "pooling_mlp_gelu", "pooling_swiglu", "mlp_gelu_pooling")
 
 
@@ -187,6 +187,65 @@ def check_down(api, rows):
         rows["caller."+mode] = snap(value)
 
 
+def check_projector(api, rows):
+    def config(**kw):
+        return NS(**(dict(projector_type=MODES[0], input_dim=3, downsample_ratio=2, hidden_size=4, depth=3) | kw))
+
+    def run(cfg, dtype, count):
+        torch.manual_seed(314)
+        owner = api.proj.MlpProjector(cfg).to(dtype)
+        require(owner.cfg is cfg, "copied config")
+        layers = owner.layers
+        names = [type(m).__name__ for m in layers]
+        require(names == ["_ProjectorLinear"] + ["GELU", "_ProjectorLinear"]*max(1, cfg.depth-1), names)
+        width = cfg.input_dim * cfg.downsample_ratio**2
+        x = torch.arange(count*width, dtype=dtype).reshape(count, width).div(16).requires_grad_()
+        seen = []
+        hook = layers[0].register_forward_hook(lambda m, inputs, out: seen.append(list(out.shape)))
+        out = layers(x)
+        hook.remove()
+        manual = x.detach()
+        for layer in layers:
+            manual = F.linear(manual, layer.weight, layer.bias) if isinstance(layer, torch.nn.Linear) else F.gelu(manual)
+        require(torch.equal(out, manual), "forward")
+        out.float().square().sum().backward()
+        require(seen == [[count, cfg.hidden_size]], seen)
+        return [names, snap(out), snap(x.grad), [[k, snap(p), snap(p.grad)] for k,p in owner.named_parameters()]]
+
+    for depth in (-2, 0, 1, 2, 3, 5):
+        for ratio in (1, 2, 3):
+            for count in (0, 3):
+                rows[f"project.{depth}.{ratio}.{count}"] = run(config(depth=depth, downsample_ratio=ratio), torch.float32, count)
+    rows["project.double"] = run(config(), torch.float64, 4)
+    rows["project.bf16"] = run(config(), torch.bfloat16, 4)
+    rows["project.missing"] = caught(lambda: api.proj.MlpProjector(NS()), AttributeError)
+    rows["project.range"] = caught(lambda: api.proj.MlpProjector(config(depth=2.5)), TypeError)
+    if __debug__:
+        rows["project.unsupported"] = caught(lambda: api.proj.MlpProjector(config(projector_type="identity")), AssertionError)
+    else:
+        rows["project.unsupported"] = run(config(projector_type="identity"), torch.float32, 2)
+    cfg = config()
+    cfg.depth = 2
+    audit = []
+    class Live:
+        def __getattr__(self, name):
+            audit.append(name)
+            if name == "downsample_ratio":
+                return audit.count(name)+1
+            return getattr(cfg, name)
+    p = api.proj.MlpProjector(Live())
+    require(p.layers[0].in_features == 18, audit)
+    rows["project.live"] = [audit, list(p.state_dict())]
+    x = torch.arange(12).reshape(4, 3).float()
+    owner = NS(visual_encoder=lambda images, *a, **kw: images, aligner=api.proj.MlpProjector(config()))
+    meta = api.down.prepare_downsample_metadata([(2, 2)], 2, "cpu")
+    out = api.align.VisionLanguageInstructTuner._encode_images(owner, x, torch.tensor([[2, 2]]), None, None,
+                                                              4, 1, downsample_metadata=meta)
+    expected = owner.aligner.layers(x.T.reshape(1, 12))
+    require(torch.equal(out, expected), "input order")
+    rows["project.encode"] = snap(out)
+
+
 def observe(root, furnace):
     starts, rows = set(), {}
     def audit(event, args):
@@ -196,6 +255,7 @@ def observe(root, furnace):
     torch.manual_seed(418)
     api = load(root, CPU())
     check_down(api, rows)
+    check_projector(api, rows)
     return dict(rows=rows, starts=sorted(starts))
 
 

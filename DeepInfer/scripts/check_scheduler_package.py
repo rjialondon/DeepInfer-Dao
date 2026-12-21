@@ -63,7 +63,7 @@ EPLB_FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.d
 HC_FILES = ("hc.py", "_hc_runtime.py", "_hc_driver.dao", "hc.dao")
 CROSS_LAYER_FILES = ("cross_layer.py", "_cross_layer_runtime.py", "_cross_layer_driver.dao", "cross_layer.dao")
 SAMPLING_PARAMS_FILES = ("sampling_params.py", "_sampling_params_runtime.py", "_sampling_params_driver.dao", "sampling_params.dao")
-VISION_ENCODER_FILES = ("downsample.py", "downsample.dao")
+VISION_ENCODER_FILES = ("downsample.py", "downsample.dao", "mlp_projector.py", "mlp_projector.dao")
 VL_INPUT_FILES = ("prepare_tensor_input_vl.py", "prepare_tensor_input_vl.dao")
 SEGMENT_FILES = ("common.py", "common.dao", "text_processor.py", "text_processor.dao",
                  "mm_processor.py", "mm_processor.dao", "_segment_runtime.py")

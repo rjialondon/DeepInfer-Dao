@@ -1,0 +1,102 @@
+震 卷首 展
+益 "send" "message" {
+    召 "text" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "ask" "request" {
+    召 send request = "ok"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "arg" {
+    小畜 "request" op arg
+    召 ask request = "果"
+}
+
+益 "two" "op" "a" "b" {
+    小畜 "request" op a b
+    召 ask request = "果"
+}
+
+# 保留配置对象的读取顺序。每个 hidden_size 都在对应层构造前重新读取。
+益 "hidden_layer" {
+    召 act "gelu" = "ok"
+    召 two "read" "hidden_size" "left" = "ok"
+    召 two "read" "hidden_size" "right" = "ok"
+    召 act "linear" = "果"
+}
+
+益 "expand_width" {
+    召 one "dimension" "left" = "width"
+    召 one "dimension" "ratio" = "ratio"
+    艮 width >= 0 {
+        艮 ratio >= 0 {
+            震 "width" * ratio
+            召 one "width" width = "ok"
+        } 不然 { 召 act "multiply" = "ok" }
+    } 不然 { 召 act "multiply" = "ok" }
+    乾 "果" 1
+}
+
+益 "__init__" {
+    召 act "config" = "debug"
+    艮 debug == 1 {
+        召 one "projector" "downsample_mlp_gelu" = "valid"
+        艮 valid == 0 { 召 act "unsupported" = "ok" }
+    }
+    召 two "read" "input_dim" "left" = "ok"
+    复 2 {
+        召 two "read" "downsample_ratio" "ratio" = "ok"
+        召 expand_width = "ok"
+    }
+    召 two "read" "hidden_size" "right" = "ok"
+    召 act "linear" = "ok"
+    召 two "range" 1 1 = "ok"
+    复 {
+        召 act "next" = "more"
+        艮 more == 0 { 破 }
+        召 hidden_layer = "ok"
+    }
+    召 hidden_layer = "ok"
+    召 act "install" = "ok"
+    乾 "果" "none"
+}
+
+益 "forward" {
+    召 one "parameter" "weight" = "ok"
+    召 one "parameter" "bias" = "ok"
+    召 act "project" = "ok"
+    乾 "果" "output"
+}
+
+益 "dispatch" "name" {
+    艮 name == "__init__" {
+        召 __init__ = "key"
+    } 不然 {
+        讼 name == "forward"
+        召 forward = "key"
+    }
+    小畜 "answer" "return" key
+    召 send answer = "果"
+}
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 request 0
+    召 dispatch name = "ok"
+}
+艮 卷终
