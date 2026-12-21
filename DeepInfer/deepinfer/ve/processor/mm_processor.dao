@@ -1,0 +1,77 @@
+震 卷首 展
+益 "send" "message" {
+    召 "text" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "ask" "request" {
+    召 send request = "ok"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "arg" {
+    小畜 "request" op arg
+    召 ask request = "果"
+}
+
+益 "two" "op" "a" "b" {
+    小畜 "request" op a b
+    召 ask request = "果"
+}
+
+益 "__init__" {
+    召 one "assign" "text_token_processor" = "ok"
+    召 one "assign" "image_processor" = "ok"
+    召 two "route" "TextLengthInput" "text_token_processor" = "ok"
+    召 two "route" "ImageInput" "image_processor" = "ok"
+    召 one "install" "processors_map" = "ok"
+    乾 "果" "none"
+}
+
+益 "convert_segments_to_tensor_dict" {
+    # 空段或全缓存也要有零长的 mm_token_type。
+    召 two "seed" "mm_token_type" "int32" = "ok"
+    召 act "segments" = "ok"
+    复 {
+        召 act "next" = "present"
+        艮 present == 0 { 破 }
+        # 逐段取当前类型和映射，前一段的处理器可以改变后一段的路由。
+        召 one "select" "processors_map" = "ok"
+        召 act "process" = "ok"
+        召 act "append" = "ok"
+    }
+    召 act "merge" = "ok"
+    乾 "果" "result"
+}
+
+益 "dispatch" "name" {
+    乾 "key" "none"
+    艮 name == "__init__" {
+        召 __init__ = "key"
+    } 不然 {
+        讼 name == "convert_segments_to_tensor_dict"
+        召 convert_segments_to_tensor_dict = "key"
+    }
+    小畜 "answer" "return" key
+    召 send answer = "果"
+}
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 request 0
+    召 dispatch name = "ok"
+}
+艮 卷终

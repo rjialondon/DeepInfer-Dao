@@ -17,7 +17,12 @@ import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace as NS
+from unittest.mock import patch
 
+SEGMENTS = {
+    "mm_processor": "f4cf3c1136fad6c49398b8a108f70aca2321f5777c03646be1261d2aac4a790d",
+}
+SEGMENT_FILES = ["_segment_runtime.py", *(name + ext for name in SEGMENTS for ext in (".py", ".dao"))]
 HF = Path("deepinfer/hugging_face")
 VE = Path("deepinfer/ve")
 VL = Path("deepinfer/model_executor/models/deepseek_vl.py")
@@ -191,6 +196,88 @@ def pipelines(root, m):
     return rows
 
 
+def routing():
+    import torch
+    from deepinfer.ve.processor import mm_processor as mm
+    from deepinfer.ve.processor.common import ImageInput, SegmentInput, TextLengthInput
+    from deepinfer.ve.processor.text_processor import TextTokenProcessor
+
+    rows, events = {}, []
+    text = TextTokenProcessor()
+    def convert(owner, segments):
+        out = owner.convert_segments_to_tensor_dict(SegmentInput({"unused": True}, segments))
+        return {key: [str(val.dtype), list(val.shape), val.tolist()] if torch.is_tensor(val) else val
+                for key, val in out.items()}
+
+    empty = mm.MMProcessor()
+    rows["empty"] = convert(empty, [])
+    require(rows["empty"] == {"images": [], "mm_token_type": ["torch.int32", [0], []]}, rows)
+    rows["no_text"] = capture(lambda: convert(empty, [TextLengthInput(0)]))
+    rows["no_image"] = capture(lambda: convert(empty, [ImageInput(2, 2)]))
+    rows["no_iter"] = capture(lambda: convert(empty, None))
+
+    class Child(TextLengthInput):
+        pass
+
+    def record(segment):
+        events.append(["image", segment.width])
+        return {"mm_token_type": torch.tensor([3, 2, 4], dtype=torch.int32),
+                "images": [segment.width], "images_spatial_crop": torch.tensor([[segment.width, segment.height]])}
+
+    image = NS(process=record)
+    proc = mm.MMProcessor(text, image)
+    require(proc.processors_map == {TextLengthInput: text, ImageInput: image}
+            and proc.text_token_processor is text and proc.image_processor is image, vars(proc))
+    rows["init"] = [k.__name__ for k in proc.processors_map]
+    rows["exact_type"] = capture(lambda: convert(proc, [Child(3)]))
+    require(rows["exact_type"][0] == "KeyError", rows)
+    a, b = ImageInput(5, 4), ImageInput(3, 2)
+    rows["mixed"] = convert(proc, iter([TextLengthInput(0), a, TextLengthInput(2), b, a]))
+    require(rows["mixed"]["images"] == [5, 3, 5], rows["mixed"])
+    rows["image_calls"] = events.copy()
+    events.clear()
+
+    def replace(segment):
+        events.append(["replace", segment.length])
+        proc.processors_map = {ImageInput: image, Child: text}
+        return {"mm_token_type": torch.tensor([9], dtype=torch.int32)}
+
+    def sequence():
+        events.append("start")
+        yield TextLengthInput(1)
+        events.append("resume")
+        yield b
+        yield Child(2)
+        events.append("end")
+
+    proc.processors_map[TextLengthInput] = NS(process=replace)
+    rows["live_mapping"] = convert(proc, sequence())
+    require(events == ["start", ["replace", 1], "resume", ["image", 3], "end"], events)
+    rows["trace"] = events.copy()
+    events.clear()
+    proc.processors_map[TextLengthInput] = text
+    def fail(_):
+        events.append("fail")
+        raise ValueError("segment interrupted")
+    proc.processors_map[Child] = NS(process=fail)
+    with patch.object(mm, "merge_tensor_dicts", side_effect=AssertionError("premature merge")):
+        rows["interrupt"] = capture(lambda: convert(proc, [a, Child(1), b]))
+    require(events == [["image", 5], "fail"] and rows["interrupt"][0] == "ValueError", events)
+    rows["retry"] = convert(proc, [b])
+    def broken():
+        yield TextLengthInput(1)
+        raise OSError("iterator interrupted")
+    rows["iterator_error"] = capture(lambda: convert(proc, broken()))
+    proc.processors_map[Child] = NS(process=lambda _: proc.convert_segments_to_tensor_dict(
+        SegmentInput({}, [TextLengthInput(2), a])))
+    rows["nested"] = convert(proc, [Child(1), b])
+    with patch.object(mm, "merge_tensor_dicts", side_effect=LookupError("no result")):
+        rows["merge_error"] = capture(lambda: convert(proc, [a]))
+    rows["long"] = convert(proc, [TextLengthInput(i % 2) for i in range(64)])
+    require(rows["long"]["mm_token_type"][1] == [32], rows["long"])
+    return rows
+
+
 def worker(root, original, furnace):
     if not hasattr(os, "sched_getaffinity"):
         os.sched_getaffinity = lambda pid: {0, 1}
@@ -216,21 +303,24 @@ def worker(root, original, furnace):
             return invoke(namespace, name, args)
         m._dao_invoke = trace
 
-    rows = dict(config=configs(m), real=pipelines(root, m),
+    rows = dict(config=configs(m), real=pipelines(root, m), routing=routing(),
                 api={name: str(inspect.signature(getattr(m, name))) for name in ENTRIES})
     image = root/VE/"processor/image_processor.dao"
+    drivers = {root/VE/"processor"/(name + ".dao") for name in SEGMENTS}
     require(starts.count(root/HF/"processor.dao") == sum(calls.values()), (starts, calls))
     if root != original:
-        require(set(calls) == set(ENTRIES) and set(starts) == {root/HF/"processor.dao", image}, (starts, calls))
+        require(set(calls) == set(ENTRIES) and set(starts) == {root/HF/"processor.dao", image, *drivers}, (starts, calls))
     return dict(rows=rows, calls=dict(calls))
 
 
 def compare(project, original, furnace):
     require(digest(original/HF/"processor.py") == SOURCE, "baseline changed")
     callers = (VL, VE/"multimodal_processor.py", VE/"schema.py", Path("deepinfer/multimodal_tokens.py"),
-               HF/"__init__.py", *(VE/"processor"/f"{n}.py" for n in ("common", "text_processor", "mm_processor")))
+               HF/"__init__.py", *(VE/"processor"/f"{n}.py" for n in ("common", "text_processor", "mm_processor") if n not in SEGMENTS))
     require(digest(original/VE/"processor/image_processor.py") ==
             "0145a693f28af945821635e09b05f5279c2978e6d123be57e760ad02bbd22c09", "baseline image processor")
+    for name, expected in SEGMENTS.items():
+        require(digest(original/VE/"processor"/(name + ".py")) == expected, name)
     for path in callers:
         require(digest(project/path) == digest(original/path), path)
     env = dict(os.environ, HF_HUB_OFFLINE="1", TOKENIZERS_PARALLELISM="false", DEEPINFER_ACCELERATOR="nvidia",
@@ -254,7 +344,9 @@ def compare(project, original, furnace):
                 source_sha256=SOURCE, caller_sha256={str(k): digest(original/k) for k in callers}, furnace_sha256=digest(furnace),
                 product_sha256={str(path): digest(project/path) for path in (
                     *(HF/name for name in PRODUCT), *(VE/"processor"/name for name in
-                    ("image_processor.py", "image_processor.dao", "_image_processor_runtime.py")))},
+                    ("image_processor.py", "image_processor.dao", "_image_processor_runtime.py", *SEGMENT_FILES)))},
+                segment_cases={key: len(value) for key, value in rows.items() if key not in ("config", "real", "api")},
+                segment_sources=SEGMENTS,
                 cases={key: len(rows[key]) for key in ("config", "real")}, factory=rows["real"]["factory"], model=rows["real"]["model"],
                 spans=rows["real"]["pair"][1], calls=candidate["calls"],
                 observations_sha256=sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest())
