@@ -1,6 +1,7 @@
 """Differential CPU regression for the full structured-output matcher and its callers."""
 import argparse
 import ast
+import faulthandler
 from hashlib import sha256
 from itertools import product
 import json
@@ -261,6 +262,17 @@ def caller(m, original, grammar, root):
 
 
 def worker(root, original, furnace):
+    # The parent enforces 240 seconds for the entire worker, including interpreter shutdown.
+    # Leave the watchdog active until process exit so stalled destructors also leave a trace.
+    faulthandler.dump_traceback_later(100, repeat=True)
+    start = time.monotonic()
+    side = "baseline" if root == original else "candidate"
+
+    def phase(name):
+        print(f"matcher {side} optimized={not __debug__} +{time.monotonic() - start:.2f}s {name}",
+              file=sys.stderr, flush=True)
+
+    phase("imports")
     if not hasattr(os, "sched_getaffinity"):
         os.sched_getaffinity = lambda pid: {0}
     sys.path[:0] = [str(root), str(Path(__file__).resolve().parent)]
@@ -301,11 +313,16 @@ def worker(root, original, furnace):
         c._dao_invoke = traced_compiler
     tokens = x.TokenizerInfo([chr(i+32) for i in range(95)]+["<eos>"], stop_token_ids=[95])
     grammar = x.GrammarCompiler(tokens, max_threads=1).compile_regex("ab")
-    groups = dict(compiler=check_compiler(tokens), builder=check_builder(original), primitives=primitives(m),
-                  streams=streams(m, grammar), errors=errors(m),
-                  futures=futures(m))
+    groups = {}
+    for name, check, args in (("compiler", check_compiler, (tokens,)), ("builder", check_builder, (original,)),
+                              ("primitives", primitives, (m,)), ("streams", streams, (m, grammar)),
+                              ("errors", errors, (m,)), ("futures", futures, (m,))):
+        phase(name)
+        groups[name] = check(*args)
+    phase("caller and mask")
     groups["caller"], mask_calls = caller(m, original, grammar, root)
     groups["mask"] = groups["caller"].pop("mask")
+    phase("audit")
     expected = set() if root == original else {root/DIR/"mask.dao", root/DIR/"compiler.dao", root/DIR/"matcher.dao", root/DIR/"so_matcher_builder.dao"}
     require(set(starts) == expected, starts)
     return dict(groups=groups, mask_calls=mask_calls, starts={p.name: starts.count(p) for p in expected},
