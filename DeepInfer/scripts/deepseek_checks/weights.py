@@ -22,8 +22,12 @@ FILES = (
 )
 # The two-shard fixture exercises both constructors. Pin the delivered files separately
 # while the original manifest continues to cover their frozen Python versions.
-VISION_MODULES = FILES[1:3]
+VISION_MODULES = (*FILES[1:3], "deepinfer/model_executor/models/deepseek_vl.py")
 VISION_FILES = {
+    "deepinfer/model_executor/models/deepseek_vl.py":
+        "380516646615683b87c96a3eb44b8e5a8deae4a185e6fa2bc1b944b307252a7f",
+    "deepinfer/model_executor/models/deepseek_vl.dao":
+        "c66d0e0581335b1221381d0c8b357f2937330a5454c4ac15f0ba7e261d04802a",
     "deepinfer/model_executor/models/vision_encoder/mlp_projector.py":
         "ea24cba4834edbcb2b84ea79f6e4edabb73c4fb4f97321e72bce8f0c391e7571",
     "deepinfer/model_executor/models/vision_encoder/mlp_projector.dao":

@@ -140,7 +140,8 @@ def observe(project, original, execution, model, sampling, extension, furnace, w
     calls = Calls(execution, model, sampling, full, original)
     roots = dict(execution_project=execution, model_project=model, sampling_project=sampling)
     observations, pairs, pair_starts = {}, {}, {}
-    with patch.dict(os.environ, {"DEEPINFER_DAO_FURNACE": str(wrapper)}):
+    # Compare exact spawn counts across installs without timing-dependent idle expiration.
+    with patch.dict(os.environ, {"DEEPINFER_DAO_FURNACE": str(wrapper), "DEEPINFER_DAO_SEGMENT_IDLE_MS": "0"}):
         if full:
             for name, suite in (("weights", weights), ("host", host), ("backbone", backbone),
                                 ("layers", layers), ("experts", experts)):

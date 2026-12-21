@@ -332,7 +332,7 @@ setuptools.setup(
             "sampler.dao", "_sampler_driver.dao",
         ],
         "deepinfer.model_executor.models": [
-            "deepseek.dao", "_deepseek_driver.dao", "decoder_layer.dao", "_decoder_layer_driver.dao",
+            "deepseek.dao", "_deepseek_driver.dao", "deepseek_vl.dao", "decoder_layer.dao", "_decoder_layer_driver.dao",
         ],
         "deepinfer.model_executor.models.mtp": ["dflash.dao", "_dflash_driver.dao"],
         "deepinfer.worker": [

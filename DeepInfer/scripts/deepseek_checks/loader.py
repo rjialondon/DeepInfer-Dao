@@ -92,6 +92,10 @@ def loaded(project, original, *, model_project=None, execution_project=None, sam
             namespace(registry)
             for key in EXTERNAL:
                 namespace(key)
+            # The VL facade binds this transport at import time, before the fixture injects device stubs.
+            if (model / REL / "deepseek_vl.dao").is_file():
+                namespace("deepinfer.ve.processor")
+                importlib.import_module("deepinfer.ve.processor._segment_runtime")
             paths_with_variants = [*map(Path, paths), *variants]
             for path in paths_with_variants:
                 for stmt in ast.parse((variants.get(path, project)/path).read_bytes()).body:

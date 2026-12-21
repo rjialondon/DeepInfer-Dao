@@ -63,6 +63,7 @@ EPLB_FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.d
 HC_FILES = ("hc.py", "_hc_runtime.py", "_hc_driver.dao", "hc.dao")
 CROSS_LAYER_FILES = ("cross_layer.py", "_cross_layer_runtime.py", "_cross_layer_driver.dao", "cross_layer.dao")
 SAMPLING_PARAMS_FILES = ("sampling_params.py", "_sampling_params_runtime.py", "_sampling_params_driver.dao", "sampling_params.dao")
+VL_MODEL_FILES = ("deepseek_vl.py", "deepseek_vl.dao")
 VISION_ENCODER_FILES = ("downsample.py", "downsample.dao", "mlp_projector.py", "mlp_projector.dao", "vl_aligner.py", "vl_aligner.dao")
 VL_INPUT_FILES = ("prepare_tensor_input_vl.py", "prepare_tensor_input_vl.dao")
 SEGMENT_FILES = ("common.py", "common.dao", "text_processor.py", "text_processor.dao",
@@ -93,7 +94,7 @@ RESOURCE_PACKAGES = {
     "deepinfer.hugging_face": (*HF_CONFIG_FILES, *PROCESSOR_FILES, *TOKENIZER_FILES, "weights.py", "weights.dao", "names.py", "names.dao", "_weights_runtime.py",
                               "_weights_reader.py", "_weights_experts.py", "_weights_engram.py",
                               "loading.py", "_loading_runtime.py", "loading.dao", "_loading_driver.dao"),
-    DEEPSEEK_PACKAGE: (*DEEPSEEK_FILES, *DECODER_FILES),
+    DEEPSEEK_PACKAGE: (*DEEPSEEK_FILES, *DECODER_FILES, *VL_MODEL_FILES),
     ATTENTION_PACKAGE: (*MODEL_FILES, *YOCO_FILES, *HC_FILES, *CROSS_LAYER_FILES), LAYER_PACKAGE: (*SAMPLING_FILES, *SAMPLER_UTILS_FILES, *SAMPLER_FILES),
     DFLASH_PACKAGE: DFLASH_FILES, WORKER_PACKAGE: (*WORKER_FILES, *RUNNER_FILES, *DECODE_PERF_FILES),
 }
@@ -687,6 +688,7 @@ int main() {
         assert params["verification_ok"]
         result["installed_sampling_params"] = params
     component_checks = (
+        ("deepseek_vl", "check_deepseek_vl.py", processor_original, Path("deepinfer/model_executor/models"), VL_MODEL_FILES),
         ("vision_encoder", "check_vision_encoder.py", processor_original,
          Path("deepinfer/model_executor/models/vision_encoder"), VISION_ENCODER_FILES),
         ("vl_inputs", "check_vl_inputs.py", processor_original, Path("deepinfer/ve"), VL_INPUT_FILES),

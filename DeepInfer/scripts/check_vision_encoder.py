@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_layer_utils import digest, require, stub
 from check_vl_inputs import load_cpu
 
+VL_MODEL = "deepinfer/model_executor/models/deepseek_vl"
 BASE = "deepinfer/model_executor/models/vision_encoder/"
 PKG = BASE.rstrip("/").replace("/", ".")
 OPS = "deepinfer/model_executor/layers/tilelang_ops/image_embed_ops.py"
@@ -397,7 +398,7 @@ def main():
         return
     for path, expected in SOURCE.items():
         require(digest(args.original / path) == expected, path)
-        if path not in [BASE+n+".py" for n in PARTS]:
+        if path != VL_MODEL+".py" and path not in [BASE+n+".py" for n in PARTS]:
             require(digest(root / path) == expected, path)
     with tempfile.TemporaryDirectory() as work:
         def collect(project, name):
@@ -408,17 +409,29 @@ def main():
             return json.loads(result.read_bytes())
         original = collect(args.original, "baseline")
         actual = collect(root, "candidate")
-    expected = sorted([BASE+n+".dao" for n in PARTS]+["deepinfer/ve/prepare_tensor_input_vl.dao",
+    expected = sorted([BASE+n+".dao" for n in PARTS]+[VL_MODEL+".dao", "deepinfer/ve/prepare_tensor_input_vl.dao",
                                                       "deepinfer/model_executor/model_metadata_utils.dao"])
     require(not original["starts"] and actual["starts"] == expected, actual["starts"])
     require(original["rows"].keys() == actual["rows"].keys(), "lost case")
     for key, value in original["rows"].items():
         require(value == actual["rows"][key], (key, value, actual["rows"][key]))
-    report = dict(verification_ok=True, direct_project_import=True, project_root=str(root), optimized=not __debug__,
+    # Keep exact comparisons. Per-group baseline hashes help compare independent CPU builds.
+    groups = {}
+    for group in sorted({k.partition(".")[0] for k in original["rows"]}):
+        values = {k: v for k, v in original["rows"].items() if k.startswith(group + ".")}
+        groups[group] = sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+    for group in ("project", "align"):
+        hashes = {k: sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()
+                  for k, v in original["rows"].items() if k.startswith(group + ".")}
+        print("Vision cases", json.dumps({"optimized": not __debug__, "hashes": hashes}, sort_keys=True))
+    print("Vision baseline", json.dumps({"optimized": not __debug__, "groups": groups,
+          "errors": {k: v for k, v in original["rows"].items() if k.startswith("error.")}}, sort_keys=True))
+    report = dict(verification_ok=True, baseline_groups=groups, direct_project_import=True, project_root=str(root), optimized=not __debug__,
                   source_sha256=SOURCE, furnace_sha256=digest(furnace), drivers=actual["starts"],
                   cases=Counter(name.split(".")[0] for name in actual["rows"]),
                   observations_sha256=sha256(json.dumps(actual["rows"], sort_keys=True).encode()).hexdigest(),
-                  product_sha256={BASE+n+ext: digest(root / (BASE+n+ext)) for n in PARTS for ext in (".py", ".dao")})
+                  product_sha256={n+ext: digest(root / (n+ext))
+                                  for n in [VL_MODEL, *(BASE+p for p in PARTS)] for ext in (".py", ".dao")})
     args.report.write_text(json.dumps(report, indent=2)+"\n")
     print(report)
 

@@ -108,12 +108,18 @@ def configs(m):
 
 
 def methods(path, name, names, scope):
-    # Compile unchanged caller bodies with no GPU/IPC imports or worker startup.
+    # Compile the selected methods with no GPU/IPC imports or worker startup.
     tree = ast.parse(path.read_bytes(), filename=str(path))
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == name)
     cls.body = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name in names]
     require({n.name for n in cls.body} == set(names), name)
-    exec(compile(ast.Module([cls], []), str(path), "exec", flags=__future__.annotations.compiler_flag), scope)
+    body = [cls]
+    if path.name == VL.name and path.with_suffix(".dao").is_file():
+        from deepinfer.ve.processor._segment_runtime import bind
+        scope.update(__file__=str(path), _bind=bind)
+        body.extend(n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.Assign))
+                    and n.lineno > cls.end_lineno)
+    exec(compile(ast.Module(body, []), str(path), "exec", flags=__future__.annotations.compiler_flag), scope)
     return scope[name]
 
 
@@ -432,13 +438,14 @@ def worker(root, original, furnace):
     drivers = {root/VE/"processor"/(name + ".dao") for name in SEGMENTS}
     require(starts.count(root/HF/"processor.dao") == sum(calls.values()), (starts, calls))
     if root != original:
-        require(set(calls) == set(ENTRIES) and set(starts) == {root/HF/"processor.dao", image, *drivers}, (starts, calls))
+        require(set(calls) == set(ENTRIES) and set(starts) == {root/HF/"processor.dao", image, *drivers, root/VL.with_suffix(".dao")}, (starts, calls))
     return dict(rows=rows, calls=dict(calls))
 
 
 def compare(project, original, furnace):
     require(digest(original/HF/"processor.py") == SOURCE, "baseline changed")
-    callers = (VL, VE/"multimodal_processor.py", VE/"schema.py", Path("deepinfer/multimodal_tokens.py"),
+    require(digest(original/VL) == "857a3141d614422753c208fea6797092561d928d399efeadfeb78330f99893c3", VL)
+    callers = (VE/"multimodal_processor.py", VE/"schema.py", Path("deepinfer/multimodal_tokens.py"),
                HF/"__init__.py")
     require(digest(original/VE/"processor/image_processor.py") ==
             "0145a693f28af945821635e09b05f5279c2978e6d123be57e760ad02bbd22c09", "baseline image processor")
@@ -466,7 +473,7 @@ def compare(project, original, furnace):
     return dict(verification_ok=True, direct_project_import=True, project_root=str(project), optimized=not __debug__,
                 source_sha256=SOURCE, caller_sha256={str(k): digest(original/k) for k in callers}, furnace_sha256=digest(furnace),
                 product_sha256={str(path): digest(project/path) for path in (
-                    *(HF/name for name in PRODUCT), *(VE/"processor"/name for name in
+                    VL, VL.with_suffix(".dao"), *(HF/name for name in PRODUCT), *(VE/"processor"/name for name in
                     ("image_processor.py", "image_processor.dao", "_image_processor_runtime.py", *SEGMENT_FILES)))},
                 segment_cases={key: len(value) for key, value in rows.items() if key not in ("config", "real", "api")},
                 segment_sources=SEGMENTS,

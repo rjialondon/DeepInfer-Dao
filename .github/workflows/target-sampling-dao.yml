@@ -13,6 +13,7 @@ on:
       - 'DeepInfer/scripts/check_image_processor.py'
       - 'DeepInfer/scripts/check_vl_inputs.py'
       - 'DeepInfer/scripts/check_vision_encoder.py'
+      - 'DeepInfer/scripts/check_deepseek_vl.py'
       - 'DeepInfer/scripts/check_tokenizer.py'
       - 'DeepInfer/scripts/check_matcher.py'
       - 'DeepInfer/scripts/check_sampler_utils_callers.py'
@@ -33,6 +34,7 @@ on:
       - 'DeepInfer/scripts/check_image_processor.py'
       - 'DeepInfer/scripts/check_vl_inputs.py'
       - 'DeepInfer/scripts/check_vision_encoder.py'
+      - 'DeepInfer/scripts/check_deepseek_vl.py'
       - 'DeepInfer/scripts/check_tokenizer.py'
       - 'DeepInfer/scripts/check_matcher.py'
       - 'DeepInfer/scripts/check_sampler_utils_callers.py'
@@ -170,6 +172,8 @@ jobs:
             if [[ "$mode" == optimized ]]; then flags=(-O); fi
             python -I -B "${flags[@]}" DeepInfer/scripts/check_vl_inputs.py --project DeepInfer \
               --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/vl-inputs-$mode.json"
+            python -I -B "${flags[@]}" DeepInfer/scripts/check_deepseek_vl.py --project DeepInfer \
+              --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/vl-model-$mode.json"
             python -I -B "${flags[@]}" DeepInfer/scripts/check_vision_encoder.py --project DeepInfer \
               --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/vision-$mode.json"
             python -I -B "${flags[@]}" DeepInfer/scripts/check_image_processor.py --project DeepInfer \
@@ -209,6 +213,15 @@ jobs:
               assert installed_vl.keys() == vl.keys()
               for key in vl.keys() - {"project_root"}:
                   assert installed_vl[key] == vl[key], (mode, key)
+              model = json.loads(Path(f"vl-model-{mode}.json").read_bytes())
+              assert model["verification_ok"] and model["optimized"] == (mode == "optimized")
+              assert model["furnace_sha256"] == os.environ["FURNACE_SHA256"]
+              assert model["cases"] == dict(prefix=36, raw=9, map=10, cfg=16, embed=4, forward=32)
+              assert len(model["calls"]) == 11
+              wheel_model = package["installed_deepseek_vl"][mode]
+              assert wheel_model.keys() == model.keys()
+              for key in model.keys() - {"project_root"}:
+                  assert wheel_model[key] == model[key], (mode, key)
               vision = json.loads(Path(f"vision-{mode}.json").read_bytes())
               assert vision["verification_ok"] and vision["optimized"] == (mode == "optimized")
               assert vision["furnace_sha256"] == os.environ["FURNACE_SHA256"]
@@ -298,6 +311,7 @@ jobs:
             ${{ runner.temp }}/processor-*.json
             ${{ runner.temp }}/anyres-*.json
             ${{ runner.temp }}/vl-inputs-*.json
+            ${{ runner.temp }}/vl-model-*.json
             ${{ runner.temp }}/vision-*.json
             ${{ runner.temp }}/tokenizer-*.json
             ${{ runner.temp }}/matcher-*.json

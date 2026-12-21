@@ -1,0 +1,295 @@
+震 卷首 展
+益 "send" "message" {
+    召 "text" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "ask" "request" {
+    召 send request = "ok"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "arg" {
+    小畜 "request" op arg
+    召 ask request = "果"
+}
+
+益 "two" "op" "a" "b" {
+    小畜 "request" op a b
+    召 ask request = "果"
+}
+
+益 "three" "op" "a" "b" "c" {
+    小畜 "request" op a b c
+    召 ask request = "果"
+}
+
+益 "__init__" {
+    召 act "base_init" = "ok"
+    召 act "log_init" = "ok"
+    召 act "tuner" = "ok"
+    乾 "果" "none"
+}
+
+# 只吞整段，保留原顺序。-1 表示用宿主上的任意精度或非原生整数对象。
+益 "_split_cached_prefix" {
+    召 act "spans" = "ok"
+    召 act "segments" = "budget"
+    乾 "tokens" 0
+    乾 "images" 0
+    乾 "count" 0
+    乾 "index" 0
+    复 {
+        召 act "segment" = "kind"
+        艮 kind == 0 { 破 }
+        艮 kind == 1 {
+            召 act "text_length" = "length"
+        } 不然 {
+            召 one "image_length" index = "length"
+            震 "index" + 1
+        }
+        乾 "native" 1
+        艮 budget < 0 { 乾 "native" 0 }
+        艮 length < 0 { 乾 "native" 0 }
+        艮 tokens < 0 { 乾 "native" 0 }
+        艮 native == 1 {
+            乾 "end" tokens
+            震 "end" + length
+            艮 end > budget { 破 }
+            乾 "tokens" end
+        } 不然 {
+            召 one "exceeds" tokens = "stop"
+            艮 stop == 1 { 破 }
+            召 act "accumulate" = "ok"
+            乾 "tokens" -1
+        }
+        震 "count" + 1
+        召 act "is_image" = "inc"
+        震 "images" + inc
+    }
+    乾 "果" "none"
+    艮 count > 0 {
+        召 three "prefix" tokens count images = "ok"
+        乾 "果" "split"
+    }
+}
+
+益 "_load_image_raw_bytes" {
+    召 act "has_images" = "present"
+    艮 present == 0 {
+        召 act "empty_raw" = "ok"
+    } 不然 {
+        召 act "loaders" = "count"
+        艮 count > 1 {
+            召 act "affinity" = "cores"
+            召 act "threads" = "threads"
+            艮 threads < 1 { 乾 "threads" 1 }
+            cores 除 threads = "workers" "rest"
+            艮 workers > count { 乾 "workers" count }
+            艮 workers < 1 { 乾 "workers" 1 }
+            召 one "parallel" workers = "ok"
+        }
+        艮 count == 1 { 召 act "single" = "ok" }
+        召 act "pack" = "ok"
+    }
+    乾 "果" "raw"
+}
+
+益 "convert_prefix" {
+    召 act "segment_input" = "ok"
+    召 act "spans" = "ok"
+    召 two "pop" "_num_cached_images" 0 = "ok"
+    召 two "pop" "_num_cached_tokens" 0 = "ok"
+    召 act "cached" = "cached"
+    乾 "found" 0
+    艮 cached == 1 { 召 act "split" = "found" }
+    召 act "debug" = "debug"
+    艮 found == 1 {
+        召 act "unpack" = "ok"
+        艮 debug == 1 { 召 act "check_count" = "ok" }
+    } 不然 {
+        艮 debug == 1 { 召 act "check_empty" = "ok" }
+        召 one "original" 0 = "ok"
+    }
+    召 act "convert" = "ok"
+    召 act "crop" = "has_crop"
+    召 act "positive" = "pad"
+    艮 pad == 1 {
+        艮 has_crop == 1 {
+            召 one "zeros" "crop" = "ok"
+            召 one "prepend" "crop" = "ok"
+        } 不然 {
+            召 one "zeros" "none" = "ok"
+            召 act "only_zeros" = "ok"
+        }
+        召 act "log_prefix" = "ok"
+    }
+    乾 "果" 1
+}
+
+# 尺寸先升至 int64，再乘宽、高、通道数。已缓存的图占用零字节。
+益 "raw_offsets" {
+    召 act "load_raw" = "ok"
+    召 act "sizes" = "present"
+    艮 present == 1 { 召 act "nonempty_sizes" = "present" }
+    艮 present == 1 {
+        召 act "positive" = "pad"
+        艮 pad == 1 {
+            召 one "zeros" "sizes" = "ok"
+            召 one "prepend" "sizes" = "ok"
+            召 act "save_sizes" = "ok"
+        }
+        召 one "cast_sizes" "int64" = "ok"
+        召 three "area" 0 1 3 = "ok"
+        召 one "offsets" "int64" = "ok"
+        召 two "cumsum" 1 0 = "ok"
+    } 不然 {
+        召 act "no_offsets" = "ok"
+    }
+    乾 "果" 1
+}
+
+益 "multi_modal_mapper" {
+    召 act "has_segment" = "present"
+    艮 present == 0 {
+        乾 "果" "multi_modal_data"
+    } 不然 {
+        召 convert_prefix = "ok"
+        召 raw_offsets = "ok"
+        召 two "span_column" 0 "image_starts" = "ok"
+        召 two "span_column" 1 "image_lens" = "ok"
+        召 two "put" "cu_raw_bytes" "offsets" = "ok"
+        召 one "types" "mm_token_type" = "ok"
+        召 two "mask" "images_seq_mask" "IMAGE" = "ok"
+        召 two "put" "images_spatial_crop" "crop" = "ok"
+        召 act "merge_raw" = "ok"
+        召 act "debug" = "debug"
+        艮 debug == 1 { 召 act "schema" = "ok" }
+        乾 "果" "metadata"
+    }
+}
+
+益 "_special_image_token_mask" {
+    召 act "vocab" = "ok"
+    召 act "lower_bound" = "ok"
+    召 one "upper_bound" "NUM_SPECIAL" = "ok"
+    召 act "intersection" = "ok"
+    乾 "果" "special"
+}
+
+益 "ensure_mask" {
+    召 act "missing_mask" = "missing"
+    艮 missing == 1 { 召 act "fill_mask" = "ok" }
+    乾 "果" 1
+}
+
+益 "_prepare_vl_metadata" {
+    召 act "ids" = "ok"
+    召 act "has_types" = "present"
+    艮 present == 1 {
+        召 act "debug" = "debug"
+        艮 debug == 1 { 召 act "shape" = "ok" }
+    }
+    召 ensure_mask = "ok"
+    乾 "果" "input_ids"
+}
+
+益 "get_input_embeddings" {
+    召 act "prepare" = "ok"
+    召 act "embed" = "ok"
+    # embed 可能刚刚安装镜像行表。在它返回后再取布局和图像。
+    召 act "prompt" = "prompt"
+    乾 "mirror" 0
+    艮 prompt == 1 {
+        召 act "cp_size" = "size"
+        艮 size > 1 { 乾 "mirror" 1 }
+    }
+    召 one "mirror" mirror = "ok"
+    召 act "has_raw" = "images"
+    艮 images == 1 { 召 act "vision" = "ok" }
+    召 ensure_mask = "ok"
+    乾 "果" "hidden_states"
+}
+
+益 "forward" {
+    召 act "prompt" = "prompt"
+    艮 prompt == 1 {
+        召 act "missing_hidden" = "missing"
+        艮 missing == 1 { 召 act "embeddings" = "ok" }
+    }
+    召 act "base_forward" = "ok"
+    乾 "果" "output"
+}
+
+益 "load_model" {
+    召 act "load_config" = "ok"
+    召 act "processor" = "ok"
+    召 act "derive" = "ok"
+    召 act "base_load" = "ok"
+    乾 "果" "output"
+}
+
+益 "derive_image_transform_cfg" {
+    召 act "transform" = "ok"
+    召 act "debug" = "debug"
+    艮 debug == 1 { 召 act "mean_check" = "ok" }
+    召 one "channels" "mean" = "ok"
+    召 one "channels" "std" = "ok"
+    艮 debug == 1 {
+        召 act "std_check" = "ok"
+        召 one "dtype_check" "bfloat16" = "ok"
+    }
+    召 two "pixel" "image_pixel_mean" "mean" = "ok"
+    召 two "pixel" "image_pixel_std" "std" = "ok"
+    召 one "truncate" 255 = "ok"
+    召 one "above" 255 = "high"
+    艮 high == 1 { 召 one "color" 255 = "ok" }
+    召 one "below" 0 = "low"
+    艮 low == 1 { 召 one "color" 0 = "ok" }
+    召 act "save_color" = "ok"
+    乾 "果" "none"
+}
+
+益 "from_model_cfg" {
+    召 act "gpt_cfg" = "ok"
+    召 one "component" "vision" = "ok"
+    召 one "component" "aligner" = "ok"
+    召 act "construct" = "ok"
+    乾 "果" "output"
+}
+
+益 "dispatch" "name" {
+    艮 name == "__init__" { 召 __init__ = "key" }
+    艮 name == "_split_cached_prefix" { 召 _split_cached_prefix = "key" }
+    艮 name == "_load_image_raw_bytes" { 召 _load_image_raw_bytes = "key" }
+    艮 name == "multi_modal_mapper" { 召 multi_modal_mapper = "key" }
+    艮 name == "_special_image_token_mask" { 召 _special_image_token_mask = "key" }
+    艮 name == "_prepare_vl_metadata" { 召 _prepare_vl_metadata = "key" }
+    艮 name == "get_input_embeddings" { 召 get_input_embeddings = "key" }
+    艮 name == "forward" { 召 forward = "key" }
+    艮 name == "load_model" { 召 load_model = "key" }
+    艮 name == "derive_image_transform_cfg" { 召 derive_image_transform_cfg = "key" }
+    艮 name == "from_model_cfg" { 召 from_model_cfg = "key" }
+    小畜 "answer" "return" key
+    召 send answer = "果"
+}
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 request 0
+    召 dispatch name = "ok"
+}
+艮 卷终
