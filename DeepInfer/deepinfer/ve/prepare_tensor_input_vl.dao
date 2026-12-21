@@ -1,0 +1,301 @@
+震 卷首 展
+益 "send" "message" {
+    召 "text" 【山火贲卦】 序列化 message
+    召 【水风井卦】 倾诉 text "\n"
+    乾 "果" 0
+}
+
+益 "ask" "request" {
+    召 send request = "ok"
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" {
+        艮 止
+    }
+    召 "reply" 【山火贲卦】 反序列化 line
+    召 "果" 【巽为风卦】 项 reply 0
+}
+
+益 "act" "op" {
+    小畜 "request" op
+    召 ask request = "果"
+}
+
+益 "one" "op" "arg" {
+    小畜 "request" op arg
+    召 ask request = "果"
+}
+
+益 "two" "op" "a" "b" {
+    小畜 "request" op a b
+    召 ask request = "果"
+}
+
+# 普通图像尺寸走整算。大整数、原生浮点与张量只传引用，保持 Python 的精度和运算顺序。
+益 "small" "x" {
+    召 "kind" 【风地观卦】 型 x
+    乾 "果" 0
+    艮 kind == "整" {
+        艮 x >= 0 {
+            艮 x <= 2147483647 { 乾 "果" 1 }
+        }
+    }
+}
+
+益 "calc" "op" "a" "b" {
+    召 small a = "local"
+    艮 local == 1 { 召 small b = "local" }
+    艮 local == 1 {
+        艮 op == "div" {
+            艮 b == 0 { 乾 "local" 0 }
+        }
+    }
+    艮 local == 1 {
+        乾 "果" a
+        艮 op == "add" { 震 "果" + b }
+        艮 op == "sub" { 震 "果" - b }
+        艮 op == "mul" { 震 "果" * b }
+        艮 op == "div" { a 除 b = "果" "rem" }
+        艮 op == "eq" {
+            乾 "果" 0
+            艮 a == b { 乾 "果" 1 }
+        }
+        艮 op == "gt" {
+            乾 "果" 0
+            艮 a > b { 乾 "果" 1 }
+        }
+    } 不然 {
+        召 two op a b = "果"
+    }
+}
+
+益 "downsample_axis" "n" "r" {
+    召 calc "add" n r = "sum"
+    召 calc "sub" sum 1 = "top"
+    召 calc "div" top r = "果"
+}
+
+益 "downsampled_seqlens" "w" "h" "r" {
+    召 downsample_axis w r = "columns"
+    召 downsample_axis h r = "rows"
+    召 calc "mul" columns rows = "果"
+}
+
+益 "_chunk_bounds" {
+    召 one "read" "seqlen_k" = "k"
+    召 one "read" "seqlen_q" = "q"
+    召 calc "sub" k q = "start"
+    召 one "bounds" start = "ok"
+    乾 "果" "bounds"
+}
+
+益 "_slice_or_none" {
+    召 one "present" "x" = "exists"
+    乾 "果" "none"
+    艮 exists == 1 {
+        召 act "slice" = "ok"
+        乾 "果" "view"
+    }
+}
+
+益 "_drop_image_metadata" {
+    召 one "keys" "images" = "ok"
+    复 {
+        召 act "next_key" = "more"
+        艮 more == 0 { 破 }
+        召 act "clear_key" = "ok"
+    }
+    乾 "果" "metadata"
+}
+
+# 闭开区间相交。第一张右端严格越过起点，最后一张左端严格小于终点。
+益 "select_images" {
+    召 one "item" "image_lens" = "ok"
+    召 act "nonempty" = "active"
+    乾 "first" 0
+    乾 "last" 0
+    艮 active == 1 {
+        召 act "starts" = "ok"
+        召 act "ends" = "ok"
+        召 act "bisect_right" = "first"
+        召 act "bisect_left" = "last"
+    }
+    乾 "keep" 0
+    艮 first < last {
+        召 two "range" first last = "ok"
+        召 one "slice_image" "images_spatial_crop" = "ok"
+        召 one "slice_image" "images_input_size" = "ok"
+        召 one "item" "images_input_size" = "keep"
+        艮 keep == 1 { 召 one "item" "cu_raw_bytes" = "keep" }
+    }
+    艮 keep == 0 {
+        召 act "drop" = "果"
+    } 不然 {
+        # 偏移只用来取原张量的视图，跨序列的前缀到合批后重建。
+        召 act "raw_range" = "ok"
+        召 one "slice_image" "images_raw" = "果"
+    }
+}
+
+益 "_chunk_mm_metadata" {
+    召 act "copy" = "ok"
+    召 one "keys" "tokens" = "ok"
+    复 {
+        召 act "next_key" = "more"
+        艮 more == 0 { 破 }
+        召 act "slice_token" = "ok"
+    }
+    召 one "item" "image_starts" = "exists"
+    艮 exists == 1 { 召 select_images = "ok" }
+    乾 "果" "metadata"
+}
+
+益 "take_chunk" {
+    召 act "chunk_bounds" = "ok"
+    召 act "data" = "exists"
+    艮 exists == 0 { 召 act "profile" = "ok" }
+    召 act "chunk" = "ok"
+    召 one "keys" "spans" = "ok"
+    复 {
+        召 act "next_key" = "more"
+        艮 more == 0 { 破 }
+        召 act "pop_key" = "ok"
+    }
+    召 one "pop" "handle" = "ok"
+    召 one "pop" "cu_raw_bytes" = "ok"
+    召 one "pop" "images_input_size" = "sizes"
+    召 one "get" "images_spatial_crop" = "crops"
+    艮 crops == 1 {
+        艮 sizes == 1 { 召 one "tolist" "images_input_size" = "ok" }
+        召 one "tolist" "images_spatial_crop" = "ok"
+        召 act "collect" = "ok"
+    }
+    乾 "果" crops
+}
+
+益 "publish_crops" "count" {
+    召 one "clear" "images_valid_spatial_crop" = "ok"
+    艮 count > 0 {
+        召 two "tensor" "images_valid_spatial_crop" "int32" = "ok"
+        召 two "tensor" "cu_seqlens_vit" "int32" = "ok"
+        召 act "is_npu" = "npu"
+        艮 npu == 1 {
+            召 act "tail" = "ok"
+            艮 count == 1 { 召 act "duplicate" = "ok" }
+        } 不然 {
+            召 one "clear" "vit_attn_cu_seqlens" = "ok"
+        }
+    }
+    乾 "果" 1
+}
+
+益 "transfer" "key" {
+    召 one "get" key = "exists"
+    艮 exists == 1 { 召 one "move" key = "ok" }
+    乾 "果" 1
+}
+
+益 "prepare_input_metadata_vl" {
+    召 act "batch_begin" = "ratio"
+    乾 "maximum" -1
+    乾 "patches" 0
+    乾 "prefix" 0
+    乾 "count" 0
+    复 {
+        召 act "next_seq" = "more"
+        艮 more == 0 { 破 }
+        召 take_chunk = "crops"
+        艮 crops == 1 {
+            复 {
+                召 act "next_crop" = "more_crops"
+                艮 more_crops == 0 { 破 }
+                召 one "number" "width" = "w"
+                召 one "number" "height" = "h"
+                召 downsampled_seqlens w h ratio = "part"
+                召 calc "add" patches part = "patches"
+                召 calc "mul" w h = "length"
+                召 calc "eq" length 0 = "empty"
+                # 缓存占位参与下采样布局，不进入视觉注意力的有效前缀。
+                艮 empty == 0 {
+                    震 "count" + 1
+                    召 act "valid" = "ok"
+                    召 calc "add" prefix length = "prefix"
+                    召 one "prefix" prefix = "ok"
+                    召 calc "gt" length maximum = "larger"
+                    艮 larger == 1 { 乾 "maximum" length }
+                    召 one "present" "images_input_size" = "has_sizes"
+                    艮 has_sizes == 1 { 召 act "size" = "ok" }
+                }
+            }
+        }
+        召 act "append" = "ok"
+    }
+    召 act "batch" = "ok"
+    召 act "defer" = "ok"
+    召 publish_crops count = "ok"
+    召 two "set" "max_seqlen_vit" maximum = "ok"
+    召 two "set" "num_downsampled_patch" patches = "ok"
+    召 act "has_raw" = "has_raw"
+    艮 has_raw == 1 {
+        召 two "tensor" "images_input_size" "int64" = "ok"
+    } 不然 {
+        召 one "clear" "images_input_size" = "ok"
+    }
+    召 one "raw_inputs" prefix = "ok"
+    召 one "clear" "images_global_attn_pos_id" = "ok"
+    艮 count > 0 {
+        召 act "device" = "ok"
+        召 transfer "images_valid_spatial_crop" = "ok"
+        召 transfer "cu_seqlens_vit" = "ok"
+        召 transfer "image_raw_sizes" = "ok"
+        召 transfer "cu_raw_bytes" = "ok"
+        召 act "downsample" = "ok"
+        召 one "positions" prefix = "ok"
+    }
+    乾 "果" "metadata"
+}
+
+益 "_prepare_raw_image_transform_inputs" {
+    召 act "target" = "ok"
+    召 one "get" "images_raw" = "raw"
+    召 one "pop" "images_input_size" = "sizes"
+    艮 raw == 1 { 艮 sizes == 1 { 召 act "size_count" = "sizes" } }
+    艮 raw == 0 { 乾 "sizes" 0 }
+    艮 sizes == 0 {
+        召 one "clear" "images_raw" = "ok"
+        召 one "clear" "image_raw_sizes" = "ok"
+        召 one "clear" "cu_raw_bytes" = "ok"
+        召 one "clear" "images_valid_spatial_crop" = "ok"
+        召 two "set" "total_image_patches" -1 = "ok"
+    } 不然 {
+        # RGB 字节数始终按 int64 向量运算，只有交给内核的尺寸转回 int32。
+        召 act "sizes64" = "ok"
+        召 two "area" 0 1 = "ok"
+        召 one "channels" 3 = "ok"
+        召 one "allocate" 0 = "ok"
+        召 act "cumsum" = "ok"
+        召 act "sizes32" = "ok"
+        召 act "offsets64" = "ok"
+        召 two "set" "total_image_patches" "total_image_patches" = "ok"
+    }
+    乾 "果" "none"
+}
+
+益 "dispatch" "name" {
+    艮 name == "_chunk_bounds" { 召 _chunk_bounds = "key" }
+    艮 name == "_slice_or_none" { 召 _slice_or_none = "key" }
+    艮 name == "_drop_image_metadata" { 召 _drop_image_metadata = "key" }
+    艮 name == "_chunk_mm_metadata" { 召 _chunk_mm_metadata = "key" }
+    艮 name == "prepare_input_metadata_vl" { 召 prepare_input_metadata_vl = "key" }
+    艮 name == "_prepare_raw_image_transform_inputs" { 召 _prepare_raw_image_transform_inputs = "key" }
+    小畜 "answer" "return" key
+    召 send answer = "果"
+}
+
+复 {
+    召 "line" 【水风井卦】 汲水
+    艮 line == "" { 破 }
+    召 "request" 【山火贲卦】 反序列化 line
+    召 "name" 【巽为风卦】 项 request 0
+    召 dispatch name = "ok"
+}
+艮 卷终

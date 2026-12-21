@@ -63,6 +63,7 @@ EPLB_FILES = ("policy.py", "_policy_runtime.py", "_policy_driver.dao", "policy.d
 HC_FILES = ("hc.py", "_hc_runtime.py", "_hc_driver.dao", "hc.dao")
 CROSS_LAYER_FILES = ("cross_layer.py", "_cross_layer_runtime.py", "_cross_layer_driver.dao", "cross_layer.dao")
 SAMPLING_PARAMS_FILES = ("sampling_params.py", "_sampling_params_runtime.py", "_sampling_params_driver.dao", "sampling_params.dao")
+VL_INPUT_FILES = ("prepare_tensor_input_vl.py", "prepare_tensor_input_vl.dao")
 SEGMENT_FILES = ("common.py", "common.dao", "text_processor.py", "text_processor.dao",
                  "mm_processor.py", "mm_processor.dao", "_segment_runtime.py")
 IMAGE_PROCESSOR_FILES = ("image_processor.py", "image_processor.dao", "_image_processor_runtime.py")
@@ -79,6 +80,7 @@ MATCHER_FILES = (*MASK_FILES, "compiler.py", "_compiler_runtime.py", "compiler.d
                  "matcher.py", "_matcher_runtime.py", "matcher.dao",
                  "so_matcher_builder.py", "_so_matcher_builder_runtime.py", "so_matcher_builder.dao")
 RESOURCE_PACKAGES = {
+    "deepinfer.ve": VL_INPUT_FILES,
     "deepinfer.ve.processor": (*IMAGE_PROCESSOR_FILES, *SEGMENT_FILES),
     "deepinfer.structure_output": MATCHER_FILES,
     "deepinfer": (*SAMPLING_PARAMS_FILES, *MODEL_CONFIG_FILES),
@@ -683,6 +685,7 @@ int main() {
         assert params["verification_ok"]
         result["installed_sampling_params"] = params
     component_checks = (
+        ("vl_inputs", "check_vl_inputs.py", processor_original, Path("deepinfer/ve"), VL_INPUT_FILES),
         ("image_processor", "check_image_processor.py", processor_original, Path("deepinfer/ve/processor"), IMAGE_PROCESSOR_FILES),
         ("processor", "check_processor.py", processor_original, Path("deepinfer/hugging_face"), PROCESSOR_FILES),
         ("tokenizer", "check_tokenizer.py", tokenizer_original, Path("deepinfer/hugging_face"), TOKENIZER_FILES),
