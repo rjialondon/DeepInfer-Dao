@@ -153,8 +153,8 @@ jobs:
             flags=()
             if [[ "$mode" == optimized ]]; then flags=(-O); fi
             python -I -B "${flags[@]}" DeepInfer/scripts/check_processor.py --project DeepInfer \
-            python -I -B "${flags[@]}" DeepInfer/scripts/check_tokenizer.py --project DeepInfer \
               --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/processor-$mode.json"
+            python -I -B "${flags[@]}" DeepInfer/scripts/check_tokenizer.py --project DeepInfer \
               --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/tokenizer-$mode.json"
             python -I -B "${flags[@]}" DeepInfer/scripts/check_matcher.py --project DeepInfer \
               --original "$RUNNER_TEMP/original/DeepInfer" --report "$RUNNER_TEMP/matcher-$mode.json"
