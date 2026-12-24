@@ -16,7 +16,7 @@
         艮 n < 63 {
             召 "果" 【水火既济卦】 右 value n
             召 "back" 【水火既济卦】 左 果 n
-            艮 back != value { 召 "果" 【水火既济卦】 或 果 1 }
+            艮 back != value { 召 "果" 【水火既济卦】 位并 果 1 }
         } 不然 {
             艮 value != 0 { 乾 "果" 1 }
         }
@@ -26,7 +26,7 @@
 # 有限非零时，sig 最高位在 52，e 是该位对应的指数。零的 sig 为 0。
 益 "_fp_parts" "mag" {
     召 "e" 【水火既济卦】 右 mag 52
-    召 "sig" 【水火既济卦】 与 mag 4503599627370495
+    召 "sig" 【水火既济卦】 位交 mag 4503599627370495
     艮 e == 0 {
         乾 "e" -1022
         艮 sig != 0 {
@@ -72,11 +72,11 @@
             召 _fp_right_jam ext n = "ext"
             乾 "e" emin
         }
-        召 "tail" 【水火既济卦】 与 ext 7
+        召 "tail" 【水火既济卦】 位交 ext 7
         召 "mant" 【水火既济卦】 右 ext 3
         艮 tail > 4 { 震 "mant" + 1 } 不然 {
             艮 tail == 4 {
-                召 "odd" 【水火既济卦】 与 mant 1
+                召 "odd" 【水火既济卦】 位交 mant 1
                 震 "mant" + odd
             }
         }
@@ -115,11 +115,11 @@
     乾 "quiet" 0
     乾 "果" 0
     巽 priority "bits" {
-        召 "mag" 【水火既济卦】 与 bits 9223372036854775807
+        召 "mag" 【水火既济卦】 位交 bits 9223372036854775807
         艮 mag > 9218868437227405312 {
-            召 "q" 【水火既济卦】 与 bits 2251799813685248
+            召 "q" 【水火既济卦】 位交 bits 2251799813685248
             艮 q == 0 {
-                召 "果" 【水火既济卦】 或 bits 2251799813685248
+                召 "果" 【水火既济卦】 位并 bits 2251799813685248
                 破
             }
             艮 quiet == 0 { 乾 "quiet" bits }
@@ -152,7 +152,7 @@
             乾 "mag" 9218868437227405312
             艮 am == 0 { 乾 "mag" 9221120237041090560 }
             艮 bm == 0 { 乾 "mag" 9221120237041090560 }
-            召 "sign" 【水火既济卦】 异 sa sb
+            召 "sign" 【水火既济卦】 位异 sa sb
             艮 mag == 9221120237041090560 { 乾 "sign" 0 }
             召 _fp_sign mag sign = "果"
             破
@@ -164,11 +164,11 @@
             }
             乾 "mag" 9218868437227405312
             艮 bm == 9218868437227405312 { 乾 "mag" 0 }
-            召 "sign" 【水火既济卦】 异 sa sb
+            召 "sign" 【水火既济卦】 位异 sa sb
             召 _fp_sign mag sign = "果"
             破
         }
-        艮 op == "sub" { 召 "sb" 【水火既济卦】 异 sb 1 }
+        艮 op == "sub" { 召 "sb" 【水火既济卦】 位异 sb 1 }
         艮 am == 9218868437227405312 {
             艮 bm == 9218868437227405312 {
                 艮 sa != sb {
@@ -208,7 +208,7 @@
 # C++ 调用处只将有定义且在 int32 范围的有限 double 转成 int。
 益 "to_int" "hex" {
     召 "bits" 【火风鼎卦】 解十六进 hex
-    召 "mag" 【水火既济卦】 与 bits 9223372036854775807
+    召 "mag" 【水火既济卦】 位交 bits 9223372036854775807
     召 _fp_parts mag = "parts"
     召 "e" 【巽为风卦】 项 parts 0
     召 "sig" 【巽为风卦】 项 parts 1
@@ -226,8 +226,8 @@
 
 # 两个 53 位有效数先拆成 26 位低段。高部及三个舍入位从 106 位精确乘积取得。
 益 "_fp_product_limbs" "a" "b" {
-    召 "al" 【水火既济卦】 与 a 67108863
-    召 "bl" 【水火既济卦】 与 b 67108863
+    召 "al" 【水火既济卦】 位交 a 67108863
+    召 "bl" 【水火既济卦】 位交 b 67108863
     召 "ah" 【水火既济卦】 右 a 26
     召 "bh" 【水火既济卦】 右 b 26
     乾 "lo" al
@@ -243,8 +243,8 @@
     震 "hi" * bh
     召 "carry" 【水火既济卦】 右 mid 26
     震 "hi" + carry
-    召 "lo" 【水火既济卦】 与 lo 67108863
-    召 "mid" 【水火既济卦】 与 mid 67108863
+    召 "lo" 【水火既济卦】 位交 lo 67108863
+    召 "mid" 【水火既济卦】 位交 mid 67108863
     召 "mid" 【水火既济卦】 左 mid 26
     震 "lo" + mid
     小畜 "果" hi lo
@@ -263,19 +263,19 @@
 # 在 float 加法之前先将 double 输入各自收窄。普通的精确拓宽 float 直接复用其位样。
 益 "_fp_as_float" "bits" {
     乾 "果" bits
-    召 "mag" 【水火既济卦】 与 bits 9223372036854775807
+    召 "mag" 【水火既济卦】 位交 bits 9223372036854775807
     复 1 {
         艮 mag == 0 { 破 }
         艮 mag >= 9218868437227405312 {
             艮 mag > 9218868437227405312 {
                 召 "果" 【水火既济卦】 右 bits 29
                 召 "果" 【水火既济卦】 左 果 29
-                召 "果" 【水火既济卦】 或 果 2251799813685248
+                召 "果" 【水火既济卦】 位并 果 2251799813685248
             }
             破
         }
         召 "e" 【水火既济卦】 右 mag 52
-        召 "low" 【水火既济卦】 与 mag 536870911
+        召 "low" 【水火既济卦】 位交 mag 536870911
         艮 low == 0 {
             艮 e >= 897 { 艮 e <= 1150 { 破 } }
         }
@@ -297,12 +297,12 @@
         召 _fp_as_float aa = "aa"
         召 _fp_as_float bb = "bb"
     }
-    召 "am" 【水火既济卦】 与 aa 9223372036854775807
-    召 "bm" 【水火既济卦】 与 bb 9223372036854775807
+    召 "am" 【水火既济卦】 位交 aa 9223372036854775807
+    召 "bm" 【水火既济卦】 位交 bb 9223372036854775807
     小畜 "ops" "lt" "le" "eq" "gt"
     召 "cmp" 【风雷益卦】 含 ops op
     复 1 {
-        艮 cmp == 1 {
+        艮 cmp == 是 {
             乾 "果" 0
             艮 am > 9218868437227405312 { 破 }
             艮 bm > 9218868437227405312 { 破 }
@@ -340,7 +340,7 @@
         召 "be" 【巽为风卦】 项 bp 0
         召 "bsig" 【巽为风卦】 项 bp 1
         艮 op == "div" {
-            召 "sa" 【水火既济卦】 异 sa sb
+            召 "sa" 【水火既济卦】 位异 sa sb
             乾 "ext" 0
             震 "ae" - be
             艮 asig != 0 {
@@ -358,13 +358,13 @@
                         震 "ext" + 1
                     }
                 }
-                艮 asig != 0 { 召 "ext" 【水火既济卦】 或 ext 1 }
+                艮 asig != 0 { 召 "ext" 【水火既济卦】 位并 ext 1 }
             }
             召 _fp_pack sa ae ext 53 = "果"
             破
         }
         艮 op == "mul" {
-            召 "sa" 【水火既济卦】 异 sa sb
+            召 "sa" 【水火既济卦】 位异 sa sb
             召 _fp_product asig bsig = "ext"
             震 "ae" + be
             召 _fp_pack sa ae ext 53 = "果"
@@ -372,8 +372,8 @@
         }
         小畜 "adds" "add" "sub" "add32"
         召 "ok" 【风雷益卦】 含 adds op
-        讼 ok == 1
-        艮 op == "sub" { 召 "sb" 【水火既济卦】 异 sb 1 }
+        讼 ok == 是
+        艮 op == "sub" { 召 "sb" 【水火既济卦】 位异 sb 1 }
         # 大幅值在左。对于普通加法，两个零的同号相加保留符号。
         艮 bm > am {
             乾 "swap" ae
@@ -408,7 +408,7 @@
         艮 n >= 55 {
             震 "n" - 55
             召 _fp_right_jam hi n = "low"
-            艮 lo != 0 { 召 "low" 【水火既济卦】 或 low 1 }
+            艮 lo != 0 { 召 "low" 【水火既济卦】 位并 low 1 }
             乾 "hi" 0
             乾 "lo" low
             破
@@ -417,12 +417,12 @@
         震 "other" - n
         召 "mask" 【水火既济卦】 左 1 n
         震 "mask" - 1
-        召 "carry" 【水火既济卦】 与 hi mask
+        召 "carry" 【水火既济卦】 位交 hi mask
         召 "carry" 【水火既济卦】 左 carry other
-        召 "lost" 【水火既济卦】 与 lo mask
+        召 "lost" 【水火既济卦】 位交 lo mask
         召 "lo" 【水火既济卦】 右 lo n
         震 "lo" + carry
-        艮 lost != 0 { 召 "lo" 【水火既济卦】 或 lo 1 }
+        艮 lost != 0 { 召 "lo" 【水火既济卦】 位并 lo 1 }
         召 "hi" 【水火既济卦】 右 hi n
     }
     小畜 "果" hi lo
@@ -432,9 +432,9 @@
     召 "aa" 【火风鼎卦】 解十六进 a
     召 "bb" 【火风鼎卦】 解十六进 b
     召 "cc" 【火风鼎卦】 解十六进 c
-    召 "am" 【水火既济卦】 与 aa 9223372036854775807
-    召 "bm" 【水火既济卦】 与 bb 9223372036854775807
-    召 "cm" 【水火既济卦】 与 cc 9223372036854775807
+    召 "am" 【水火既济卦】 位交 aa 9223372036854775807
+    召 "bm" 【水火既济卦】 位交 bb 9223372036854775807
+    召 "cm" 【水火既济卦】 位交 cc 9223372036854775807
     复 1 {
         乾 "special" 0
         小畜 "magnitudes" am bm cm
@@ -455,7 +455,7 @@
             艮 am == 9218868437227405312 { 乾 "infinite_product" 1 }
             艮 bm == 9218868437227405312 { 乾 "infinite_product" 1 }
             艮 infinite_product == 1 {
-                召 "signbits" 【水火既济卦】 异 aa bb
+                召 "signbits" 【水火既济卦】 位异 aa bb
                 乾 "sgn" 0
                 艮 signbits < 0 { 乾 "sgn" 1 }
                 乾 "sc" 0
@@ -474,7 +474,7 @@
         }
         乾 "sa" 0
         艮 aa < 0 { 乾 "sa" 1 }
-        艮 bb < 0 { 召 "sa" 【水火既济卦】 异 sa 1 }
+        艮 bb < 0 { 召 "sa" 【水火既济卦】 位异 sa 1 }
         乾 "sc" 0
         艮 cc < 0 { 乾 "sc" 1 }
         乾 "zero_product" 0
@@ -567,7 +567,7 @@
             震 "hi" + carry
             召 "mask" 【水火既济卦】 左 1 take
             震 "mask" - 1
-            召 "lo" 【水火既济卦】 与 lo mask
+            召 "lo" 【水火既济卦】 位交 lo mask
             召 "lo" 【水火既济卦】 左 lo shift
             震 "e" - shift
         }
@@ -730,9 +730,9 @@
     }
     艮 size == 5 {
         召 "negative" 【风雷益卦】 含 samples "8000000000000000"
-        艮 negative == 1 {
+        艮 negative == 是 {
             召 "positive" 【风雷益卦】 含 samples "0000000000000000"
-            艮 positive == 1 {
+            艮 positive == 是 {
                 召 _sampler_five_zero samples = "median"
             }
         }
@@ -842,7 +842,7 @@
     召 "medians" 【巽为风卦】 名取 s "_graph_medians"
     召 "key" 【离为火卦】 转文 graph_size
     召 "has" 【巽为风卦】 有实 graphs key
-    艮 has == 1 {
+    艮 has == 是 {
         召 "samples" 【巽为风卦】 名取 graphs key
     } 不然 {
         召 _median_tracker = "samples"
@@ -885,7 +885,7 @@
     召 "pkey" 【离为火卦】 转文 page_no
     召 "skey" 【离为火卦】 转文 slot
     召 "has" 【巽为风卦】 有实 window pkey
-    艮 has == 1 {
+    艮 has == 是 {
         召 "page" 【巽为风卦】 名取 window pkey
     } 不然 {
         召 "page" 【山火贲卦】 反序列化 "{}"
@@ -986,7 +986,7 @@
         召 "by_count" 【巽为风卦】 名取 st "sampler_time_by_num_seqs"
         召 "key" 【离为火卦】 拼 "" num_seqs
         召 "exists" 【巽为风卦】 有实 by_count key
-        艮 exists == 1 {
+        艮 exists == 是 {
             召 "local" 【巽为风卦】 名取 by_count key
         } 不然 {
             召 SamplerRuntimeEstimator = "local"
@@ -1009,7 +1009,7 @@
     召 "by_count" 【巽为风卦】 名取 st "sampler_time_by_num_seqs"
     召 "exists" 【巽为风卦】 有实 by_count key
     乾 "ms" ""
-    艮 exists == 1 {
+    艮 exists == 是 {
         召 "local" 【巽为风卦】 名取 by_count key
         召 sampler_get local = "ms"
     }
@@ -1260,7 +1260,7 @@
         召 "local_best_q" 【巽为风卦】 项 point 0
         召 sync_choice st benefits costs local_best_q num_seqs = "sync"
         召 "changed" 【巽为风卦】 有实 sync "_mtp_state"
-        艮 changed == 1 {
+        艮 changed == 是 {
             召 "updated" 【巽为风卦】 名取 sync "_mtp_state"
             坎籍 "果" "_mtp_state" updated
         }
@@ -1301,7 +1301,7 @@
 # 集体操作由当前 rank 发起；等所有 rank 给出操作数后，宿主回送同一份结果。
 益 "_mtp_collective" "st" "ctx" "request" {
     召 "changed" 【巽为风卦】 有实 ctx "_mtp_state"
-    艮 changed == 1 { 召 "st" 【巽为风卦】 名取 ctx "_mtp_state" }
+    艮 changed == 是 { 召 "st" 【巽为风卦】 名取 ctx "_mtp_state" }
     召 "wire" 【山火贲卦】 序列化 request
     召 【水风井卦】 倾诉 wire "\n"
     复 {
@@ -1317,7 +1317,7 @@
                 召 "seqs" 【巽为风卦】 项 response 2
                 召 schedule_with_updates st seqs previous = "nested"
                 召 "changed" 【巽为风卦】 有实 nested "_mtp_state"
-                艮 changed == 1 {
+                艮 changed == 是 {
                     召 "st" 【巽为风卦】 名取 nested "_mtp_state"
                     坎籍 "ctx" "_mtp_state" st
                 }
@@ -1425,7 +1425,7 @@
             艮 aborted == 1 { 破 }
             召 "gathered" 【巽为风卦】 名取 ctx "values"
             召 "changed" 【巽为风卦】 有实 ctx "_mtp_state"
-            艮 changed == 1 {
+            艮 changed == 是 {
                 召 "st" 【巽为风卦】 名取 ctx "_mtp_state"
                 召 "curve" 【巽为风卦】 名取 st "curve"
             }
@@ -1449,7 +1449,7 @@
         召 "hi_bits" 【巽为风卦】 项 bounds 1
         召 to_int hi_bits = "target_q"
         召 "changed" 【巽为风卦】 有实 ctx "_mtp_state"
-        艮 changed == 1 {
+        艮 changed == 是 {
             召 "st" 【巽为风卦】 名取 ctx "_mtp_state"
             召 "algorithm" 【巽为风卦】 名取 st "algorithm"
             召 "curve" 【巽为风卦】 名取 st "curve"
@@ -1492,7 +1492,7 @@
         震 "chosen" + offset
         # 原 C++ 最后按此刻曲线取选中档，offset 来自 SUM 之前。
         召 "changed" 【巽为风卦】 有实 ctx "_mtp_state"
-        艮 changed == 1 {
+        艮 changed == 是 {
             召 "st" 【巽为风卦】 名取 ctx "_mtp_state"
             召 "curve" 【巽为风卦】 名取 st "curve"
         }
@@ -1503,7 +1503,7 @@
     召 "aborted" 【巽为风卦】 名取 ctx "aborted"
     坎籍 "果" "aborted" aborted
     召 "changed" 【巽为风卦】 有实 ctx "_mtp_state"
-    艮 changed == 1 {
+    艮 changed == 是 {
         召 "st" 【巽为风卦】 名取 ctx "_mtp_state"
         坎籍 "果" "_mtp_state" st
     }

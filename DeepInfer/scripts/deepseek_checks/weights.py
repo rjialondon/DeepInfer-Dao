@@ -27,15 +27,15 @@ VISION_FILES = {
     "deepinfer/model_executor/models/deepseek_vl.py":
         "380516646615683b87c96a3eb44b8e5a8deae4a185e6fa2bc1b944b307252a7f",
     "deepinfer/model_executor/models/deepseek_vl.dao":
-        "c66d0e0581335b1221381d0c8b357f2937330a5454c4ac15f0ba7e261d04802a",
+        "d372f43f2ed376f8bb78f2f63d731aeb74e6e84f5694eddcafeceec83a72a464",
     "deepinfer/model_executor/models/vision_encoder/mlp_projector.py":
         "ea24cba4834edbcb2b84ea79f6e4edabb73c4fb4f97321e72bce8f0c391e7571",
     "deepinfer/model_executor/models/vision_encoder/mlp_projector.dao":
-        "77fed38aa811653a728a49daf105a8769039a9d2b7b1e603d47861868ea7b699",
+        "f2b999e4d25e289c53408e97f7aec398216961b78b32addd5103725b63f3e6e4",
     "deepinfer/model_executor/models/vision_encoder/vl_aligner.py":
         "aa6220c0a89aeb84be257846631f31a41d382ea4b037f41d070f5a22d05ef99a",
     "deepinfer/model_executor/models/vision_encoder/vl_aligner.dao":
-        "3aa06759b6a803ef6b89bdb55dfded045d9216cbe426120e3fd220b174793683",
+        "2633f3570dc7be5dc9351929ba187d2124678bc655466f5f1898f469b7aa12e9",
     "deepinfer/ve/processor/_segment_runtime.py":
         "6ac595a3b68ff6de943c2c14a77ac70812e1e891325508af0b6338bba2c30dfe",
 }

@@ -7,7 +7,7 @@
 离 "Worker__flush_inflight_reqs" worker "Worker__flush_inflight_reqs"
 离 "Worker__execute_model_step___genexpr_118_25" worker "Worker__execute_model_step___genexpr_118_25"
 复 {
-    召 "wire" 【水风井卦】 汲水
+    召 "wire" 【水风井卦】 汲水 备 ""
     艮 wire == "" { 破 }
     召 "request" 【山火贲卦】 反序列化 wire
     召 "name" 【巽为风卦】 项 request 0

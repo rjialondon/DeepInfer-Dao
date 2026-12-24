@@ -52,7 +52,7 @@
         乾 "i" 0
         复 n {
             召 "exists" 【巽为风卦】 有实 value i
-            艮 exists == 1 {
+            艮 exists == 是 {
                 召 "element" 【巽为风卦】 项 value i
                 召 _weights_pack element = "item"
                 小畜 "out" item
@@ -69,7 +69,7 @@
             巽 keys "key" {
                 小畜 "out" key
                 召 "exists" 【巽为风卦】 有实 value key
-                艮 exists == 1 {
+                艮 exists == 是 {
                     召 "element" 【巽为风卦】 名取 value key
                     召 _weights_pack element = "item"
                     小畜 "out" item
@@ -157,12 +157,12 @@
 }
 
 益 "_is_expert" "name" {
-    召 "果" 【地天泰卦】 含 name ".experts."
-    艮 果 == 1 {
+    # Host and sibling helpers exchange integer flags.
+    乾 "果" 0
+    召 "expert" 【地天泰卦】 含 name ".experts."
+    艮 expert == 是 {
         召 "shared" 【地天泰卦】 含 name "shared_experts"
-        艮 shared == 1 {
-            乾 "果" 0
-        }
+        艮 shared == 非 { 乾 "果" 1 }
     }
 }
 
@@ -234,7 +234,7 @@
         召 "which" 【巽为风卦】 项 parts 5
         小畜 "choices" "w1" "w2" "w3"
         召 "known" 【风雷益卦】 含 choices which
-        艮 known == 0 {
+        艮 known == 非 {
             破
         }
         召 "layer" 【巽为风卦】 项 parts 1
@@ -267,7 +267,7 @@
             }
             召 scale_name name = "scale"
             召 "present" 【巽为风卦】 有名 known scale
-            艮 present == 0 {
+            艮 present == 非 {
                 破
             }
             召 "prefix" 【巽为风卦】 项 match 0
@@ -294,9 +294,9 @@
             乾 "complete" 1
             乾 "contiguous" 1
             复 count {
-                召 "key" 【山雷颐卦】 整转串 id
+                召 "key" 【九章】 整转串 id
                 召 "present" 【巽为风卦】 有名 experts key
-                艮 present == 0 {
+                艮 present == 非 {
                     乾 "contiguous" 0
                     破
                 }
@@ -357,7 +357,7 @@
             }
             召 scale_name name = "scale"
             召 "present" 【巽为风卦】 有名 known scale
-            艮 present == 0 {
+            艮 present == 非 {
                 破
             }
             召 _h2 "hf_to_model" name n_layer = "cm"
@@ -481,7 +481,7 @@
     坎籍 "types" "I64" "int64"
     坎籍 "types" "BOOL" "bool"
     召 "found" 【巽为风卦】 有名 types code
-    艮 found == 0 {
+    艮 found == 非 {
         召 _fail "KeyError" code
     }
     召 "果" 【巽为风卦】 名取 types code
@@ -495,7 +495,7 @@
 
 益 "_reader_field" "entry" "field" {
     召 "found" 【巽为风卦】 有名 entry field
-    艮 found == 0 {
+    艮 found == 非 {
         召 _fail "KeyError" field
     }
     召 "果" 【巽为风卦】 名取 entry field
@@ -512,9 +512,9 @@
         召 "alternate" 【离为火卦】 拼 "model." name
     }
     召 "has_name" 【巽为风卦】 有名 index name
-    艮 has_name == 0 {
+    艮 has_name == 非 {
         召 "has_alt" 【巽为风卦】 有名 index alternate
-        艮 has_alt == 0 {
+        艮 has_alt == 非 {
             召 _reader_missing name
         }
     }
@@ -566,7 +566,7 @@
     震 "length" - start
     艮 valid == 1 {
         召 _h1 "reader.width" dtype = "width"
-        召 "want" 【山雷颐卦】 整转串 length
+        召 "want" 【九章】 整转串 length
         召 _h2 "reader.prod_bytes" shape width = "actual"
         艮 want != actual {
             乾 "valid" 0
@@ -680,7 +680,7 @@
         巽 attrs "attr" {
             召 _h2 "expert.weight_identity" module attr = "identity"
             召 "found" 【巽为风卦】 有名 cm_of_param identity
-            艮 found == 1 {
+            艮 found == 是 {
                 召 "cm" 【巽为风卦】 名取 cm_of_param identity
                 坎籍 "果" cm local_ids
             }
@@ -751,12 +751,12 @@
         召 "keys" 【风雷益卦】 并 keys empty
         巽 keys "model_name" {
             召 "param_found" 【巽为风卦】 有名 params model_name
-            艮 param_found == 0 {
+            艮 param_found == 非 {
                 震 "skipped" + 1
             } 不然 {
                 召 "param" 【巽为风卦】 名取 params model_name
                 召 "ids_found" 【巽为风卦】 有名 ids_by_cm model_name
-                艮 ids_found == 0 {
+                艮 ids_found == 非 {
                     召 "msg" 【离为火卦】 拼 "HF expert parameter has no local expert layout: " model_name
                     召 _fail "RuntimeError" msg = "err"
                 }
@@ -935,8 +935,9 @@
     乾 "tables_loaded" 0
     乾 "rows_loaded" 0
     巽 keys "model_name" {
-        召 "found" 【巽为风卦】 有名 params model_name
-        艮 found == 1 {
+        乾 "found" 0
+        召 "listed" 【巽为风卦】 有名 params model_name
+        艮 listed == 是 {
             召 "param" 【巽为风卦】 名取 params model_name
             召 _h1 "engram.present" param = "found"
         }
@@ -984,7 +985,7 @@
     召 _h1 "element_size" data = "size"
     小畜 "sizes" 1 2 4
     召 "allowed" 【风雷益卦】 含 sizes size
-    艮 allowed == 0 {
+    艮 allowed == 非 {
         召 _h1 "dtype" data = "dtype"
         召 "msg" 【离为火卦】 拼 model_name ": unsupported dtype " dtype
         召 _fail "AssertionError" msg
@@ -1035,7 +1036,7 @@
     召 _reader_open hf_dir index = "reader"
     巽 ordered "model_name" {
         召 "present" 【巽为风卦】 有名 params model_name
-        艮 present == 1 {
+        艮 present == 是 {
             召 "param" 【巽为风卦】 名取 params model_name
             召 "names" 【巽为风卦】 名取 tensors model_name
             召 _load_ordinary_param reader model_name names param = "fp8"

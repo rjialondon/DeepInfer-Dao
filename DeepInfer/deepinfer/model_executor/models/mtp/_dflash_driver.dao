@@ -17,7 +17,7 @@
 离 "ConfidenceHead____init_____genexpr_68_32" dflash "ConfidenceHead____init_____genexpr_68_32"
 离 "DFlash____init_____genexpr_100_18" dflash "DFlash____init_____genexpr_100_18"
 复 {
-    召 "wire" 【水风井卦】 汲水
+    召 "wire" 【水风井卦】 汲水 备 ""
     艮 wire == "" { 破 }
     召 "request" 【山火贲卦】 反序列化 wire
     召 "name" 【巽为风卦】 项 request 0

@@ -7,7 +7,7 @@
 离 "compute_prompt_logprobs" sampler_utils "compute_prompt_logprobs"
 离 "process_sampling" sampler_utils "process_sampling"
 复 {
-    召 "wire" 【水风井卦】 汲水
+    召 "wire" 【水风井卦】 汲水 备 ""
     艮 wire == "" { 破 }
     召 "request" 【山火贲卦】 反序列化 wire
     召 "name" 【巽为风卦】 项 request 0

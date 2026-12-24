@@ -4,7 +4,7 @@
     小畜 "request" "zeros" "mm_token_type" "length" "int32"
     召 "message" 【山火贲卦】 序列化 request
     召 【水风井卦】 倾诉 message "\n"
-    召 "line" 【水风井卦】 汲水
+    召 "line" 【水风井卦】 汲水 备 ""
     艮 line == "" {
         艮 止
     }
@@ -16,7 +16,7 @@
 }
 
 复 {
-    召 "line" 【水风井卦】 汲水
+    召 "line" 【水风井卦】 汲水 备 ""
     艮 line == "" { 破 }
     召 "request" 【山火贲卦】 反序列化 line
     召 "name" 【巽为风卦】 项 request 0

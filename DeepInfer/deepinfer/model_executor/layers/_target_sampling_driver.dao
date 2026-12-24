@@ -17,7 +17,7 @@
 离 "TargetSampling___prefill___prefill_post_func" target_sampling "TargetSampling___prefill___prefill_post_func"
 离 "TargetSampling___decode___decode_post_func" target_sampling "TargetSampling___decode___decode_post_func"
 复 {
-    召 "wire" 【水风井卦】 汲水
+    召 "wire" 【水风井卦】 汲水 备 ""
     艮 wire == "" { 破 }
     召 "request" 【山火贲卦】 反序列化 wire
     召 "name" 【巽为风卦】 项 request 0

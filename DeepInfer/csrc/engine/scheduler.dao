@@ -53,7 +53,7 @@
         }
         小畜 "allowed" "disable" "simple" "complex"
         召 "valid" 【风雷益卦】 含 allowed algorithm
-        艮 valid == 0 {
+        艮 valid == 非 {
             乾 "error" "mtp_dp_sync_algorithm"
             破
         }
@@ -205,7 +205,7 @@
         召 "seq" 【巽为风卦】 名取 seqs ref
         召 "id" 【巽为风卦】 名取 seq "request_id"
         召 "hit" 【风雷益卦】 含 request_ids id
-        艮 hit == 1 {
+        艮 hit == 是 {
             召 "error" 【离为火卦】 拼 "Flush in-flight prefill before aborting request " id
             破
         }
@@ -522,7 +522,7 @@
         召 "status" 【巽为风卦】 名取 seq "status"
         召 "schedulable" 【巽为风卦】 名取 seq "schedulable"
         召 "already_dead" 【风雷益卦】 含 dead status
-        艮 already_dead == 1 {
+        艮 already_dead == 是 {
             小畜 "ignored" id
             震 "head" + 1
         } 不然 {
@@ -1626,14 +1626,14 @@
 
 益 "schedule" "st" {
     召 "had_output" 【巽为风卦】 有实 st "outputs"
-    艮 had_output == 1 {
+    艮 had_output == 是 {
         召 "previous_fields" 【巽为风卦】 诸名 st
         乾 "nulls" "{\"outputs\":null"
         小畜 "values"
         巽 previous_fields "key" {
             艮 key != "outputs" {
                 召 "real" 【巽为风卦】 有实 st key
-                艮 real == 1 { 小畜 "values" key } 不然 {
+                艮 real == 是 { 小畜 "values" key } 不然 {
                     召 "quoted" 【山火贲卦】 序列化 key
                     召 "nulls" 【离为火卦】 拼 nulls "," quoted ":null"
                 }
@@ -1685,7 +1685,7 @@
         召 "live" 【巽为风卦】 名取 st "live_prefill" 备 0
         艮 live == 1 {
             召 "used_prefill" 【风雷益卦】 含 events "prefill"
-            艮 used_prefill == 1 {
+            艮 used_prefill == 是 {
                 召 "phase" 【巽为风卦】 名取 choice "prefill_phase"
                 召 "seqs" 【巽为风卦】 名取 phase "seqs"
                 坎籍 "st" "sequences" seqs
@@ -1753,13 +1753,13 @@
         }
         # 持有多个调度器的宿主用稳定句柄访问属于该实例的三列借用存储。
         召 "bind_storage" 【巽为风卦】 有实 st "storage_owner"
-        艮 bind_storage == 1 {
+        艮 bind_storage == 是 {
             召 "owner" 【巽为风卦】 名取 st "storage_owner"
             小畜 "missing_rows"
             小畜 "queue_names" "finished_seqs" "ignored_seqs"
             巽 queue_names "queue_name" {
                 召 "present" 【巽为风卦】 有实 out queue_name
-                艮 present == 0 { 坎籍 "out" queue_name missing_rows }
+                艮 present == 非 { 坎籍 "out" queue_name missing_rows }
             }
             召 _make_outputs owner out = "out"
         }

@@ -28,7 +28,7 @@ from worker_checks import feedback, loader as worker_loader
 
 PREDECESSOR = "51e194b3dc192deea341360b6c9cbb2b34ba742f"
 BASELINE_MANIFEST = "e28e219ea70ce6469d222f3c53a202195f3e780b550a2ccd2586e65bbea9d32b"
-RETAINED_MANIFEST = "86ed3024241d7f36ccf346f0c1ddc3cc9255c0f4a027adb5c2f00c61ebccf910"
+RETAINED_MANIFEST = "40ac47969a77499d2a053e264897663067d6974d3455cf43b457f3f9e6e5801b"
 RUNNER = loader.REL / "model_runner.py"
 MODULES = {**WORKER_MODULES, "model_runner": RUNNER}
 DAO_GENERATORS = {"ModelRunner._prepare_input_driver._genexpr_187_25",
@@ -61,7 +61,7 @@ def check_inputs(project, original, native_source):
             raise ValueError(f"The installed Python dependency differs from the baseline: {path}")
     retained = {path: sha(project / path) for path in worker_products()}
     if digest(retained) != RETAINED_MANIFEST:
-        raise ValueError(f"Worker, DFlash, target sampling or the shared host differs from {PREDECESSOR} with transport f88ffc8")
+        raise ValueError(f"Worker, DFlash, target sampling or the shared host differs from {PREDECESSOR} with transport f88ffc8 and Dao b076cdb214d3")
     products = {str(loader.REL / name): sha(project / loader.REL / name) for name in loader.PRODUCT}
     return sources, retained | products
 

@@ -362,7 +362,7 @@
         艮 n == 0 { 破 }
         召 "status" 【巽为风卦】 项 head 0
         召 "already_dead" 【风雷益卦】 含 dead status
-        艮 already_dead == 1 {
+        艮 already_dead == 是 {
             召 native0 2 = "ack"
             乾 "has_output" 1
         } 不然 {

@@ -21,7 +21,7 @@
 益 "resolve_hf_name" "name" "available" {
     乾 "alternate" name
     召 _hf_contains available name = "found"
-    艮 found == 0 {
+    艮 found == 非 {
         召 "prefix" 【离为火卦】 截 name 0 6
         艮 prefix == "model." {
             召 "alternate" 【离为火卦】 截 name 6
@@ -33,7 +33,7 @@
 
     # 按原名取解析结果。两种写法均缺时，由名取产生调用方可捕获的缺键错误。
     坎籍 "resolved"
-    艮 found == 1 {
+    艮 found == 是 {
         坎籍 "resolved" name alternate
     }
     召 "果" 【巽为风卦】 名取 resolved name
@@ -54,7 +54,7 @@
     巽 _VISION_RENAME "pair" {
         召 "hf_form" 【巽为风卦】 项 pair 1
         召 "found" 【地天泰卦】 含 name hf_form
-        艮 found == 1 {
+        艮 found == 是 {
             召 "model_form" 【巽为风卦】 项 pair 0
             召 "name" 【地天泰卦】 换 name hf_form model_form
             破
@@ -120,8 +120,8 @@
                 召 "a" 【离为火卦】 截字节 left index 1
                 召 "b" 【离为火卦】 截字节 right index 1
                 艮 a != b {
-                    召 "a" 【山雷颐卦】 串转整 a
-                    召 "b" 【山雷颐卦】 串转整 b
+                    召 "a" 【九章】 串转整 a
+                    召 "b" 【九章】 串转整 b
                     艮 a < b {
                         乾 "negative" 1
                     }
@@ -153,12 +153,12 @@
         乾 "carry" 0
         艮 left_len >= 0 {
             召 "a" 【离为火卦】 截字节 left left_len 1
-            召 "a" 【山雷颐卦】 串转整 a
+            召 "a" 【九章】 串转整 a
             震 "digit" + a
         }
         艮 right_len >= 0 {
             召 "b" 【离为火卦】 截字节 right right_len 1
-            召 "b" 【山雷颐卦】 串转整 b
+            召 "b" 【九章】 串转整 b
             艮 subtract == 1 {
                 震 "digit" - b
             } 不然 {
@@ -226,7 +226,7 @@
     讼 index != ""
     乾 "suffix" ""
     艮 is_mtp == 1 {
-        召 "offset" 【山雷颐卦】 整转串 n_layer
+        召 "offset" 【九章】 整转串 n_layer
         召 _hf_add_decimal index "2" = "base"
         召 _hf_add_decimal base offset = "module_id"
         乾 "suffix" "block."
@@ -330,7 +330,7 @@
             艮 suffix == "head.weight" {
                 破
             }
-            召 "offset" 【山雷颐卦】 整转串 n_layer
+            召 "offset" 【九章】 整转串 n_layer
             召 _hf_add_decimal index "2" = "base"
             召 _hf_add_decimal base offset = "module_id"
             坎籍 "_HF_TO_MTP_EXTRA"
@@ -388,7 +388,7 @@
         坎籍 "_HF_TO_HEAD_SUFFIX" "hc_head_scale" "hc_head_layer_scale"
         召 "suffix" 【巽为风卦】 名取 _HF_TO_HEAD_SUFFIX hf_name 备 ""
         艮 suffix != "" {
-            召 "offset" 【山雷颐卦】 整转串 n_layer
+            召 "offset" 【九章】 整转串 n_layer
             召 _hf_add_decimal "1" offset = "module_id"
             召 _hf_name_with_id module_id suffix = "果"
             破

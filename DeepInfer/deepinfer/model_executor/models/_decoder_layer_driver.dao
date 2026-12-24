@@ -9,7 +9,7 @@
 离 "DFlashDecoderLayer__forward_drafts" decoder_layer "DFlashDecoderLayer__forward_drafts"
 离 "DeepseekDecoderLayer__forward___lambda_114_82" decoder_layer "DeepseekDecoderLayer__forward___lambda_114_82"
 复 {
-    召 "wire" 【水风井卦】 汲水
+    召 "wire" 【水风井卦】 汲水 备 ""
     艮 wire == "" { 破 }
     召 "request" 【山火贲卦】 反序列化 wire
     召 "name" 【巽为风卦】 项 request 0

@@ -10,7 +10,7 @@
 离 "validate_hf_shapes___genexpr_114_52" loading "validate_hf_shapes___genexpr_114_52"
 离 "validate_hf_shapes___genexpr_117_14" loading "validate_hf_shapes___genexpr_117_14"
 复 {
-    召 "wire" 【水风井卦】 汲水
+    召 "wire" 【水风井卦】 汲水 备 ""
     艮 wire == "" { 破 }
     召 "request" 【山火贲卦】 反序列化 wire
     召 "name" 【巽为风卦】 项 request 0

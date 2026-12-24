@@ -7,7 +7,7 @@
 
 益 "ask" "request" {
     召 send request = "ok"
-    召 "line" 【水风井卦】 汲水
+    召 "line" 【水风井卦】 汲水 备 ""
     艮 line == "" {
         艮 止
     }
@@ -68,7 +68,7 @@
 }
 
 复 {
-    召 "line" 【水风井卦】 汲水
+    召 "line" 【水风井卦】 汲水 备 ""
     艮 line == "" { 破 }
     召 "request" 【山火贲卦】 反序列化 line
     召 "name" 【巽为风卦】 项 request 0

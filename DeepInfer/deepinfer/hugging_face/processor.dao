@@ -7,7 +7,7 @@
 
 益 "ask" "request" {
     召 send request = "ok"
-    召 "line" 【水风井卦】 汲水
+    召 "line" 【水风井卦】 汲水 备 ""
     艮 line == "" {
         艮 止
     }

@@ -24,7 +24,7 @@
 离 "ModelRunner___prepare_input_driver___genexpr_187_25" model_runner "ModelRunner___prepare_input_driver___genexpr_187_25"
 离 "ModelRunner___build_prompt_profile_seq_lens___genexpr_423_18" model_runner "ModelRunner___build_prompt_profile_seq_lens___genexpr_423_18"
 复 {
-    召 "wire" 【水风井卦】 汲水
+    召 "wire" 【水风井卦】 汲水 备 ""
     艮 wire == "" { 破 }
     召 "request" 【山火贲卦】 反序列化 wire
     召 "name" 【巽为风卦】 项 request 0

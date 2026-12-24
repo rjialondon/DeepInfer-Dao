@@ -13,7 +13,7 @@
 离 "push_forward" m "forward_update"
 召 new_state = "st"
 复 {
-    召 "line" 【水风井卦】 汲水
+    召 "line" 【水风井卦】 汲水 备 ""
     艮 line == "" { 破 }
     召 "op" 【山火贲卦】 反序列化 line
     召 "name" 【巽为风卦】 项 op 0
@@ -89,7 +89,7 @@
         召 "requests" 【巽为风卦】 项 op 2
         召 choose st requests previous = "scheduled"
         召 "changed" 【巽为风卦】 有实 scheduled "_mtp_state"
-        艮 changed == 1 {
+        艮 changed == 是 {
             召 "st" 【巽为风卦】 名取 scheduled "_mtp_state"
         }
         召 "value" 【山火贲卦】 反序列化 "{}"

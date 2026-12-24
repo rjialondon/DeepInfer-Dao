@@ -3,7 +3,7 @@
 离 "Sampler____init__" sampler "Sampler____init__"
 离 "Sampler__forward" sampler "Sampler__forward"
 复 {
-    召 "wire" 【水风井卦】 汲水
+    召 "wire" 【水风井卦】 汲水 备 ""
     艮 wire == "" { 破 }
     召 "request" 【山火贲卦】 反序列化 wire
     召 "name" 【巽为风卦】 项 request 0

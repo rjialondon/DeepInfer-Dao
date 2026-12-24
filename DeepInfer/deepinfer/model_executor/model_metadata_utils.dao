@@ -5,7 +5,7 @@
 益 "ask" "request" {
     召 "text" 【山火贲卦】 序列化 request
     召 【水风井卦】 倾诉 text "\n"
-    召 "line" 【水风井卦】 汲水
+    召 "line" 【水风井卦】 汲水 备 ""
     艮 line == "" {
         艮 止
     }
@@ -417,7 +417,7 @@
 }
 
 复 {
-    召 "wire" 【水风井卦】 汲水
+    召 "wire" 【水风井卦】 汲水 备 ""
     艮 wire == "" { 破 }
     召 "entry" 【山火贲卦】 反序列化 wire
     召 "name" 【巽为风卦】 项 entry 0

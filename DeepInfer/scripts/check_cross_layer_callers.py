@@ -40,7 +40,7 @@ SOURCE_SHA = {
 PREVIOUS_YOCO_SHA = {
     "deepinfer/model_executor/models/v4_modules/yoco.py": "0c839d26641d48e1d74dac651cfc4f86186a1c8325757819821505d6939ce69b",
     "deepinfer/model_executor/models/v4_modules/yoco.dao": "a162d3a6a1385037185d87b5d2a6480d71a030e3fa46a625f23256a13040abdc",
-    "deepinfer/model_executor/models/v4_modules/_yoco_driver.dao": "74d5e4ba15d31e93f8ca8542351eac4647093e3821ad31f1d347736ceceed614",
+    "deepinfer/model_executor/models/v4_modules/_yoco_driver.dao": "cbd87c636c32572b25a28b1662934d18a6abf75caa67466ff014aea0161a6fcd",
     "deepinfer/model_executor/models/v4_modules/_yoco_runtime.py": "8cdc5931a2a65e135157e12b16d5ab81f16525f7077760d52a5d01c09b0f2fa7",
     "deepinfer/model_executor/models/_decoder_layer_runtime.py": "2449300e87c21335623384ef5f138edbe61fb5177fd8d89f76a80de6c1145d96",
     "deepinfer/model_executor/models/_deepseek_runtime.py": "10cb4d5ae7012a6b122dac0e68f90abc5c32a46fe43734053f189892aba32581",

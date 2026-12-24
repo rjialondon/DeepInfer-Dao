@@ -271,7 +271,7 @@
     召 "size" 【巽为风卦】 项数 keys
     小畜 "果" size
     巽 keys "key" {
-        召 "i" 【山雷颐卦】 串转整 key
+        召 "i" 【九章】 串转整 key
         召 "value" 【巽为风卦】 名取 table key
         小畜 "果" i value
     }

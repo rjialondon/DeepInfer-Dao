@@ -7,6 +7,7 @@ on:
       - 'DeepInfer/csrc/**'
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/scripts/check_scheduler*.py'
+      - 'DeepInfer/scripts/upgrade_dao_fixture.py'
       - 'DeepInfer/scripts/check_process_output.py'
       - 'DeepInfer/scripts/check_scheduler_deadlines.cpp'
       - 'DeepInfer/scripts/check_sampling_params_callers.py'
@@ -30,6 +31,7 @@ on:
       - 'DeepInfer/csrc/**'
       - 'DeepInfer/deepinfer/**'
       - 'DeepInfer/scripts/check_scheduler*.py'
+      - 'DeepInfer/scripts/upgrade_dao_fixture.py'
       - 'DeepInfer/scripts/check_process_output.py'
       - 'DeepInfer/scripts/check_scheduler_deadlines.cpp'
       - 'DeepInfer/scripts/check_sampling_params_callers.py'
@@ -83,11 +85,11 @@ jobs:
       - name: Fetch the published Linux x86-64 furnace
         working-directory: ${{ runner.temp }}
         run: |
-          url='https://raw.githubusercontent.com/rjialondon/WangTian/f83f37a162dd66be2204bdda3dcd28adb36ec177/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-x86_64.tgz'
+          url='https://raw.githubusercontent.com/rjialondon/WangTian/d32a4dda431b01bc276ca2d2416ef39b2ca838d2/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-x86_64.tgz'
           curl --fail --location --silent --show-error --retry 3 "$url" -o furnace.tgz
-          echo '295334e6da701fd2cc2b3e4a2ec5a790b15869c7055b627b1cd042927c089a1d  furnace.tgz' | sha256sum --check
+          echo 'cfd95cf026bc7d4017fca3704b80f7d5270b4c87237763427ea1eb5a0d1afdf7  furnace.tgz' | sha256sum --check
           tar -xzf furnace.tgz
-          echo '23ccc115bdb45db8647e98979989a79f32f05b3441862304c63ee3390249d22f  香炉-linux-x86_64/香炉' | sha256sum --check
+          echo 'b3393647798b1e311768960f4de18835045c4ab347cc83bac53abd4a5ffff3c8  香炉-linux-x86_64/香炉' | sha256sum --check
           echo "DEEPINFER_DAO_FURNACE=$PWD/香炉-linux-x86_64/香炉" >> "$GITHUB_ENV"
 
       - name: Import the public checkout and run its topology tests
@@ -109,6 +111,7 @@ jobs:
               cmp "$dest/DeepInfer/tests/engine/$test" "DeepInfer/tests/engine/$test"
             done
           done
+          python -I -B DeepInfer/scripts/upgrade_dao_fixture.py "$RUNNER_TEMP/previous/DeepInfer" csrc/engine/{scheduler,_scheduler_native,_scheduler_driver,_sequence_driver,mtp_varlen,_mtp_driver,block_allocator,_block_allocator_driver}.dao
           cmp "$RUNNER_TEMP/source/DeepInfer/csrc/engine/block_manager.hpp" "$RUNNER_TEMP/previous/DeepInfer/csrc/engine/block_manager.hpp"
           (
             cd "$RUNNER_TEMP/previous/DeepInfer/csrc/engine"
@@ -118,7 +121,7 @@ jobs:
           ) > "$RUNNER_TEMP/previous-scheduler-sequence.sha256"
           (cd DeepInfer/csrc/engine && sha256sum --check "$RUNNER_TEMP/previous-scheduler-sequence.sha256")
 
-          # Only the two transport headers differ in this group. Pin both revisions.
+          # After syntax adaptation, only the two transport headers differ in this group. Pin both revisions.
           (cd "$RUNNER_TEMP/previous/DeepInfer/csrc/engine" && sha256sum --check <<'SHA'
           54c8b9aae13f9f2e1d334baf043616fb5d7d0380c983787c894bfd55a33ee6b0  _scheduler_transport.hpp
           3fe5bac6c9d6e5dbc43a862edaae7d5392b2b43756dc39b5bfc56563252e89bc  _sequence_transport.hpp
@@ -271,7 +274,7 @@ jobs:
               host_sha = hashlib.sha256((engine / "_mtp_host.py").read_bytes()).hexdigest() if "mtp" in expected else None
               if report["mtp_host_sha256"] != host_sha or (report["mtp_host_starts"] > 0) != ("mtp" in expected):
                   raise SystemExit(f"{label}: unexpected MTP host execution")
-              furnace_sha = "23ccc115bdb45db8647e98979989a79f32f05b3441862304c63ee3390249d22f"
+              furnace_sha = "b3393647798b1e311768960f4de18835045c4ab347cc83bac53abd4a5ffff3c8"
               if report["furnace_sha256"] != (furnace_sha if expected else None):
                   raise SystemExit(f"{label}: unexpected furnace fingerprint")
               Path(f"distributed-{label}.json").write_text(json.dumps(report["mtp_distributed"], indent=2) + "\n")

@@ -42,21 +42,21 @@ writes, binary64 bit patterns and randomized batches across builds.
 
 ## Get the runtime
 
-Daoguan (道观) publishes Xianglu. To reproduce this port’s results, download the archive for your platform from the WangTian (望天) repository using the links below and verify its SHA-256. All three archives contain the older Xianglu runtime built from DaoCode commit `dddface150ad`. Results with a different runtime revision require a fresh comparison against the same upstream inputs.
+Daoguan (道观) publishes Xianglu. To reproduce this port’s results, download the archive for your platform from the WangTian (望天) repository using the links below and verify its SHA-256. All three archives contain Xianglu built from DaoCode commit `b076cdb214d3`. This port requires the new predicate results (是/非), mathematical library (九章), and bitwise operators. Keep the bundled tools and seals beside the executable. Results with a different runtime revision require a fresh comparison against the same upstream inputs.
 
-Xianglu’s source is currently maintained privately and is planned for release alongside the main Dao repository. The Xianglu binary distribution terms cover personal study, research and running Dao programs. Commercial use and redistribution require the author's permission. [Xianglu distribution terms on WangTian](https://github.com/rjialondon/WangTian/blob/f83f37a162dd66be2204bdda3dcd28adb36ec177/香炉成品/说明.md)
+Xianglu’s source is currently maintained privately and is planned for release alongside the main Dao repository. The Xianglu binary distribution terms cover personal study, research and running Dao programs. Commercial use and redistribution require the author's permission. [Xianglu distribution terms on WangTian](https://github.com/rjialondon/WangTian/blob/d32a4dda431b01bc276ca2d2416ef39b2ca838d2/香炉成品/说明.md)
 
 | System | Archive SHA-256 | Download from WangTian |
 | --- | --- | --- |
-| Linux x86-64 | `295334e6da701fd2cc2b3e4a2ec5a790b15869c7055b627b1cd042927c089a1d` | [香炉-linux-x86_64.tgz](https://raw.githubusercontent.com/rjialondon/WangTian/f83f37a162dd66be2204bdda3dcd28adb36ec177/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-x86_64.tgz) |
-| Linux arm64 | `dd184a73a7bc22b731e488b6a715c458471df194fb2d5c74282d6beddc6c82e8` | [香炉-linux-arm64.tgz](https://raw.githubusercontent.com/rjialondon/WangTian/f83f37a162dd66be2204bdda3dcd28adb36ec177/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-arm64.tgz) |
-| macOS arm64 | `aff7ea07dd6292bf072fa1605c00b542de95735ec1f6fe8a349591e40fd938d2` | [香炉-macos-arm64.tgz](https://raw.githubusercontent.com/rjialondon/WangTian/f83f37a162dd66be2204bdda3dcd28adb36ec177/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-macos-arm64.tgz) |
+| Linux x86-64 | `cfd95cf026bc7d4017fca3704b80f7d5270b4c87237763427ea1eb5a0d1afdf7` | [香炉-linux-x86_64.tgz](https://raw.githubusercontent.com/rjialondon/WangTian/d32a4dda431b01bc276ca2d2416ef39b2ca838d2/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-x86_64.tgz) |
+| Linux arm64 | `5343b6c9a3050c6f93040b94f940920636388e1c123e694aa6c4bf1ce84a2ec5` | [香炉-linux-arm64.tgz](https://raw.githubusercontent.com/rjialondon/WangTian/d32a4dda431b01bc276ca2d2416ef39b2ca838d2/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-linux-arm64.tgz) |
+| macOS arm64 | `0fee888fd91724356ed1abe401119da040dad09a89469069cfacead6f4207d97` | [香炉-macos-arm64.tgz](https://raw.githubusercontent.com/rjialondon/WangTian/d32a4dda431b01bc276ca2d2416ef39b2ca838d2/%E9%A6%99%E7%82%89%E6%88%90%E5%93%81/%E9%A6%99%E7%82%89-macos-arm64.tgz) |
 
 For example, after downloading the Linux x86-64 archive to the current directory, verify it and unpack it as follows. For another platform, substitute the archive name and digest from the table. Keep the extracted directory together. Xianglu locates its signed companion executables under `庖丁刀/` and `画皮/`. Linux requires `libcurl.so.4` and `libedit.so.2`.
 
 ```sh
 platform=linux-x86_64
-sha=295334e6da701fd2cc2b3e4a2ec5a790b15869c7055b627b1cd042927c089a1d
+sha=cfd95cf026bc7d4017fca3704b80f7d5270b4c87237763427ea1eb5a0d1afdf7
 archive="香炉-$platform.tgz"
 printf '%s  %s\n' "$sha" "$archive" | shasum -a 256 -c - &&
   mkdir -p "$HOME/.local/share/xianglu" &&
@@ -72,7 +72,7 @@ From the repository root, run the regression against the delivered tree. The scr
 python -I -B DeepInfer/scripts/check_scheduler.py --project DeepInfer --expect dao --expect-sequence dao --expect-mtp dao --expect-allocator dao --expect-manager dao --report /tmp/scheduler-dao.json
 ```
 
-For a direct comparison, run the same script against `DeepInfer/` from the preceding delivery at `df057f5` with `--expect dao --expect-sequence dao --expect-mtp dao --expect-allocator dao --expect-manager source`. For the original baseline at `e52cbdd`, use `source` for all five options. Compare the two requests’ draft lengths as sampler and forward timings change, alongside the upstream tests, output tokens and cache state. The `allocator_trajectory` field records both policies’ block IDs, including the retry after a shared block becomes free. The `manager_trajectory` field records both pool counts while a data block and a state slot are shared, the rejected request, its retry and the final counts. The report also records each driver’s actual launches. The CPU tests use controlled timing inputs. Device timings, full model inference and service throughput require the corresponding accelerator environment.
+For a direct comparison, extract the preceding delivery into a temporary directory and run the `upgrade_dao_fixture.py` command from the scheduler workflow on that copy. It adapts the old Dao syntax and verifies every adapted file against the current delivery. Run the same scheduler script against `DeepInfer/` from the preceding delivery at `df057f5` with `--expect dao --expect-sequence dao --expect-mtp dao --expect-allocator dao --expect-manager source`. For the original baseline at `e52cbdd`, use `source` for all five options. Compare the two requests’ draft lengths as sampler and forward timings change, alongside the upstream tests, output tokens and cache state. The `allocator_trajectory` field records both policies’ block IDs, including the retry after a shared block becomes free. The `manager_trajectory` field records both pool counts while a data block and a state slot are shared, the rejected request, its retry and the final counts. The report also records each driver’s actual launches. The CPU tests use controlled timing inputs. Device timings, full model inference and service throughput require the corresponding accelerator environment.
 
 ## Run with a model on Linux
 

@@ -23,7 +23,7 @@ from dflash_checks import cache, construction, contexts, forward, loader, random
 GROUPS = {"cache": cache, "construction": construction, "forward": forward, "rounds": rounds,
           "random_stream": random_stream, "contexts": contexts}
 BASELINE_MANIFEST = '77030341c1c6ffa0e0cd4c95f734fc220b6058bc53280bbd508516a6c33ee1a0'
-PREVIOUS_RUNTIME = '9af53c318bcafad106978179d8f682a3ab700897770d728478cfd56ff8cd8061'
+PREVIOUS_RUNTIME = '51d76504d371376d2c7f4ac43af8475738907e179d960cc9f6457b914843176f'
 MODULES = {"dflash": loader.REL / "dflash.py", "target": loader.TARGET / "target_sampling.py",
            "attn": loader.MODEL / "attn.py", "mlp": loader.MODEL / "mlp.py"}
 GENERATORS = {"ConfidenceHead.__init__._genexpr_68_32", "DFlash.__init__._genexpr_100_18"}
@@ -67,7 +67,7 @@ def check_inputs(project, original):
             runtime[str(path)] = sha(project / path)
     retained = {name: value for name, value in runtime.items() if Path(name).parent != loader.REL}
     if digest(retained) != PREVIOUS_RUNTIME:
-        raise ValueError("The target sampler, attention or expert delivery changed from 03250c1 with transport f88ffc8")
+        raise ValueError("The target sampler, attention or expert delivery changed from 03250c1 with transport f88ffc8 and Dao b076cdb214d3")
     return sources, runtime
 
 

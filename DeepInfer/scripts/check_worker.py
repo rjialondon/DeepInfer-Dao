@@ -23,7 +23,7 @@ from worker_checks import construction, engine, feedback, host, loader, native, 
 BASELINE = "e52cbddcc2450e04804bb551eaa28ef675ab6871"
 PREDECESSOR = "cb060e1078160d6319fbe9370b831f55eb491536"
 BASELINE_MANIFEST = "86982062c58f46a1bfe368557780b33d2363e99997a950f802777c9e5956bbf6"
-SAMPLING_MANIFEST = "907344f349b6d6d76db482ce103c32587ab2e85e3da19cbc9bfe95f1a9928acd"
+SAMPLING_MANIFEST = "5c4f20c00e98860c428f7e45cc6fec5dc499929664999f49ddef55e7a272ab50"
 MODULES = {"worker": loader.REL / "worker.py", "dflash": draft_loader.REL / "dflash.py",
            "target": target_loader.REL / "target_sampling.py"}
 SOURCE_GEN = "Worker.execute_model_step.<genexpr>"
@@ -65,7 +65,7 @@ def check_inputs(project, original, ring_source):
     runtime = {name: sha(project / name) for name in products()}
     retained = {name: sign for name, sign in runtime.items() if Path(name).parent != loader.REL}
     if digest(retained) != SAMPLING_MANIFEST:
-        raise ValueError(f"The retained DFlash, TargetSampling or shared runtime differs from {PREDECESSOR} with transport f88ffc8")
+        raise ValueError(f"The retained DFlash, TargetSampling or shared runtime differs from {PREDECESSOR} with transport f88ffc8 and Dao b076cdb214d3")
     return sources, runtime
 
 
