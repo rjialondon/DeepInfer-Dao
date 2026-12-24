@@ -1681,7 +1681,7 @@
         召 "events" 【巽为风卦】 名取 choice "events"
         坎籍 "st" "dispatch_events" events
         召 "mode" 【巽为风卦】 名取 choice "mode"
-        乾 "used_prefill" 0
+        乾 "used_prefill" 非
         召 "live" 【巽为风卦】 名取 st "live_prefill" 备 0
         艮 live == 1 {
             召 "used_prefill" 【风雷益卦】 含 events "prefill"
@@ -1720,9 +1720,9 @@
             坎籍 "out" "num_cached_tokens_gpu" 0
             坎籍 "out" "prompt_run" 1
         } 不然 {
-            乾 "take_actual" 0
+            乾 "take_actual" 非
             艮 mode == "prefill" { 乾 "take_actual" used_prefill }
-            艮 take_actual == 1 {
+            艮 take_actual == 是 {
                 召 "out" 【巽为风卦】 名取 phase "outputs"
             } 不然 {
                 乾 "take_decode" 0

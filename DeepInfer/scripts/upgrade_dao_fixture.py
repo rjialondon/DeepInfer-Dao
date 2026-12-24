@@ -17,6 +17,10 @@ def adapt(source):
         read = re.search(r'召 "(line|wire)" 【水风井卦】 汲水$', line)
         if read and lines[i + 1].strip().startswith(f'艮 {read[1]} == ""'):
             line = line.replace("汲水", '汲水 备 ""')
+        # The scheduler copies this predicate before testing it a second time.
+        line = line.replace('乾 "used_prefill" 0', '乾 "used_prefill" 非')
+        line = line.replace('乾 "take_actual" 0', '乾 "take_actual" 非')
+        line = line.replace("艮 take_actual == 1 {", "艮 take_actual == 是 {")
         lines[i] = line
         query = re.search(r'召 "(\w+)" 【(?:风雷益卦|巽为风卦)】 (?:含|有实) ', line)
         if query:
