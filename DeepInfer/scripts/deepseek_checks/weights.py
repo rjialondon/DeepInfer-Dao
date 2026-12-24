@@ -378,6 +378,26 @@ def run(api):
     return out
 
 
+def tied_write_order(module):
+    """Two names target the same storage. Sorted loading must write z last."""
+    from safetensors.torch import save_file
+
+    model = nn.Module()
+    model.a = nn.Module()
+    model.z = nn.Module()
+    model.a.weight = nn.Parameter(torch.zeros(1))
+    model.z.weight = model.a.weight
+    data = {"z.weight": torch.tensor([9.0]), "a.weight": torch.tensor([1.0])}
+    coverage = module.HFCoverage(weight_map={key: "shared.safetensors" for key in data},
+                                 tensors={key: (key,) for key in data})
+    with TemporaryDirectory(prefix="deepinfer-tied-order-") as tmp:
+        save_file(data, Path(tmp) / "shared.safetensors")
+        stats = module.load_covered_params(model, coverage, hf_dir=Path(tmp))
+    assert stats["params"] == 2 and model.a.weight is model.z.weight
+    assert model.a.weight.item() == 9.0
+    return model.a.weight.item()
+
+
 def text_coverage(module):
     suffixes = ["\ue001", "\udfff", "\ud800\ue000", "\ue000\ud800", "\ud7ff", "\ud800", "\ue000", "\U0010ffff"]
     keys = ["layers.0." + suffix for suffix in suffixes]
@@ -450,7 +470,7 @@ def compare_weight_loaders(project, original, names_project=None):
     expected_source = "7d2cbad153411ee5876278bf90c970944f5ccc05700fbe67f1d0a246d7ae321d"
     if sha(original / relative / "weights.py") != expected_source:
         raise ValueError("Select the original weights.py from the e52cbdd baseline")
-    observations, calls = {}, Counter()
+    observations, calls, tied = {}, Counter(), {}
     hf = "deepinfer.hugging_face"
     for label, root in (("reference", original), ("installed", project)):
         options = {"weights_project": root}
@@ -464,6 +484,7 @@ def compare_weight_loaders(project, original, names_project=None):
                 assert getattr(module, symbol) is getattr(names, symbol)
             assert Path(module.__file__).resolve() == root / relative / "weights.py"
             assert loading.build_coverage is module.build_coverage and loading._TensorReader is module._TensorReader
+            tied[label] = tied_write_order(module)
             if label == "reference":
                 observations[label] = run(api)
                 observations[label]["hf_decimal_coverage"] = decimal_coverage(module)
@@ -493,6 +514,7 @@ def compare_weight_loaders(project, original, names_project=None):
     results = observations["installed"]
     return {
         "verification_ok": True,
+        "tied_write_order": tied,
         "source_sha256": {str(relative / "weights.py"): expected_source},
         "runtime_sha256": {str(relative / name): sha(project / relative / name) for name in files},
         "furnace_sha256": sha(Path(os.environ["DEEPINFER_DAO_FURNACE"]).resolve()),

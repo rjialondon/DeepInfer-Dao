@@ -187,9 +187,8 @@
 }
 
 益 "_weights_sorted_keys" "mapping" {
-    小畜 "none"
     召 "keys" 【巽为风卦】 诸名 mapping
-    召 "果" 【风雷益卦】 并 keys none
+    召 "果" 【风雷益卦】 排序 keys
 }
 
 益 "_weights_keyset" "names" {
@@ -256,7 +255,7 @@
     坎籍 "layers"
     坎籍 "empty"
     小畜 "no_names"
-    召 "ordered" 【风雷益卦】 并 available no_names
+    召 "ordered" 【风雷益卦】 排序 available
     召 _weights_keyset ordered = "known"
     巽 ordered "name" {
         复 1 {
@@ -346,8 +345,7 @@
 
 益 "_scan_engram_tables" "available" "n_layer" {
     坎籍 "果"
-    小畜 "none"
-    召 "ordered" 【风雷益卦】 并 available none
+    召 "ordered" 【风雷益卦】 排序 available
     召 _weights_keyset ordered = "known"
     巽 ordered "name" {
         复 1 {
@@ -747,8 +745,7 @@
     艮 nkeys > 0 {
         召 "index" 【巽为风卦】 名取 coverage "weight_map"
         召 _local_expert_ids model params = "ids_by_cm"
-        小畜 "empty"
-        召 "keys" 【风雷益卦】 并 keys empty
+        召 "keys" 【风雷益卦】 排序 keys
         巽 keys "model_name" {
             召 "param_found" 【巽为风卦】 有名 params model_name
             艮 param_found == 非 {
