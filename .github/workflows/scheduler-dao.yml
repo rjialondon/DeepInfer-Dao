@@ -111,6 +111,8 @@ jobs:
               cmp "$dest/DeepInfer/tests/engine/$test" "DeepInfer/tests/engine/$test"
             done
           done
+          # The previous scheduler also runs ModelRunner while preparing sampler inputs.
+          python -I -B DeepInfer/scripts/upgrade_dao_fixture.py "$RUNNER_TEMP/previous/DeepInfer" deepinfer/worker/{model_runner,_model_runner_driver}.dao
           python -I -B DeepInfer/scripts/upgrade_dao_fixture.py "$RUNNER_TEMP/previous/DeepInfer" csrc/engine/{scheduler,_scheduler_native,_scheduler_driver,_sequence_driver,mtp_varlen,_mtp_driver,block_allocator,_block_allocator_driver}.dao
           cmp "$RUNNER_TEMP/source/DeepInfer/csrc/engine/block_manager.hpp" "$RUNNER_TEMP/previous/DeepInfer/csrc/engine/block_manager.hpp"
           (
